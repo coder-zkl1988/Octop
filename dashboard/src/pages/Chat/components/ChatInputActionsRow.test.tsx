@@ -87,7 +87,7 @@ describe("ChatInputActionsRow plus menu", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByLabelText("Model"));
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
     fireEvent.click(await screen.findByLabelText("models.setAsPreferred"));
 
     await waitFor(() => {
@@ -97,22 +97,21 @@ describe("ChatInputActionsRow plus menu", () => {
     });
   });
 
-  it("keeps approval, shortcuts, and attachments on the toolbar", () => {
+  it("shows the design chips: plus, mode, model and approval", () => {
     render(
       <MemoryRouter>
         <ChatInputActionsRow {...baseProps} />
       </MemoryRouter>,
     );
 
-    expect(screen.queryByTestId("composer-plus")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Model")).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("chat.conversationMode.picker"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("composer-plus")).toBeInTheDocument();
+    expect(screen.getByTestId("composer-model-chip")).toHaveTextContent("Auto");
+    expect(screen.getByTestId("composer-mode-chip")).toHaveTextContent(
+      "chat.conversationMode.craftShort",
+    );
     expect(screen.getByTestId("hitl-policy-picker")).toBeInTheDocument();
-    expect(screen.getByLabelText("快捷指令")).toBeInTheDocument();
-    expect(screen.getByLabelText("Upload")).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Folder" })).toBeNull();
+    expect(screen.queryByLabelText("快捷指令")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Upload")).not.toBeInTheDocument();
     expect(
       screen.queryByTestId("conversation-mode-picker"),
     ).not.toBeInTheDocument();
@@ -163,9 +162,7 @@ describe("ChatInputActionsRow plus menu", () => {
     );
 
     expect(screen.getByTestId("managed-approval-picker")).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("chat.conversationMode.picker"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("composer-mode-chip")).toHaveTextContent("构建");
   });
 
   it("hides approval when a session mode already skips it", () => {
@@ -235,12 +232,13 @@ describe("ChatInputActionsRow plus menu", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByLabelText("connectors.chatPicker")).toBeInTheDocument();
-    expect(screen.getByLabelText("chat.knowledgePicker")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Model")).not.toBeInTheDocument();
+    expect(screen.getByTestId("composer-context-chip")).toHaveTextContent(
+      "chat.contextChip",
+    );
+    expect(screen.queryByTestId("composer-model-chip")).not.toBeInTheDocument();
   });
 
-  it("keeps the expert picker for a managed expert", () => {
+  it("keeps the expert picker for a managed expert", async () => {
     render(
       <MemoryRouter>
         <ChatInputActionsRow
@@ -260,7 +258,8 @@ describe("ChatInputActionsRow plus menu", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByLabelText("chat.expertPicker")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("composer-plus"));
+    expect(await screen.findByText("chat.expertPicker")).toBeInTheDocument();
   });
 
   it("folds shortcut, upload, and polish into the plus menu when the composer is narrow", async () => {
@@ -328,7 +327,7 @@ describe("ChatInputActionsRow plus menu", () => {
     }
   });
 
-  it("starts a folder upload from the toolbar", () => {
+  it("starts a folder upload from the plus menu", async () => {
     const onFolderSelect = vi.fn();
     render(
       <MemoryRouter>
@@ -336,12 +335,12 @@ describe("ChatInputActionsRow plus menu", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByLabelText("Upload"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Folder" }));
+    fireEvent.click(screen.getByTestId("composer-plus"));
+    fireEvent.click(await screen.findByText("Folder"));
     expect(onFolderSelect).toHaveBeenCalledTimes(1);
   });
 
-  it("starts a file upload from the same menu", () => {
+  it("starts a file upload from the same menu", async () => {
     const onFileSelect = vi.fn();
     render(
       <MemoryRouter>
@@ -349,8 +348,8 @@ describe("ChatInputActionsRow plus menu", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByLabelText("Upload"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Files" }));
+    fireEvent.click(screen.getByTestId("composer-plus"));
+    fireEvent.click(await screen.findByText("Files"));
     expect(onFileSelect).toHaveBeenCalledTimes(1);
   });
 
@@ -392,46 +391,26 @@ describe("ChatInputActionsRow plus menu", () => {
     );
 
     expect(screen.queryByTestId("hitl-policy-picker")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("快捷指令")).toBeInTheDocument();
+    expect(screen.getByTestId("composer-plus")).toBeInTheDocument();
   });
 
-  it("opens a flyout beside the plus menu instead of a window drawer", async () => {
+  it("opens the model menu from the model chip", async () => {
     render(
       <MemoryRouter>
-        <ChatInputActionsRow
-          {...baseProps}
-          availableConnectors={[]}
-          onConnectorsChange={vi.fn()}
-        />
+        <ChatInputActionsRow {...baseProps} />
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByTestId("composer-plus"));
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
 
     await waitFor(() => {
       expect(document.querySelector(".ant-popover")).toBeInTheDocument();
     });
-    expect(screen.getByText("Model")).toBeInTheDocument();
-    expect(screen.queryByTestId("composer-plus-panel")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Model"));
-
-    const panel = await screen.findByTestId("composer-plus-panel");
-    expect(panel.getAttribute("data-align")).toMatch(/^(top|bottom)$/);
-    expect(panel.querySelector("img")).not.toBeNull();
-    const menu = document.querySelector("[class*='plusFlyoutMenu']");
-    if (menu && menu.getBoundingClientRect().height > 0) {
-      expect(
-        Number.parseFloat(getComputedStyle(panel).maxHeight),
-      ).toBeGreaterThanOrEqual(Math.round(menu.getBoundingClientRect().height));
-    }
     expect(document.querySelector(".ant-drawer-content")).toBeNull();
-    expect(document.querySelector(".ant-popover")).toBeInTheDocument();
-    expect(screen.getByText("Model")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Search models")).toBeInTheDocument();
   });
 
-  it("filters models from the plus-menu search box", async () => {
+  it("filters models from the model chip search box", async () => {
     const extraModels: ResolvedModel[] = [
       ...models,
       {
@@ -454,8 +433,7 @@ describe("ChatInputActionsRow plus menu", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByTestId("composer-plus"));
-    fireEvent.click(await screen.findByText("Model"));
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
     expect(
       await screen.findByText("Provider / Compact Model"),
     ).toBeInTheDocument();

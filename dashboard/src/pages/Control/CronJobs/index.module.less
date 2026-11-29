@@ -738,3 +738,149 @@
     width: 100%;
   }
 }
+
+/* ── desk-tasks layout (bare page: toolbar + table card) ─────── */
+
+.taskToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.taskToolbarEnd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.taskTabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.taskTab {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fn-color-brand);
+    outline-offset: 1px;
+  }
+}
+
+.taskTabActive {
+  background: var(--surface-1);
+  color: var(--text-heading);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.taskTabs .refreshHint {
+  padding: 0 8px;
+}
+
+.taskSearch {
+  width: 220px;
+}
+
+.taskToolbarEnd :global(.octop-select),
+.taskToolbarEnd :global(.ant-select) {
+  min-width: 160px;
+}
+
+.expertCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-size: 13px;
+}
+
+.expertCellName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scheduleCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scheduleDesc {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.failNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--warning-subtle);
+  color: #8a6d00;
+  font-size: 12px;
+}
+
+.cronTable {
+  :global(.octop-table-container),
+  :global(.ant-table-container) {
+    background: var(--surface-1);
+  }
+
+  :global(.octop-table-thead > tr > th),
+  :global(.ant-table-thead > tr > th) {
+    background: var(--surface-1) !important;
+    font-weight: 500;
+  }
+
+  :global(.octop-table-thead .octop-table-cell-fix-left),
+  :global(.octop-table-thead .octop-table-cell-fix-right),
+  :global(.ant-table-thead .ant-table-cell-fix-left),
+  :global(.ant-table-thead .ant-table-cell-fix-right) {
+    background: var(--surface-1) !important;
+  }
+
+  :global(.octop-table-tbody > tr > td),
+  :global(.ant-table-tbody > tr > td) {
+    padding: 14px 12px;
+  }
+}
+
+.nameCellButton {
+  font-weight: 600;
+}
+
+.listShell > .emptyState,
+.emptyState {
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--surface-1);
+}
+
+.cronTable :global(.octop-switch.octop-switch-checked),
+.cronTable :global(.ant-switch.ant-switch-checked) {
+  background: var(--cta, var(--tabby-orange));
+}

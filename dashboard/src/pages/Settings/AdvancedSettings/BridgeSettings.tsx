@@ -152,6 +152,7 @@ function BridgeConnectionAvatar({
       iconUrl={iconUrl}
       iconName={iconName || DEFAULT_BRIDGE_ICON}
       size={size}
+      sticker={false}
     />
   );
 }
@@ -1488,6 +1489,7 @@ export default function BridgeSettingsPanel({
                 iconUrl={row.icon_url}
                 iconName={row.icon_name || DEFAULT_BRIDGE_ICON}
                 size={14}
+                sticker={false}
               />
             </span>
             <div className={styles.tableNameText}>

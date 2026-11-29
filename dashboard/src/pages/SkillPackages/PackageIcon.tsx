@@ -19,6 +19,7 @@ export function PackageIcon({
       iconName={iconName}
       size={size}
       className={imageClassName ?? className}
+      sticker={false}
     />
   );
 }

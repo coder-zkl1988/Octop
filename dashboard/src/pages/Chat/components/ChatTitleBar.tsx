@@ -22,6 +22,7 @@ import SessionShareMark from "./SessionShareMark";
 import TeamChatBadge from "./TeamChatBadge";
 import RemoteExpertHint from "./RemoteExpertHint";
 import styles from "../index.module.less";
+import ExpertAgentAvatar from "./ExpertAgentAvatar";
 import { isImeComposing } from "../../../utils/ime";
 import { useCollapseThinking } from "../hooks/useCollapseThinking";
 
@@ -43,6 +44,10 @@ interface ChatTitleBarProps {
   forkDisabledHint?: string;
   isTeam?: boolean;
   agent?: {
+    name?: string | null;
+    icon_url?: string | null;
+    icon_name?: string | null;
+    color?: string | null;
     bridge?: boolean | null;
     bridge_connection_name?: string | null;
     bridge_connection_icon?: string | null;
@@ -81,10 +86,13 @@ export function ChatSidePanelToggle({
         aria-expanded={open}
       >
         {open ? (
-          <PanelRightClose size={16} strokeWidth={1.8} aria-hidden />
+          <PanelRightClose size={14} strokeWidth={1.8} aria-hidden />
         ) : (
-          <PanelRightOpen size={16} strokeWidth={1.8} aria-hidden />
+          <PanelRightOpen size={14} strokeWidth={1.8} aria-hidden />
         )}
+        <span className={styles.chatSideToggleLabel}>
+          {t("chat.workspacePanel", "工作区")}
+        </span>
       </button>
     </span>
   );
@@ -264,6 +272,20 @@ export default function ChatTitleBar({
               />
               <TeamChatBadge show={isTeam} />
               <RemoteExpertHint agent={agent} />
+              {!isTeam && agent?.name ? (
+                <span className={styles.chatTitleExpert} title={agent.name}>
+                  <ExpertAgentAvatar
+                    iconName={agent.icon_name}
+                    iconUrl={agent.icon_url}
+                    color={agent.color}
+                    size={16}
+                    iconSize={10}
+                  />
+                  <span className={styles.chatTitleExpertName}>
+                    {agent.name}
+                  </span>
+                </span>
+              ) : null}
               {session.pinned ? (
                 <Pin
                   size={13}
@@ -295,25 +317,38 @@ export default function ChatTitleBar({
             >
               <Pencil size={14} strokeWidth={2} aria-hidden />
             </button>
-            <Dropdown
-              menu={{ items: menuItems }}
-              trigger={["click"]}
-              placement="bottomRight"
-              open={moreOpen}
-              onOpenChange={setMoreOpen}
-            >
-              <button
-                type="button"
-                className={styles.chatTitleEditBtn}
-                aria-label={t("common.more", "更多")}
-              >
-                <MoreVertical size={14} strokeWidth={2} aria-hidden />
-              </button>
-            </Dropdown>
           </div>
         </div>
       </div>
-      {sideSlot}
+      <div className={styles.chatTitleTools}>
+        {canShare ? (
+          <button
+            type="button"
+            className={styles.chatTitleToolBtn}
+            onClick={() => onShare?.()}
+            aria-label={t("chat.publicShare.action", "分享链接")}
+            title={t("chat.publicShare.action", "分享链接")}
+          >
+            <Share2 size={14} strokeWidth={1.8} aria-hidden />
+          </button>
+        ) : null}
+        {sideSlot}
+        <Dropdown
+          menu={{ items: menuItems }}
+          trigger={["click"]}
+          placement="bottomRight"
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+        >
+          <button
+            type="button"
+            className={styles.chatTitleToolBtn}
+            aria-label={t("common.more", "更多")}
+          >
+            <MoreVertical size={14} strokeWidth={2} aria-hidden />
+          </button>
+        </Dropdown>
+      </div>
     </div>
   );
 }

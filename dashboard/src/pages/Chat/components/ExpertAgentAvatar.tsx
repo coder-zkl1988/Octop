@@ -1,6 +1,7 @@
 import cx from "classnames";
 
 import { SharedAvatarMark } from "../../../components/SharedResourceBadge";
+import { expertSticker } from "../../../components/AvatarPicker/presets/stickers";
 import { ExpertIcon } from "../../Experts/components/iconForName";
 import { ManagedAvatarMark } from "../../Experts/components/ManagedAvatarMark";
 import styles from "../index.module.less";
@@ -58,7 +59,9 @@ export default function ExpertAgentAvatar({
   ownerName,
 }: ExpertAgentAvatarProps) {
   const accent = muted ? "#94a3b8" : color || "#6366f1";
-  const photo = Boolean(iconUrl?.trim());
+  // Design stickers carry their own outline and shadow: no tinted disc behind them.
+  const sticker = Boolean(expertSticker(iconUrl, iconName));
+  const photo = Boolean(iconUrl?.trim()) || sticker;
   const inner = photo
     ? size
     : iconSize ?? Math.max(12, Math.round(size * 0.55));
@@ -70,7 +73,11 @@ export default function ExpertAgentAvatar({
         width: size,
         height: size,
         color: accent,
-        background: muted ? "rgba(148, 163, 184, 0.14)" : `${accent}1a`,
+        background: sticker
+          ? "transparent"
+          : muted
+          ? "rgba(148, 163, 184, 0.14)"
+          : `${accent}1a`,
       }}
       aria-hidden
     >

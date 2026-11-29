@@ -71,11 +71,14 @@ export default function HitlApprovalCard({
     <div className={styles.card} role="status">
       <div className={styles.titleRow}>
         <span className={styles.iconWrap} aria-hidden="true">
-          <ShieldAlert size={18} strokeWidth={2} />
+          <ShieldAlert size={16} strokeWidth={1.75} />
         </span>
         <div className={styles.title}>
           {t("chat.hitl.title", "Confirm this action")}
         </div>
+        <span className={styles.kindBadge}>
+          {t("chat.hitl.badge", "Tool approval")}
+        </span>
       </div>
       {speakerName ? (
         <p className={styles.member}>
@@ -115,46 +118,45 @@ export default function HitlApprovalCard({
         );
       })}
       {interactive ? (
-        <>
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={cx(styles.actionButton, styles.primaryAction)}
-              onClick={() => emit(actions.map(() => ({ type: "approve" })))}
-            >
-              {t("chat.hitl.approve", "Approve")}
-            </button>
-            <button
-              type="button"
-              className={cx(styles.actionButton, styles.secondaryAction)}
-              title={allowToolsLabel}
-              onClick={() =>
-                emit(
-                  actions.map(() => ({ type: "approve" })),
-                  {
-                    mode: "allow_tools",
-                    tools: toolNames,
-                  },
-                )
-              }
-            >
-              {t("chat.hitl.allowSession", "Allow for this chat")}
-            </button>
-            <button
-              type="button"
-              className={cx(styles.actionButton, styles.dangerAction)}
-              onClick={() =>
-                emit(
-                  actions.map(() => ({
-                    type: "reject",
-                    message: t("chat.hitl.rejected", "Rejected by user"),
-                  })),
-                )
-              }
-            >
-              {t("chat.hitl.reject", "Reject")}
-            </button>
-          </div>
+        // Design desk-chat-thread: 拒绝 · 批准 · 本会话允许 · 本次对话内放通所有工具, one row.
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={cx(styles.actionButton, styles.dangerAction)}
+            onClick={() =>
+              emit(
+                actions.map(() => ({
+                  type: "reject",
+                  message: t("chat.hitl.rejected", "Rejected by user"),
+                })),
+              )
+            }
+          >
+            {t("chat.hitl.reject", "Reject")}
+          </button>
+          <button
+            type="button"
+            className={cx(styles.actionButton, styles.primaryAction)}
+            onClick={() => emit(actions.map(() => ({ type: "approve" })))}
+          >
+            {t("chat.hitl.approve", "Approve")}
+          </button>
+          <button
+            type="button"
+            className={cx(styles.actionButton, styles.secondaryAction)}
+            title={allowToolsLabel}
+            onClick={() =>
+              emit(
+                actions.map(() => ({ type: "approve" })),
+                {
+                  mode: "allow_tools",
+                  tools: toolNames,
+                },
+              )
+            }
+          >
+            {t("chat.hitl.allowSession", "Allow for this chat")}
+          </button>
           <button
             type="button"
             className={styles.allowAllLink}
@@ -169,7 +171,7 @@ export default function HitlApprovalCard({
           >
             {t("chat.hitl.allowAllLink", "Allow all tools in this chat")}
           </button>
-        </>
+        </div>
       ) : status !== "pending" ? (
         <div
           className={cx(

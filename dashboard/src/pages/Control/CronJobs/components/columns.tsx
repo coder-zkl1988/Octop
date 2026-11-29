@@ -1,29 +1,30 @@
-import { Button, Dropdown, Tag, Tooltip } from "antd";
+import { Button, Dropdown, Switch, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { MenuProps } from "antd";
 import type { CronJobSpecOutput } from "../../../../api/types";
 import { MoreHorizontal } from "lucide-react";
 import { TFunction } from "i18next";
+import ExpertAgentAvatar from "../../../Chat/components/ExpertAgentAvatar";
+import { formatCronTimestamp } from "../cronDisplay";
+import { describeCron } from "../describeCron";
 import {
-  CHANNEL_ICONS,
-  CHANNEL_LABEL_KEYS,
-} from "../../../Agent/Channels/components/constants";
-import {
-  channelFromSessionKey,
-  extractPromptFromJob,
-  formatCronTimestamp,
-  pinnedThreadId,
-  truncatePromptPreview,
-} from "../cronDisplay";
-import {
-  formatTriggerText,
+  formatOnceWallClock,
+  isOnceTrigger,
   lastRunStatusTag,
   oneShotPhase,
   oneShotPhaseLabelKey,
+  onceRunAtFromTrigger,
 } from "../onceSchedule";
 import styles from "../index.module.less";
 
 type CronJob = CronJobSpecOutput;
+
+export interface CronJobExpert {
+  name: string;
+  icon_url?: string | null;
+  icon_name?: string | null;
+  color?: string | null;
+}
 
 interface ColumnHandlers {
   onDetail: (job: CronJob) => void;
@@ -33,6 +34,8 @@ interface ColumnHandlers {
   onDelete: (jobId: string) => void;
   t: TFunction;
   timeZone: string;
+  /** The expert that owns every listed job. */
+  expert?: CronJobExpert | null;
   /** Pin leading/trailing columns (disable on narrow screens). */
   stickyColumns?: boolean;
 }
@@ -44,9 +47,25 @@ const STATUS_BADGE: Record<"success" | "error" | "warning", string> = {
   warning: "is-badge--warning",
 };
 
-function channelLabel(channel: string, t: TFunction): string {
-  const key = CHANNEL_LABEL_KEYS[channel as keyof typeof CHANNEL_LABEL_KEYS];
-  return key ? t(key) : channel;
+function metaOf(record: CronJob): Record<string, unknown> {
+  return (record.meta as Record<string, unknown> | undefined) ?? {};
+}
+
+function typeBadge(record: CronJob, t: TFunction): [string, string] {
+  const trigger = record.schedule?.cron ?? "";
+  if (trigger.startsWith("agently:")) {
+    return [t("cronJobs.form.agentlyNewMail"), ""];
+  }
+  if (isOnceTrigger(trigger)) {
+    return [t("cronJobs.form.scheduleModeOnce"), ""];
+  }
+  if (record.task_type === "script") {
+    return [t("cronJobs.form.taskTypeScriptShort"), "is-badge--info"];
+  }
+  if (record.task_type === "text") {
+    return [t("cronJobs.form.taskTypeTextShort"), ""];
+  }
+  return [t("cronJobs.form.taskTypeAgentShort"), "is-badge--brand"];
 }
 
 export const createColumns = (
@@ -55,57 +74,13 @@ export const createColumns = (
   const sticky = handlers.stickyColumns !== false;
   return [
     {
-      title: handlers.t("cronJobs.col.id"),
-      dataIndex: "id",
-      key: "id",
-      width: 118,
-      fixed: sticky ? "left" : undefined,
-      ellipsis: true,
-      onHeaderCell: () => ({ style: { paddingLeft: 28 } }),
-      render: (id: string, record: CronJob) => {
-        const meta = (record.meta as Record<string, unknown> | undefined) ?? {};
-        const sessionKey =
-          typeof meta.octop_session_key === "string"
-            ? meta.octop_session_key
-            : "";
-        const pinned = pinnedThreadId(sessionKey);
-        const channel = pinned
-          ? ""
-          : sessionKey
-          ? channelFromSessionKey(sessionKey)
-          : Array.isArray(record.dispatch?.channel)
-          ? record.dispatch.channel[0]
-          : record.dispatch?.channel || "dashboard";
-        const icon = CHANNEL_ICONS[channel as keyof typeof CHANNEL_ICONS];
-        const label = pinned
-          ? handlers.t("cronJobs.form.sessionKeyHistory")
-          : channelLabel(channel, handlers.t);
-        return (
-          <Tooltip title={id}>
-            <div
-              className={styles.idCell}
-              onClick={() => handlers.onDetail(record)}
-            >
-              <Tooltip title={label}>
-                {icon ? (
-                  <img src={icon} alt={label} className={styles.idCellIcon} />
-                ) : (
-                  <span className={styles.idCellChannel}>{label}</span>
-                )}
-              </Tooltip>
-              <span className={styles.idText}>{id}</span>
-            </div>
-          </Tooltip>
-        );
-      },
-    },
-    {
       title: handlers.t("cronJobs.col.name"),
       dataIndex: "name",
       key: "name",
-      width: 180,
+      width: 200,
       fixed: sticky ? "left" : undefined,
       ellipsis: true,
+      onHeaderCell: () => ({ style: { paddingLeft: 16 } }),
       render: (name: string, record: CronJob) => {
         const text = name?.trim() || record.id;
         return (
@@ -122,95 +97,67 @@ export const createColumns = (
       },
     },
     {
-      title: handlers.t("common.enabled"),
-      dataIndex: "enabled",
-      key: "enabled",
-      width: 120,
-      render: (enabled: boolean, record: CronJob) => {
-        const meta = (record.meta as Record<string, unknown> | undefined) ?? {};
-        const lastStatus =
-          typeof meta.octop_last_status === "string"
-            ? meta.octop_last_status
-            : null;
-        const phase = oneShotPhase(record.schedule?.cron, enabled, lastStatus);
-        const label = phase
-          ? handlers.t(oneShotPhaseLabelKey(phase))
-          : enabled
-          ? handlers.t("common.enabled")
-          : handlers.t("common.disabled");
-        const dot =
-          phase === "failed"
-            ? "is-dot--blocked"
-            : phase === "missed"
-            ? "is-dot--building"
-            : phase === "pending" || (!phase && enabled)
-            ? "is-dot--running"
-            : "";
-        return (
-          <span className={`${styles.enabledCell} is-dot ${dot}`}>{label}</span>
-        );
-      },
-    },
-    {
-      title: handlers.t("cronJobs.col.trigger"),
-      dataIndex: ["schedule", "cron"],
-      key: "trigger",
+      title: handlers.t("cronJobs.col.expert"),
+      key: "expert",
       width: 160,
-      render: (trigger: string) => (
-        <code className={styles.triggerCode}>
-          {formatTriggerText(trigger, {
-            mail: handlers.t("cronJobs.form.agentlyNewMail"),
-            once: handlers.t("cronJobs.form.scheduleModeOnce"),
-          })}
-        </code>
-      ),
+      ellipsis: true,
+      render: () =>
+        handlers.expert ? (
+          <span className={styles.expertCell}>
+            <ExpertAgentAvatar
+              iconName={handlers.expert.icon_name}
+              iconUrl={handlers.expert.icon_url}
+              color={handlers.expert.color}
+              size={18}
+              iconSize={11}
+            />
+            <span className={styles.expertCellName}>
+              {handlers.expert.name}
+            </span>
+          </span>
+        ) : (
+          <span className={styles.mutedCell}>—</span>
+        ),
     },
     {
       title: handlers.t("cronJobs.col.taskType"),
       key: "task_type",
-      width: 180,
+      width: 150,
       render: (_: unknown, record: CronJob) => {
-        const taskType =
-          record.task_type === "text" || record.task_type === "script"
-            ? record.task_type
-            : "agent";
-        const label =
-          taskType === "text"
-            ? handlers.t("cronJobs.form.taskTypeText")
-            : taskType === "script"
-            ? handlers.t("cronJobs.form.taskTypeScriptShort")
-            : handlers.t("cronJobs.form.taskTypeAgent");
-        return (
-          <Tag style={{ fontSize: 11, whiteSpace: "nowrap" }}>{label}</Tag>
-        );
+        const [label, tone] = typeBadge(record, handlers.t);
+        return <span className={`is-badge ${tone}`}>{label}</span>;
       },
     },
     {
-      title: handlers.t("cronJobs.col.prompt"),
-      key: "prompt",
-      width: 240,
-      ellipsis: true,
-      render: (_: unknown, record: CronJob) => {
-        const content = extractPromptFromJob(record);
-        if (!content) {
-          return <span className={styles.mutedCell}>—</span>;
+      title: handlers.t("cronJobs.col.schedule"),
+      dataIndex: ["schedule", "cron"],
+      key: "trigger",
+      width: 200,
+      render: (trigger: string) => {
+        if (!trigger) return <span className={styles.mutedCell}>—</span>;
+        if (trigger.startsWith("agently:")) {
+          return <span>{handlers.t("cronJobs.form.agentlyNewMail")}</span>;
         }
-        const preview = truncatePromptPreview(content);
-        const truncated = preview !== content.trim();
+        if (isOnceTrigger(trigger)) {
+          return (
+            <span>{formatOnceWallClock(onceRunAtFromTrigger(trigger))}</span>
+          );
+        }
+        const desc = describeCron(trigger, handlers.t);
         return (
-          <Tooltip title={truncated ? content : undefined}>
-            <span className={styles.promptCell}>{preview}</span>
-          </Tooltip>
+          <div className={styles.scheduleCell}>
+            <code className={styles.triggerCode}>{trigger}</code>
+            {desc ? <span className={styles.scheduleDesc}>{desc}</span> : null}
+          </div>
         );
       },
     },
     {
       title: handlers.t("cronJobs.col.lastRunAt"),
       key: "last_run_at",
-      width: 168,
+      width: 140,
       render: (_: unknown, record: CronJob) => {
-        const meta = (record.meta as Record<string, unknown> | undefined) ?? {};
-        const ts = meta.octop_last_run_at;
+        const ts = metaOf(record).octop_last_run_at;
         return (
           <span className={styles.timeCell}>
             {formatCronTimestamp(
@@ -224,9 +171,9 @@ export const createColumns = (
     {
       title: handlers.t("cronJobs.col.lastStatus"),
       key: "last_status",
-      width: 100,
+      width: 104,
       render: (_: unknown, record: CronJob) => {
-        const meta = (record.meta as Record<string, unknown> | undefined) ?? {};
+        const meta = metaOf(record);
         const status = meta.octop_last_status;
         const lastError =
           typeof meta.octop_last_error === "string"
@@ -252,29 +199,47 @@ export const createColumns = (
       },
     },
     {
-      title: handlers.t("cronJobs.col.freshThread"),
-      key: "fresh_thread",
-      width: 96,
-      render: (_: unknown, record: CronJob) => {
-        const meta = (record.meta as Record<string, unknown> | undefined) ?? {};
-        const fresh = Boolean(meta.octop_fresh_thread);
+      title: handlers.t("cronJobs.col.enabledSwitch"),
+      dataIndex: "enabled",
+      key: "enabled",
+      width: 84,
+      render: (enabled: boolean, record: CronJob) => {
+        const meta = metaOf(record);
+        const lastStatus =
+          typeof meta.octop_last_status === "string"
+            ? meta.octop_last_status
+            : null;
+        const phase = oneShotPhase(record.schedule?.cron, enabled, lastStatus);
+        const label = phase
+          ? handlers.t(oneShotPhaseLabelKey(phase))
+          : enabled
+          ? handlers.t("common.enabled")
+          : handlers.t("common.disabled");
         return (
-          <span className="is-badge">
-            {fresh
-              ? handlers.t("cronJobs.col.freshThreadOn")
-              : handlers.t("cronJobs.col.freshThreadOff")}
-          </span>
+          <Tooltip title={label}>
+            <Switch
+              size="small"
+              checked={enabled}
+              aria-label={label}
+              onChange={() => handlers.onToggleEnabled(record)}
+            />
+          </Tooltip>
         );
       },
     },
     {
       title: handlers.t("cronJobs.action"),
       key: "action",
-      width: 220,
+      width: 160,
       fixed: sticky ? "right" : undefined,
       className: styles.actionCell,
       render: (_: unknown, record: CronJob) => {
         const menuItems: MenuProps["items"] = [
+          {
+            key: "detail",
+            label: handlers.t("cronJobs.viewDetail"),
+            onClick: () => handlers.onDetail(record),
+          },
           {
             key: "edit",
             label: handlers.t("common.edit"),
@@ -292,26 +257,14 @@ export const createColumns = (
 
         return (
           <div className={styles.tableActionGroup}>
-            <Button
-              type="link"
-              size="small"
-              onClick={() => handlers.onToggleEnabled(record)}
-            >
-              {record.enabled
-                ? handlers.t("common.disable")
-                : handlers.t("common.enable")}
-            </Button>
-            <Button
-              type="link"
-              size="small"
-              onClick={() => handlers.onExecuteNow(record)}
-            >
+            <Button size="small" onClick={() => handlers.onExecuteNow(record)}>
               {handlers.t("cronJobs.executeNow")}
             </Button>
             <Dropdown menu={{ items: menuItems }} placement="bottomRight">
               <Button
                 type="text"
                 size="small"
+                aria-label={handlers.t("common.more", "更多")}
                 icon={<MoreHorizontal size={14} />}
               />
             </Dropdown>
