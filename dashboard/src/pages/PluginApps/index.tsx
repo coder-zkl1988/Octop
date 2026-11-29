@@ -136,6 +136,20 @@ export default function PluginAppPage() {
   const Component = page?.component as
     | ComponentType<PluginPageProps>
     | undefined;
+  if (Component) {
+    // A plugin page draws its own header (name, licence, actions), so the
+    // host adds no title row or content card around it.
+    return (
+      <div className="page-container">
+        <div className="page-content account-page-content">
+          <Component
+            host={createPluginUiHost(pluginId)}
+            license={app.license}
+          />
+        </div>
+      </div>
+    );
+  }
   return (
     <PageShell
       title={app.name}
@@ -147,9 +161,7 @@ export default function PluginAppPage() {
       }
       fill
     >
-      {Component ? (
-        <Component host={createPluginUiHost(pluginId)} license={app.license} />
-      ) : snapshot ? (
+      {snapshot ? (
         <Card>
           <Title level={4}>{t("pluginApps.appData")}</Title>
           <Text type="secondary">{t("pluginApps.uiLoading")}</Text>
