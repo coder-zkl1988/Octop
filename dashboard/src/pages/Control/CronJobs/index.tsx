@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Button, Card, Empty, Form, Input, Spin, Alert } from "antd";
+import { Button, Card, Empty, Form, Input, Select, Spin, Alert } from "antd";
 import { AlertTriangle, Plus, RefreshCw, Search } from "lucide-react";
 import type { CronJobSpecOutput } from "../../../api/types";
 import { useTranslation } from "react-i18next";
@@ -14,14 +14,15 @@ import {
   JobDetailDrawer,
   useCronJobs,
 } from "./components";
+import { ALL_EXPERTS, jobAgentId } from "./useCronJobs";
 import type { CronJobFormValues } from "./useCronJobs";
 import { useCardTableView } from "../../../hooks/useCardTableView";
 import { showConfirmModal } from "../../../utils/confirmModal";
 import { OctopEmptyMascot } from "../../../components/EmptyState";
-import AgentSelector from "../../../components/AgentSelector";
 import { ResizableTable } from "../../../components/ResizableTable";
 import PageShell from "../../../layouts/PageShell";
 import { useAgent } from "../../../context/AgentContext";
+import { ownedExperts, ownedSoloExperts } from "../../../utils/sharedExpert";
 import { taskExampleColumns } from "./taskExamples";
 import { useTaskExamples } from "./useTaskExamples";
 import styles from "./index.module.less";
@@ -85,11 +86,25 @@ function CronJobsPage() {
   const { t } = useTranslation();
   const { isMobile } = useCardTableView("table");
   const navigate = useNavigate();
-  const { activeAgentId, activeAgent } = useAgent();
-  const canManageJobs = activeAgent?.is_owner === true;
-  const taskExamples = useTaskExamples(activeAgentId);
+  const { agents, activeAgentId } = useAgent();
+  const [scope, setScope] = useState<string>(ALL_EXPERTS);
+  const soloExperts = ownedSoloExperts(agents);
+  const isAll = scope === ALL_EXPERTS;
+  // Where 创建定时任务 lands in 全部专家: the current expert when it is one of
+  // mine, otherwise my first expert. The drawer lets the user change it.
+  const defaultTarget = isAll
+    ? soloExperts.find((agent) => agent.agent_id === activeAgentId)?.agent_id ??
+      soloExperts[0]?.agent_id ??
+      null
+    : scope;
+  const [drawerAgentId, setDrawerAgentId] = useState<string | null>(null);
+  const scopeAgent = isAll
+    ? undefined
+    : agents.find((agent) => agent.agent_id === scope);
+  const taskExamples = useTaskExamples(defaultTarget);
   const {
     jobs,
+    canManageJobs,
     loading,
     listRefreshing,
     listStale,
@@ -101,7 +116,7 @@ function CronJobsPage() {
     executeNow,
     jobToFormValues,
     refetchJobs,
-  } = useCronJobs();
+  } = useCronJobs(scope);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<CronJobFormValues | null>(null);
   const [form] = Form.useForm<CronJobFormValues>();
@@ -127,7 +142,14 @@ function CronJobsPage() {
     setDetailDrawerOpen(false);
     setDetailJob(null);
     setExecutingJob(null);
-  }, [activeAgentId]);
+  }, [scope]);
+
+  // A picked expert that is no longer mine falls back to 全部专家.
+  useEffect(() => {
+    if (!isAll && !ownedExperts(agents).some((a) => a.agent_id === scope)) {
+      setScope(ALL_EXPERTS);
+    }
+  }, [agents, isAll, scope]);
 
   const handleDetail = (job: CronJob) => {
     setDetailJob(job);
@@ -148,6 +170,7 @@ function CronJobsPage() {
 
   const handleCreate = () => {
     setEditingJob(null);
+    setDrawerAgentId(defaultTarget);
     form.resetFields();
     setDrawerOpen(true);
   };
@@ -159,6 +182,7 @@ function CronJobsPage() {
 
   const handleEdit = (job: CronJob) => {
     setEditingJob(jobToFormValues(job, cronTimezone));
+    setDrawerAgentId(jobAgentId(job) ?? (isAll ? null : scope));
     setDrawerOpen(true);
   };
 
@@ -221,7 +245,7 @@ function CronJobsPage() {
     if (editingJob?.id) {
       success = await updateJob(editingJob.id, values);
     } else {
-      success = await createJob(values);
+      success = drawerAgentId ? await createJob(drawerAgentId, values) : false;
     }
     if (success) {
       setDrawerOpen(false);
@@ -237,14 +261,18 @@ function CronJobsPage() {
     onDelete: handleDelete,
     t,
     timeZone: cronTimezone,
-    expert: activeAgent
-      ? {
-          name: activeAgent.name,
-          icon_url: activeAgent.icon_url,
-          icon_name: activeAgent.icon_name,
-          color: activeAgent.color,
-        }
-      : null,
+    expertOf: (job) => {
+      const id = jobAgentId(job) ?? (isAll ? null : scope);
+      const agent = agents.find((item) => item.agent_id === id);
+      return agent
+        ? {
+            name: agent.name,
+            icon_url: agent.icon_url,
+            icon_name: agent.icon_name,
+            color: agent.color,
+          }
+        : null;
+    },
     stickyColumns: !isMobile,
   });
 
@@ -266,11 +294,36 @@ function CronJobsPage() {
       : [];
   });
   const subtitle = t("cronJobs.subtitleTz", { tz: cronTimezone });
-  const expertPicker = <AgentSelector variant="select" showLabel={false} />;
+  const expertOptions = soloExperts.map((agent) => ({
+    value: agent.agent_id,
+    label: agent.name,
+  }));
+  const expertPicker = (
+    <Select
+      className={styles.expertSelect}
+      value={scope}
+      onChange={setScope}
+      aria-label={t("cronJobs.col.expert")}
+      options={[
+        { value: ALL_EXPERTS, label: t("cronJobs.allExperts") },
+        ...expertOptions,
+      ]}
+    />
+  );
+  const drawerExpertPicker =
+    isAll && !editingJob ? (
+      <Select
+        value={drawerAgentId ?? undefined}
+        onChange={setDrawerAgentId}
+        aria-label={t("cronJobs.form.expert")}
+        options={expertOptions}
+        style={{ width: "100%" }}
+      />
+    ) : null;
 
-  // Shared experts are not a task scope. Non-owners should see the same
-  // "pick an agent" empty as if nothing were selected — no shared-expert copy.
-  if (!activeAgentId || !canManageJobs) {
+  // Shared experts are not a task scope: with no expert of my own there is
+  // nothing to list.
+  if (!canManageJobs) {
     return (
       <PageShell title={t("cronJobs.title")} subtitle={subtitle} bare>
         <div className={styles.taskToolbar}>
@@ -317,7 +370,7 @@ function CronJobsPage() {
         </>
       }
     >
-      {activeAgent?.bridge ? (
+      {scopeAgent?.bridge ? (
         <Alert
           type="info"
           showIcon
@@ -422,8 +475,8 @@ function CronJobsPage() {
               rowKey="id"
               size="middle"
               tableLayout="fixed"
-              scroll={{ x: 1192 }}
-              storageKey="cron-jobs-table-widths-v2"
+              scroll={{ x: 1102 }}
+              storageKey="cron-jobs-table-widths-v3"
               minWidth={72}
               locale={{ emptyText: t("cronJobs.noMatches") }}
               pagination={
@@ -455,7 +508,8 @@ function CronJobsPage() {
       <JobDrawer
         open={drawerOpen}
         editingJob={editingJob}
-        activeAgentId={activeAgentId}
+        activeAgentId={drawerAgentId}
+        expertPicker={drawerExpertPicker}
         cronTimezone={cronTimezone}
         form={form}
         onClose={handleDrawerClose}

@@ -2997,7 +2997,8 @@
       "agentlyNewMail": "Agent Mail new mail",
       "agentlyMailbox": "Mailbox to watch",
       "agentlySelectMailbox": "Select an Agent Mail mailbox",
-      "agentlyHint": "Run this task when the background connection receives new mail. Authorize the selected mailbox first; the model is not called while idle."
+      "agentlyHint": "Run this task when the background connection receives new mail. Authorize the selected mailbox first; the model is not called while idle.",
+      "expert": "Expert"
     },
     "preset": {
       "every5min": "Every 5 minutes",
@@ -3052,6 +3053,7 @@
     "filterEnabled": "Enabled {{count}}",
     "filterDisabled": "Disabled {{count}}",
     "searchPlaceholder": "Search task names",
+    "allExperts": "All experts",
     "lastFailedNote": "{{name}} failed last time: {{error}}",
     "viewDetail": "View details",
     "noMatches": "No matching tasks",

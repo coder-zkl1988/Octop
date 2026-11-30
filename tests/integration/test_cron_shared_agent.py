@@ -82,3 +82,34 @@ async def test_shared_agent_hides_owner_cron_from_peer(env) -> None:
     response = await client.get(f"/api/agents/{agent_id}/cron", headers=owner_auth)
     assert response.status_code == 200, response.text
     assert [row["id"] for row in response.json()] == [created["id"]]
+
+
+async def test_my_cron_lists_owned_experts_only(env) -> None:
+    client, _srv, admin_auth = env
+    await seed_openai_provider(client, admin_auth)
+    owner_auth = await create_user(client, admin_auth, username="cron_all_owner")
+    other_auth = await create_user(client, admin_auth, username="cron_all_other")
+    first = await create_agent(client, owner_auth, name="cron-all-a")
+    second = await create_agent(client, owner_auth, name="cron-all-b")
+    foreign = await create_agent(client, other_auth, name="cron-all-c")
+
+    async def create(agent_id: str, auth: dict[str, str], name: str) -> str:
+        response = await client.post(
+            f"/api/agents/{agent_id}/cron",
+            headers=auth,
+            json={"name": name, "trigger": "cron:0 9 * * *", "prompt": name, "enabled": False},
+        )
+        assert response.status_code == 201, response.text
+        return str(response.json()["id"])
+
+    a = await create(first, owner_auth, "first")
+    b = await create(second, owner_auth, "second")
+    await create(foreign, other_auth, "foreign")
+
+    response = await client.get("/api/cron", headers=owner_auth)
+    assert response.status_code == 200, response.text
+    rows = {row["id"]: row["agent_id"] for row in response.json()}
+    assert rows == {a: first, b: second}
+
+    response = await client.get("/api/cron", headers=other_auth)
+    assert [row["name"] for row in response.json()] == ["foreign"]

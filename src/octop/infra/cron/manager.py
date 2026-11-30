@@ -261,6 +261,10 @@ class CronManager:
             user_id=user_id,
         )
 
+    def list_by_owner(self, user_id: int) -> list[CronJobRow]:
+        """Jobs across every expert the user owns (the 定时任务 page's 全部专家)."""
+        return self._repos.cron_repo.list_by_owner(user_id)
+
     def list_all(self, *, include_disabled: bool = True) -> list[CronJobRow]:
         return self._repos.cron_repo.list_all(include_disabled=include_disabled)
 

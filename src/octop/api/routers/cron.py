@@ -88,6 +88,22 @@ async def cron_settings(
     return {"timezone": server.services.config.default_timezone}
 
 
+@router.get("/cron", summary="List cron jobs across my experts")
+async def list_my_cron(
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> list[dict[str, Any]]:
+    """Jobs on every local expert the caller owns, newest first; each row carries ``agent_id``.
+
+    Shared experts the caller only uses are not included (their jobs stay owner-only).
+    Bridge (remote) experts are listed per expert through ``/agents/{agent_id}/cron``.
+    """
+    return [
+        r.to_public_dict(include_agent=True)
+        for r in _get_cron_manager(server).list_by_owner(user.id)
+    ]
+
+
 @router.get(
     "/agents/{agent_id}/cron/examples",
     summary="Task page example prompts",
