@@ -8,8 +8,13 @@ bearer, and forwards each request with the server-side provider credentials.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
-from collections.abc import AsyncIterator
+import logging
+import random
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -21,6 +26,18 @@ from octop.infra.agents.providers.model_flags import is_vision_model
 SETTINGS_KEY = "mobile.companion.vlm"
 PROXY_PATH = "/api/mobile/companion/vlm/v1"
 _UPSTREAM_TIMEOUT = httpx.Timeout(connect=30.0, read=180.0, write=60.0, pool=30.0)
+
+logger = logging.getLogger(__name__)
+
+# A busy or briefly unavailable provider is retried here, where one wait covers
+# it, rather than on the phone: its own retries add up to 30 s and then end the
+# whole task as an error. The waits must stay well inside the phone's 120 s read
+# timeout, hence the cap on their sum.
+RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+MAX_ATTEMPTS = 4
+_RETRY_BASE_S = 2.0
+_RETRY_AFTER_CAP_S = 20.0
+RETRY_BUDGET_S = 45.0
 
 
 class SettingsStore(Protocol):
@@ -159,36 +176,90 @@ class UpstreamResponse:
     body: AsyncIterator[bytes]
 
 
+def retry_delay_s(attempt: int, retry_after: str | None, *, jitter: float) -> float:
+    """Wait before retry number *attempt* (1-based); *jitter* is in ``[0, 1)``.
+
+    The provider's ``Retry-After`` (seconds) wins when present. Either way the
+    wait is spread by up to half its length, so phones that were turned away
+    together do not come back together.
+    """
+    base = _RETRY_BASE_S * 2.0 ** (attempt - 1)
+    if retry_after is not None:
+        with contextlib.suppress(ValueError):
+            base = min(max(float(retry_after), 0.0), _RETRY_AFTER_CAP_S)
+    return base * (1 + jitter / 2)
+
+
 async def forward_chat_completion(
     target: VlmTarget,
     body: dict[str, Any],
     *,
     transport: httpx.AsyncBaseTransport | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> UpstreamResponse:
-    """POST *body* to the provider; the model (and token cap) are pinned server-side."""
+    """POST *body* to the provider; the model (and token cap) are pinned server-side.
+
+    A response in :data:`RETRY_STATUSES`, or a connection that could not be
+    opened, is retried up to :data:`MAX_ATTEMPTS` times within
+    :data:`RETRY_BUDGET_S` of waiting. The last answer is passed through as is.
+    """
     payload = {**body, "model": target.model}
     if target.max_tokens:
         payload["max_tokens"] = target.max_tokens
-    client = httpx.AsyncClient(timeout=_UPSTREAM_TIMEOUT, transport=transport)
-    request = client.build_request(
-        "POST",
-        f"{target.base_url}/chat/completions",
-        headers={"Authorization": f"Bearer {target.api_key}"},
-        json=payload,
+    started = time.monotonic()
+    waited = 0.0
+    attempt = 0
+    while True:
+        attempt += 1
+        client = httpx.AsyncClient(timeout=_UPSTREAM_TIMEOUT, transport=transport)
+        request = client.build_request(
+            "POST",
+            f"{target.base_url}/chat/completions",
+            headers={"Authorization": f"Bearer {target.api_key}"},
+            json=payload,
+        )
+        resp: httpx.Response | None = None
+        failure: httpx.HTTPError | None = None
+        try:
+            resp = await client.send(request, stream=True)
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            await client.aclose()
+            failure = exc
+        except BaseException:
+            await client.aclose()
+            raise
+        retry_after = resp.headers.get("retry-after") if resp is not None else None
+        retryable = resp is None or resp.status_code in RETRY_STATUSES
+        delay = retry_delay_s(attempt, retry_after, jitter=random.random())
+        if not retryable or attempt >= MAX_ATTEMPTS or waited + delay > RETRY_BUDGET_S:
+            break
+        if resp is not None:
+            await resp.aclose()
+            await client.aclose()
+        waited += delay
+        await sleep(delay)
+
+    status = resp.status_code if resp is not None else None
+    log = logger.warning if attempt > 1 or retryable else logger.debug
+    log(
+        "companion vlm upstream: status=%s attempts=%d waited=%.1fs headers_after=%.1fs",
+        status if status is not None else type(failure).__name__,
+        attempt,
+        waited,
+        time.monotonic() - started,
     )
-    try:
-        resp = await client.send(request, stream=True)
-    except BaseException:
-        await client.aclose()
-        raise
+    if resp is None:
+        assert failure is not None
+        raise failure
+    answered = resp
 
     async def _body() -> AsyncIterator[bytes]:
         try:
-            async for chunk in resp.aiter_bytes():
+            async for chunk in answered.aiter_bytes():
                 yield chunk
         finally:
-            await resp.aclose()
+            await answered.aclose()
             await client.aclose()
 
-    media_type = resp.headers.get("content-type", "application/json").split(";", 1)[0]
-    return UpstreamResponse(resp.status_code, media_type, _body())
+    media_type = answered.headers.get("content-type", "application/json").split(";", 1)[0]
+    return UpstreamResponse(answered.status_code, media_type, _body())
