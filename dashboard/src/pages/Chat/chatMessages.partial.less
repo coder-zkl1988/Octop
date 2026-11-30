@@ -1659,19 +1659,45 @@
   gap: 8px;
 }
 
+/* Design: <details> "思考过程" — 12px secondary, body behind a 2px rule. */
+.processThinking {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-secondary, #54524e);
+}
+
+.processThinkingToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary, #292724);
+  }
+}
+
 .processThinkingItem {
   min-width: 0;
   max-width: 100%;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border-left: 2px solid var(--fn-border-secondary);
-  background: var(--fn-bg-subtle, rgba(0, 0, 0, 0.02));
-  color: var(--fn-text-secondary);
-  font-size: 13px;
-  line-height: 1.55;
-  word-break: break-word;
-  word-wrap: break-word;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-left: 2px solid var(--border, rgba(24, 23, 21, 0.1));
+  color: var(--text-secondary, #54524e);
+  font-size: 12px;
+  line-height: 1.6;
   overflow-wrap: break-word;
+
+  [class*="markdownBody"] {
+    font-size: 12px;
+    line-height: 1.6;
+    color: inherit;
+  }
 }
 
 .processToolItem {
@@ -1802,8 +1828,10 @@
 }
 
 .msgUsage {
-  font-size: 10px;
-  color: var(--fn-text-quaternary);
+  /* Design: usage reads first, then the row's actions. */
+  order: -1;
+  font-size: 11px;
+  color: var(--text-tertiary, #72706a);
   user-select: none;
 }
 

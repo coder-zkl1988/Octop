@@ -26,7 +26,7 @@ import { navAllowed, userCan } from "../../utils/permissions";
 import { useChat } from "./hooks/useChat";
 import { useSessions, fetchAndSyncSessionArtifacts } from "./hooks/useSessions";
 import * as chatStore from "./hooks/chatStore";
-import { formatRunUsage, assistantTurnsFromEnd } from "./utils/chatMessages";
+import { assistantTurnsFromEnd } from "./utils/chatMessages";
 import { useChatSidebarState } from "./hooks/useChatSidebarState";
 import { useChatHistoryRail } from "./hooks/useChatHistoryRail";
 import { useChatDockPanel } from "./hooks/useChatDockPanel";
@@ -65,7 +65,7 @@ import type { ChatAttachment } from "./hooks/useChat";
 import MessageList from "./components/MessageList";
 import ChatInput, { type ChatInputHandle } from "./components/ChatInput";
 import WelcomeScreen from "./components/WelcomeScreen";
-import LocalExecutionBar from "./components/LocalExecutionBar";
+import WorkspaceChip from "./components/WorkspaceChip";
 import AgentNotReadyScreen from "./components/AgentNotReadyScreen";
 import ModelConfigEmpty from "./components/ModelConfigEmpty";
 import AgentProfileDrawer from "../../components/AgentProfileDrawer";
@@ -104,7 +104,6 @@ import { publicShareAvailable } from "./utils/publicShareHost";
 import SessionShareMark from "./components/SessionShareMark";
 import TeamChatBadge from "./components/TeamChatBadge";
 import RemoteExpertHint from "./components/RemoteExpertHint";
-import ChatComposerChrome from "./components/ChatComposerChrome";
 import AskQuestionCard from "./components/AskQuestionCard";
 import {
   findAutoResumableApproval,
@@ -684,13 +683,6 @@ function ChatPageInner() {
   const decisionSaved =
     (sessionUsage?.decision_saved ?? 0) +
     (isStreaming ? runUsage?.decision_saved ?? 0 : 0);
-  const sessionUsageLabel = formatRunUsage(sessionUsage, {
-    input: t("chatUsage.input"),
-    output: t("chatUsage.output"),
-    total: t("chatUsage.total"),
-    cacheHit: t("chatUsage.cacheHit"),
-    decisionSaved: t("chatUsage.decisionSaved"),
-  });
 
   const { resetNavForAgentSwitch, markInitialNavDone } = useChatNavigation({
     routeAgentId,
@@ -1950,7 +1942,6 @@ function ChatPageInner() {
                 </div>
               )}
 
-            <ChatComposerChrome sessionUsageLabel={sessionUsageLabel} />
             {pendingAsk ? (
               <div className={styles.askQuestionDock}>
                 <div className={styles.askQuestionDockInner}>
@@ -2026,11 +2017,17 @@ function ChatPageInner() {
             ) : null}
             <ChatInput
               ref={chatInputRef}
-              leading={
-                activeAgent?.bridge && resolvedAgentId ? (
-                  <LocalExecutionBar
+              workspaceChip={
+                resolvedAgentId && !isTeamChat && !isManagedChat ? (
+                  <WorkspaceChip
                     agentId={resolvedAgentId}
                     threadId={activeThreadId}
+                    bridge={Boolean(activeAgent?.bridge)}
+                    hitlPolicy={hitlPolicy ?? { mode: "ask" }}
+                    onHitlPolicyChange={
+                      hitlEnabled ? handleComposerHitlPolicyChange : undefined
+                    }
+                    hitlDisabled={composerSession?.owned === false}
                   />
                 ) : null
               }

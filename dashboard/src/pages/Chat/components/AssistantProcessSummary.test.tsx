@@ -89,7 +89,7 @@ describe("thinking display preference", () => {
   it("shows a live hint while a tool is running", () => {
     render(<AssistantProcessSummary split={runningToolSplit()} isStreaming />);
     expect(screen.getByText(/正在调用工具|Calling tools/)).toBeInTheDocument();
-    expect(screen.getByRole("button")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
   });
 
   it("shows an organizing hint between tool rounds", () => {
@@ -137,9 +137,7 @@ describe("thinking display preference", () => {
     expect(
       screen.queryByText(/整理结果中|Organizing results/),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/已调用 1 次工具|Called 1 tools/),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("saves the menu choice and applies it to mounted panels and later visits", async () => {
@@ -242,7 +240,7 @@ describe("thinking display preference", () => {
     expect(screen.getByText(/决策模型|Decision model/)).toBeInTheDocument();
   });
 
-  it("keeps a streaming decision inside the tool summary", () => {
+  it("lists a streaming decision with the tool rows", () => {
     const tool = runningToolSplit();
     const split: AssistantTurnSplit = {
       ...tool,
@@ -261,7 +259,6 @@ describe("thinking display preference", () => {
     render(<AssistantProcessSummary split={split} isStreaming />);
     expect(screen.getByText(/正在调用工具|Calling tools/)).toBeInTheDocument();
     expect(screen.getByText(/决策模型|Decision model/)).toBeInTheDocument();
-    expect(screen.getAllByRole("button")).toHaveLength(2);
   });
 
   it("keeps a decision row collapsed like other tools", () => {

@@ -156,9 +156,7 @@ describe("AssistantTurnView approval", () => {
         ]}
       />,
     );
-    const summary = screen.getByRole("button", { name: /正在调用工具/ });
-    expect(screen.queryByText(/决策模型/)).not.toBeInTheDocument();
-    fireEvent.click(summary);
+    // Once a tool is on screen the decision sits above it as its own row.
     expect(screen.getByText(/决策模型/)).toBeInTheDocument();
   });
 });
