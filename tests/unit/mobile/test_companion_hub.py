@@ -23,6 +23,7 @@ from octop.infra.control.mobile.companion.hub import (
 )
 from octop.infra.control.mobile.companion.pairing import PairingError, PairingStore
 from octop.infra.control.mobile.companion.protocol import TaskResult, parse_auth
+from octop.infra.control.mobile.companion.stats import TaskStats
 
 BASE = "http://octop.lan:8088"
 
@@ -348,6 +349,74 @@ async def test_guidance_for_another_session_does_not_reach_the_running_task() ->
     assert phone.sent.empty()
     await hub.handle_message("Pixel-1", phone, result_frame(task_id))
     await asyncio.wait_for(task, 5)
+
+
+async def test_a_phone_that_says_it_is_not_ready_gets_no_task() -> None:
+    hub = _hub()
+    phone, _ = await _pair(hub)
+    await phone.next()  # connected
+    await hub.handle_message(
+        "Pixel-1",
+        phone,
+        {"channel": "control", "event": "device_info", "accessibilityEnabled": False},
+    )
+    assert hub.list_devices()[0].not_ready_reason == "ACCESSIBILITY_OFF"
+    with pytest.raises(CompanionError) as exc:
+        await hub.run_task("Pixel-1", "open settings")
+    assert exc.value.code == "DEVICE_NOT_READY" and "ACCESSIBILITY_OFF" in str(exc.value)
+    assert phone.sent.empty()
+    assert hub.list_devices()[0].running_task_id is None
+
+    # It says so again once fixed; a frame without the field changes nothing.
+    await hub.handle_message(
+        "Pixel-1",
+        phone,
+        {"channel": "control", "event": "device_info", "accessibilityEnabled": True},
+    )
+    await hub.handle_message(
+        "Pixel-1", phone, {"channel": "control", "event": "device_info", "batteryLevel": 50}
+    )
+    assert hub.list_devices()[0].not_ready_reason is None
+    task, task_id = await _start(hub, phone)
+    await hub.handle_message("Pixel-1", phone, result_frame(task_id))
+    await asyncio.wait_for(task, 5)
+
+
+async def test_a_locked_phone_gets_no_task_but_a_dark_screen_does() -> None:
+    hub = _hub()
+    phone, _ = await _pair(hub)
+    await hub.handle_message(
+        "Pixel-1",
+        phone,
+        {"channel": "control", "event": "device_info", "screenOn": False, "deviceLocked": True},
+    )
+    with pytest.raises(CompanionError) as exc:
+        await hub.run_task("Pixel-1", "open settings")
+    assert exc.value.code == "DEVICE_NOT_READY" and "DEVICE_LOCKED" in str(exc.value)
+
+    await hub.handle_message(
+        "Pixel-1", phone, {"channel": "control", "event": "device_info", "deviceLocked": False}
+    )
+    task, task_id = await _start(hub, phone)
+    await hub.handle_message("Pixel-1", phone, result_frame(task_id))
+    await asyncio.wait_for(task, 5)
+
+
+async def test_each_finished_task_is_counted_once() -> None:
+    settings = FakeSettings()
+    stats = TaskStats(settings)
+    hub = CompanionHub(PairingStore(settings), _vlm, cancel_confirm_s=0.3, stats=stats)
+    phone, _ = await _pair(hub)
+    task, task_id = await _start(hub, phone)
+    await hub.handle_message("Pixel-1", phone, result_frame(task_id, status="stuck"))
+    await asyncio.wait_for(task, 5)
+    # The phone replays a result it did not see acknowledged.
+    await hub.handle_message("Pixel-1", phone, result_frame(task_id, status="stuck"))
+    await asyncio.gather(*hub._background)
+
+    summary = stats.summary(1)
+    assert summary["by_status"] == {"stuck": 1}
+    assert summary["by_failure_class"] == {"stuck": 1}
 
 
 async def test_cancel_waits_for_phone_confirmation() -> None:

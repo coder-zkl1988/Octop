@@ -86,6 +86,7 @@ export const BUILTIN_TOOL_ICONS: Record<string, LucideIcon> = {
   mobile_handoff_to_user: Handshake,
   phone_list_devices: ListChecks,
   phone_run_task: CirclePlay,
+  phone_run_task_batch: CirclePlay,
   phone_cancel_task: CircleStop,
   phone_get_task_result: ClipboardCheck,
   agent_list: Users,

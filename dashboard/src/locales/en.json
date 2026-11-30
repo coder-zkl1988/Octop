@@ -2221,6 +2221,7 @@
     "mobile_handoff_to_user": "Hand off to user (mobile)",
     "phone_list_devices": "List phones",
     "phone_run_task": "Run phone task",
+    "phone_run_task_batch": "Run task on several phones",
     "phone_cancel_task": "Stop phone task",
     "phone_get_task_result": "Phone task result",
     "read_env_file": "Read env file",

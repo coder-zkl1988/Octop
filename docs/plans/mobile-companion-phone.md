@@ -117,7 +117,8 @@ Octop 的 ADB 方案保持不动。新能力作为**第二种连接方式**并�
 | 工具 | 对应 tabby | 行为 |
 |---|---|---|
 | `phone_list_devices` | `device_list` / `device_get_status` | 列出当前用户的配套设备：在线状态、型号、Android 版本、电量、当前 App、是否在跑任务 |
-| `phone_run_task` | `device_execute_task` | 参数：`device_id`（只有一台在线时可省）、`task`（整段自然语言任务，**不要拆步**）、可选 `guidance` + `session_id`、`target_packages`（任务针对的 App 包名，作为 `taskPolicy.targetPackages` 下发）、`max_steps`、`timeout_s`（空闲超时，默认 300、上限 600）。阻塞到终态，返回状态、手机给出的结果文本、步数、耗时，以及**最终截图在 agent workspace 里的路径**（`outbound/screenshots/phone_*.jpg`，模型需要时用 `read_file` 查看）。手机提出交互请求时提前返回 `needs_interaction`（含问题和截图），agent 带 `session_id` + `guidance` 再调一次续跑。`session_id` 对应的任务已结束时返回 `SESSION_NOT_RUNNING`，不会把任务重新下发。用户在对话里点「停止」时，向手机发取消 |
+| `phone_run_task` | `device_execute_task` | 参数：`device_id`（只有一台在线时可省）、`task`（整段自然语言任务，**不要拆步**）、可选 `guidance` + `session_id`、`target_packages`（任务针对的 App 包名，作为 `taskPolicy.targetPackages` 下发）、`success_criteria` / `expected_output`（完成条件与结果须包含的内容，按固定格式拼在任务文本后）、`max_steps`、`timeout_s`（空闲超时，默认 300、上限 600）。阻塞到终态，返回状态、手机给出的结果文本、步数、耗时，以及**最终截图在 agent workspace 里的路径**（`outbound/screenshots/phone_*.jpg`，模型需要时用 `read_file` 查看）。手机提出交互请求时提前返回 `needs_interaction`（含问题和截图），agent 带 `session_id` + `guidance` 再调一次续跑。`session_id` 对应的任务已结束时返回 `SESSION_NOT_RUNNING`，不会把任务重新下发。用户在对话里点「停止」时，向手机发取消。未成功的结果带 `failure_class`（policy / gave_up / stuck / unresponsive / device / model_service / infrastructure）和 `retry`（no / safe / check_first）。手机上报无障碍未开启或已锁屏时返回 `DEVICE_NOT_READY`，不下发 |
+| `phone_run_task_batch` | — | 同一任务并发下发到多台手机并等全部结束：`task`、可选 `device_ids`（省略 = 所有在线、空闲、就绪的手机）、`target_packages`、`success_criteria`、`expected_output`、`max_steps`、`timeout_s`。返回 `results`（每台一项，字段同 `phone_run_task`）、`skipped`（离线 / 忙 / 未就绪，未下发）和 `counts` |
 | `phone_cancel_task` | `device_cancel_task` | 取消正在运行的任务 |
 | `phone_get_task_result` | `device_get_task_results` | 超时或断线后找回已经完成的结果（内存里每台设备保留最近 8 条，6 小时） |
 

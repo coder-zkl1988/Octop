@@ -771,6 +771,7 @@ class OctopServer:
     def _build_companion_hub(self) -> CompanionHub:
         from octop.infra.control.mobile.companion import vlm  # noqa: PLC0415
         from octop.infra.control.mobile.companion.pairing import PairingStore  # noqa: PLC0415
+        from octop.infra.control.mobile.companion.stats import TaskStats  # noqa: PLC0415
 
         assert self.services is not None
 
@@ -781,7 +782,11 @@ class OctopServer:
             target = vlm.resolve_target(services.settings_repo, services.provider_repo)
             return vlm.phone_vlm_payload(public_base_url, device_key, target)
 
-        return CompanionHub(PairingStore(self.services.settings_repo), _vlm_payload)
+        return CompanionHub(
+            PairingStore(self.services.settings_repo),
+            _vlm_payload,
+            stats=TaskStats(self.services.settings_repo),
+        )
 
     async def refresh_plugin_channels(self) -> None:
         """Reconcile only changed kinds and report registration failures to callers."""

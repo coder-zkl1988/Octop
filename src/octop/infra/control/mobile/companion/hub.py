@@ -28,6 +28,7 @@ from octop.infra.control.mobile.companion import protocol
 from octop.infra.control.mobile.companion.lan_pairing import PairRequestStore
 from octop.infra.control.mobile.companion.pairing import PairedDevice, PairingStore
 from octop.infra.control.mobile.companion.protocol import AuthHello, PhoneInfo, TaskResult
+from octop.infra.control.mobile.companion.stats import TaskStats
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +105,8 @@ class DeviceView:
     skill_sync_status: str | None = None
     supported_actions: tuple[str, ...] = ()
     supported_apps: tuple[str, ...] = ()
+    not_ready_reason: str | None = None
+    """Why a task would be refused right now; ``None`` = ready (or app too old to say)."""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -129,6 +132,7 @@ class DeviceView:
             "skill_sync_status": self.skill_sync_status,
             "supported_actions": list(self.supported_actions),
             "supported_apps": list(self.supported_apps),
+            "not_ready_reason": self.not_ready_reason,
         }
 
 
@@ -177,8 +181,10 @@ class CompanionHub:
         *,
         first_step_timeout_s: float = FIRST_STEP_TIMEOUT_S,
         cancel_confirm_s: float = CANCEL_CONFIRM_S,
+        stats: TaskStats | None = None,
     ) -> None:
         self.pairing = pairing
+        self.stats = stats
         self.pair_requests = PairRequestStore()
         """Pending LAN pairing requests (in memory; see ``lan_pairing``)."""
         self._vlm_payload = vlm_payload
@@ -355,6 +361,9 @@ class CompanionHub:
                 "skillSyncStatus": msg.get("skillSyncStatus"),
                 "supportedActions": msg.get("supportedActions"),
                 "supportedApps": msg.get("supportedApps"),
+                "accessibilityEnabled": msg.get("accessibilityEnabled"),
+                "screenOn": msg.get("screenOn"),
+                "deviceLocked": msg.get("deviceLocked"),
             }
         )
         live.info = replace(
@@ -373,6 +382,15 @@ class CompanionHub:
             skill_sync_status=refreshed.skill_sync_status or live.info.skill_sync_status,
             supported_actions=refreshed.supported_actions or live.info.supported_actions,
             supported_apps=refreshed.supported_apps or live.info.supported_apps,
+            accessibility_enabled=refreshed.accessibility_enabled
+            if refreshed.accessibility_enabled is not None
+            else live.info.accessibility_enabled,
+            screen_on=refreshed.screen_on
+            if refreshed.screen_on is not None
+            else live.info.screen_on,
+            device_locked=refreshed.device_locked
+            if refreshed.device_locked is not None
+            else live.info.device_locked,
         )
 
     async def _on_result(self, live: _LiveDevice, msg: dict[str, Any], task_id: str) -> None:
@@ -478,6 +496,19 @@ class CompanionHub:
             raise CompanionError(
                 "TASK_ALREADY_RUNNING",
                 f"phone {device_id} is already running task {running.task_id}",
+            )
+        not_ready = protocol.not_ready_reason(live.info)
+        if not_ready is not None:
+            # Sent anyway, the task would burn its steps on a screen it cannot act on.
+            raise CompanionError(
+                "DEVICE_NOT_READY",
+                f"phone {device_id} cannot run a task right now ({not_ready}); nothing was "
+                "sent. "
+                + (
+                    "Its accessibility service is off: it must be re-enabled on the phone"
+                    if not_ready == "ACCESSIBILITY_OFF"
+                    else "It is locked: it must be unlocked on the phone"
+                ),
             )
 
         now = time.monotonic()
@@ -630,6 +661,10 @@ class CompanionHub:
                     bucket[idx] = result
                 return
         bucket.append(result)
+        if self.stats is not None:
+            # Counted once per task, here. A phone result that later replaces a
+            # timeout the hub wrote itself stays counted as that timeout.
+            self._spawn(asyncio.to_thread(self.stats.record, result))
 
     # ----- live mirror -----
 
@@ -782,6 +817,7 @@ class CompanionHub:
                     skill_sync_status=info.skill_sync_status,
                     supported_actions=info.supported_actions,
                     supported_apps=info.supported_apps,
+                    not_ready_reason=protocol.not_ready_reason(info),
                 )
             )
         views.sort(key=lambda v: (not v.online, v.model, v.device_id))

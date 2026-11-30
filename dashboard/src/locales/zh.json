@@ -2221,6 +2221,7 @@
     "mobile_handoff_to_user": "交给用户操作（手机）",
     "phone_list_devices": "列出手机",
     "phone_run_task": "手机执行任务",
+    "phone_run_task_batch": "多台手机执行任务",
     "phone_cancel_task": "停止手机任务",
     "phone_get_task_result": "手机任务结果",
     "read_env_file": "读取环境变量",
