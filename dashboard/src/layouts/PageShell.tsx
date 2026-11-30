@@ -93,7 +93,8 @@ function PathTabsSegmented({
  * Universal page wrapper for every non-fullscreen, non-Chat page.
  *
  * Visual contract (master spec §5 / sub-project ② spec §6.2):
- *  - iSpace: 40px page padding, content fills the available desktop width
+ *  - iSpace: 28px top / 32px sides / 48px bottom (design `.dk-page`),
+ *    content fills the available desktop width
  *  - Title row: 24px / 700 weight, fixed (does not scroll with content)
  *  - Subtitle: 13px / secondary colour, 6px below title
  *  - Optional agent bar (`agentScoped`): below title, outside content card
@@ -128,8 +129,9 @@ function PageShell({
   );
   const underline = Boolean(pathTabs && tabsStyle === "underline" && !isMobile);
   const { activeAgent } = useAgent();
-  const outerPad = isMobile ? 12 : 40;
-  const outerPadTop = isMobile ? 12 : 40;
+  const outerPad = isMobile ? 12 : 32;
+  const outerPadTop = isMobile ? 12 : 28;
+  const outerPadEnd = isMobile ? 12 : 48;
   const contentPad = bare ? 0 : isMobile ? 12 : 20;
   /** Fill layout, or mobile path-tabs that must stay pinned above the body. */
   const pinBody = Boolean(fill || (isMobile && pathTabs));
@@ -142,8 +144,8 @@ function PageShell({
    */
   const safeBottom = "env(safe-area-inset-bottom, 0px)";
   const outerPadBottom = pinBody
-    ? `calc(${outerPad}px + ${safeBottom})`
-    : `${outerPad}px`;
+    ? `calc(${outerPadEnd}px + ${safeBottom})`
+    : `${outerPadEnd}px`;
 
   const picker = inlinePicker ? (
     <span className={styles.agentInline}>

@@ -7,6 +7,7 @@ import importlib.util
 import json
 import sys
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar
@@ -897,7 +898,9 @@ def test_operation_key_v2_uses_account_identity_and_public_content_only() -> Non
 @pytest.mark.asyncio
 async def test_takeover_identity_read_stores_pending_result_and_requires_matching_confirm() -> None:
     ctx = FakeContext(base_doc())
-    ctx.doc["accounts"][0]["authorized_at"] = domain.now()
+    # Authorize strictly before the identity read: Windows' coarse clock can
+    # stamp both with the same instant, which the domain rejects as stale.
+    ctx.doc["accounts"][0]["authorized_at"] = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
 
     async def identity_phone(*_args: Any, **kwargs: Any) -> Any:
         task_id = kwargs["task_id"]
