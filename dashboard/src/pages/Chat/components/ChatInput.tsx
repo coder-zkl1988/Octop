@@ -913,6 +913,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
             selectedKnowledgeBaseIds={selectedKnowledgeBaseIds}
             onKnowledgeBaseIdsChange={onKnowledgeBaseIdsChange}
             onModelChange={onModelChange}
+            attachmentsOnly={!isMobile}
           />
 
           <div className={styles.inputRow} style={{ position: "relative" }}>

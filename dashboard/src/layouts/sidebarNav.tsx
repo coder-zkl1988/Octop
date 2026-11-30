@@ -318,11 +318,9 @@ export function buildNavSections(
       labelKey: "nav.tokenUsage",
     });
   }
-  // Enterprise desktops have no admin group: device-only settings live here.
-  if (
-    import.meta.env.VITE_ENTERPRISE_MODE === "1" &&
-    navAllowed(user, "admin-advanced")
-  ) {
+  // Enterprise desktops have no admin group: this device's own settings live
+  // here for every member (the local-settings API only needs a session).
+  if (import.meta.env.VITE_ENTERPRISE_MODE === "1" && user) {
     settingsItems.push({
       key: "local-settings",
       path: "/local-settings",

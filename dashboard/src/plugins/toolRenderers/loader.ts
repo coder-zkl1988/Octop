@@ -1,6 +1,7 @@
 import { getApiUrl } from "../../api/config";
 import { getAuthToken } from "../../api/request";
 import type { InstalledPlugin } from "../../api/modules/plugins";
+import { ensureBuiltinToolRenderers } from "./ensureBuiltins";
 import { createPluginUiHost } from "./host";
 import { unregisterPluginPages, unregisterPluginRenderers } from "./registry";
 import type { PluginUiModule } from "./types";
@@ -53,6 +54,9 @@ function runSetup(mod: PluginUiModule, pluginId: string): void {
 export async function loadInstalledPluginUis(
   plugins: InstalledPlugin[],
 ): Promise<void> {
+  // Plugin bundles read React from a window global. A plugin app page opened
+  // directly (before any chat view mounted) must still find it.
+  ensureBuiltinToolRenderers();
   for (const plugin of plugins) {
     if (plugin.error || !plugin.ui?.entry) continue;
     if (loadedPlugins.has(plugin.id)) continue;

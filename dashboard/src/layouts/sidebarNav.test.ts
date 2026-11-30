@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   SIDEBAR_GROUPED_NAV_KEYS,
   SIDEBAR_NAV_KEYS,
@@ -98,5 +98,34 @@ describe("sidebarNav", () => {
       ["apps", "/apps"],
       ["personalization", "/personalization/memory"],
     ]);
+  });
+
+  describe("enterprise desktop", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("keeps 个性化, 用量 and 本机设置 for a member with the personal permissions", () => {
+      vi.stubEnv("VITE_ENTERPRISE_MODE", "1");
+      // What the backend grants every enterprise member (enterprise_policy.py).
+      const member = {
+        ...adminUser,
+        role: "user" as const,
+        permissions: [
+          "agent_plugins",
+          "mbti",
+          "memory",
+          "subagents",
+          "token_usage",
+          "tools",
+        ],
+      };
+      const settings = buildNavSections(member).find(
+        (section) => section.id === "settings",
+      );
+      expect(settings?.items.map((item) => item.key)).toEqual([
+        "personalization",
+        "token-usage",
+        "local-settings",
+      ]);
+    });
   });
 });

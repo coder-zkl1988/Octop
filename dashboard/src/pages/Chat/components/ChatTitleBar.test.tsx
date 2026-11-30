@@ -27,7 +27,7 @@ describe("ChatTitleBar", () => {
   it.each([
     ["短标题", "Weekly recap"],
     ["超长标题", "很长的会话标题".repeat(80)],
-  ])("将%s右侧的编辑和更多放在标题旁", (_label, title) => {
+  ])("将%s的编辑放在标题旁，更多放在右侧工具组", (_label, title) => {
     render(
       <ChatTitleBar
         session={session}
@@ -47,17 +47,19 @@ describe("ChatTitleBar", () => {
     const actions = edit.parentElement;
     const left = heading.closest(`.${styles.chatTitleLeft}`);
 
+    const tools = left?.nextElementSibling;
+
     expect(actions).toHaveClass(styles.chatTitleActions);
-    expect(actions).toContainElement(more);
     expect(left).toContainElement(edit);
-    expect(left).toContainElement(more);
     expect(heading.compareDocumentPosition(actions as Node)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(actions?.parentElement).toHaveClass(styles.chatTitleCluster);
     expect(actions?.parentElement?.parentElement).toBe(left);
     expect(left?.parentElement).toHaveClass(styles.chatTitleBar);
-    expect(left?.nextElementSibling).toContainElement(toggle);
+    expect(tools).toHaveClass(styles.chatTitleTools);
+    expect(tools).toContainElement(toggle);
+    expect(tools).toContainElement(more);
     expect(heading).toHaveAttribute("title", title);
     expect(edit).toBeVisible();
     expect(more).toBeVisible();
@@ -245,7 +247,6 @@ describe("ChatTitleBar", () => {
     expect(more).toBeEnabled();
     expect(more).toBeVisible();
     expect(actions).toContainElement(edit);
-    expect(actions).toContainElement(more);
     expect(actions).not.toContainElement(input);
 
     fireEvent.change(input, { target: { value: "  Renamed recap  " } });

@@ -1,15 +1,6 @@
-import { useState, useEffect } from "react";
-import {
-  Button,
-  Card,
-  Empty,
-  Form,
-  Segmented,
-  Spin,
-  Tooltip,
-  Alert,
-} from "antd";
-import { LayoutGrid, List, RefreshCw } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { Button, Card, Empty, Form, Input, Spin, Alert } from "antd";
+import { AlertTriangle, Plus, RefreshCw, Search } from "lucide-react";
 import type { CronJobSpecOutput } from "../../../api/types";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -27,6 +18,7 @@ import type { CronJobFormValues } from "./useCronJobs";
 import { useCardTableView } from "../../../hooks/useCardTableView";
 import { showConfirmModal } from "../../../utils/confirmModal";
 import { OctopEmptyMascot } from "../../../components/EmptyState";
+import AgentSelector from "../../../components/AgentSelector";
 import { ResizableTable } from "../../../components/ResizableTable";
 import PageShell from "../../../layouts/PageShell";
 import { useAgent } from "../../../context/AgentContext";
@@ -91,8 +83,7 @@ function CronJobsEmptyState({
 
 function CronJobsPage() {
   const { t } = useTranslation();
-  const { isMobile, viewMode, setViewMode, showCardView } =
-    useCardTableView("table");
+  const { isMobile } = useCardTableView("table");
   const navigate = useNavigate();
   const { activeAgentId, activeAgent } = useAgent();
   const canManageJobs = activeAgent?.is_owner === true;
@@ -115,6 +106,10 @@ function CronJobsPage() {
   const [editingJob, setEditingJob] = useState<CronJobFormValues | null>(null);
   const [form] = Form.useForm<CronJobFormValues>();
   const [refreshing, setRefreshing] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "enabled" | "disabled"
+  >("all");
+  const [query, setQuery] = useState("");
 
   // Detail drawer state
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
@@ -242,18 +237,45 @@ function CronJobsPage() {
     onDelete: handleDelete,
     t,
     timeZone: cronTimezone,
+    expert: activeAgent
+      ? {
+          name: activeAgent.name,
+          icon_url: activeAgent.icon_url,
+          icon_name: activeAgent.icon_name,
+          color: activeAgent.color,
+        }
+      : null,
     stickyColumns: !isMobile,
   });
+
+  const enabledCount = jobs.filter((job) => job.enabled).length;
+  const visibleJobs = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return jobs.filter((job) => {
+      if (statusFilter === "enabled" && !job.enabled) return false;
+      if (statusFilter === "disabled" && job.enabled) return false;
+      if (!needle) return true;
+      return (job.name || job.id).toLowerCase().includes(needle);
+    });
+  }, [jobs, query, statusFilter]);
+  const failedNotes = jobs.flatMap((job) => {
+    const meta = (job.meta as Record<string, unknown> | undefined) ?? {};
+    const error = meta.octop_last_error;
+    return meta.octop_last_status === "error" && typeof error === "string"
+      ? [{ id: job.id, name: job.name || job.id, error }]
+      : [];
+  });
+  const subtitle = t("cronJobs.subtitleTz", { tz: cronTimezone });
+  const expertPicker = <AgentSelector variant="select" showLabel={false} />;
 
   // Shared experts are not a task scope. Non-owners should see the same
   // "pick an agent" empty as if nothing were selected — no shared-expert copy.
   if (!activeAgentId || !canManageJobs) {
     return (
-      <PageShell
-        title={t("pageShell.tasks.title")}
-        subtitle={t("pageShell.tasks.subtitle")}
-        agentScoped
-      >
+      <PageShell title={t("cronJobs.title")} subtitle={subtitle} bare>
+        <div className={styles.taskToolbar}>
+          <div className={styles.taskToolbarEnd}>{expertPicker}</div>
+        </div>
         <Card>
           <Empty description={t("cronJobs.noAgentSelected")} />
         </Card>
@@ -271,9 +293,29 @@ function CronJobsPage() {
 
   return (
     <PageShell
-      title={t("pageShell.tasks.title")}
-      subtitle={t("pageShell.tasks.subtitle")}
-      agentScoped
+      title={t("cronJobs.title")}
+      subtitle={subtitle}
+      bare
+      actions={
+        <>
+          <Button
+            icon={<RefreshCw size={14} />}
+            loading={refreshing || listRefreshing || listStale}
+            onClick={() => void handleRefresh()}
+          >
+            {t("common.refresh")}
+          </Button>
+          <Button
+            type="primary"
+            className="is-cta"
+            icon={<Plus size={14} />}
+            onClick={handleCreate}
+            disabled={listStale}
+          >
+            {t("cronJobs.createJob")}
+          </Button>
+        </>
+      }
     >
       {activeAgent?.bridge ? (
         <Alert
@@ -284,61 +326,60 @@ function CronJobsPage() {
           style={{ marginBottom: 12 }}
         />
       ) : null}
-      {showToolbar ? (
-        <div className={styles.gridToolbar}>
-          <span className={styles.gridCount}>
-            {t("cronJobs.totalItems", { count: jobs.length })}
+      <div className={styles.taskToolbar}>
+        {showToolbar ? (
+          <div className={styles.taskTabs} role="tablist">
+            {(
+              [
+                ["all", t("cronJobs.filterAll", { count: jobs.length })],
+                [
+                  "enabled",
+                  t("cronJobs.filterEnabled", { count: enabledCount }),
+                ],
+                [
+                  "disabled",
+                  t("cronJobs.filterDisabled", {
+                    count: jobs.length - enabledCount,
+                  }),
+                ],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === key}
+                className={cx(
+                  styles.taskTab,
+                  statusFilter === key && styles.taskTabActive,
+                )}
+                onClick={() => setStatusFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
             {contentBusy ? (
               <span className={styles.refreshHint}>
-                {" · "}
                 {listStale ? t("cronJobs.loadingJobs") : t("cronJobs.syncing")}
               </span>
             ) : null}
-          </span>
-          <div className={styles.gridToolbarRight}>
-            <Segmented
-              size="small"
-              value={viewMode}
-              onChange={(v) => setViewMode(v as "table" | "card")}
-              options={[
-                {
-                  value: "table",
-                  label: (
-                    <span className={styles.viewModeLabel}>
-                      <List size={14} />
-                      {t("cronJobs.viewTable")}
-                    </span>
-                  ),
-                },
-                {
-                  value: "card",
-                  label: (
-                    <span className={styles.viewModeLabel}>
-                      <LayoutGrid size={14} />
-                      {t("cronJobs.viewCard")}
-                    </span>
-                  ),
-                },
-              ]}
-            />
-            <Tooltip title={t("common.refresh")}>
-              <Button
-                icon={<RefreshCw size={15} />}
-                loading={refreshing || listRefreshing || listStale}
-                onClick={() => void handleRefresh()}
-              />
-            </Tooltip>
-            <Button
-              type="primary"
-              className="is-cta"
-              onClick={handleCreate}
-              disabled={listStale}
-            >
-              + {t("cronJobs.createJob")}
-            </Button>
           </div>
+        ) : null}
+        <div className={styles.taskToolbarEnd}>
+          {showToolbar ? (
+            <Input
+              allowClear
+              className={styles.taskSearch}
+              prefix={<Search size={14} aria-hidden />}
+              placeholder={t("cronJobs.searchPlaceholder")}
+              aria-label={t("cronJobs.searchPlaceholder")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          ) : null}
+          {expertPicker}
         </div>
-      ) : null}
+      </div>
 
       {showBodySpinner ? (
         <div className={styles.firstLoad}>
@@ -359,9 +400,9 @@ function CronJobsPage() {
               <Spin size="small" />
             </div>
           ) : null}
-          {showCardView ? (
+          {isMobile ? (
             <div className={styles.cardGrid}>
-              {jobs.map((job) => (
+              {visibleJobs.map((job) => (
                 <CronJobCard
                   key={job.id}
                   job={job}
@@ -377,21 +418,37 @@ function CronJobsPage() {
             <ResizableTable
               className={styles.cronTable}
               columns={columns}
-              dataSource={jobs}
+              dataSource={visibleJobs}
               rowKey="id"
               size="middle"
               tableLayout="fixed"
-              scroll={{ x: 1562 }}
-              storageKey="cron-jobs-table-widths"
+              scroll={{ x: 1192 }}
+              storageKey="cron-jobs-table-widths-v2"
               minWidth={72}
-              pagination={{
-                pageSize: 10,
-                showSizeChanger: false,
-                showTotal: (total) =>
-                  t("cronJobs.totalItems", { count: total }),
-              }}
+              locale={{ emptyText: t("cronJobs.noMatches") }}
+              pagination={
+                visibleJobs.length > 10
+                  ? {
+                      pageSize: 10,
+                      showSizeChanger: false,
+                      showTotal: (total) =>
+                        t("cronJobs.totalItems", { count: total }),
+                    }
+                  : false
+              }
             />
           )}
+          {failedNotes.map((note) => (
+            <div key={note.id} className={styles.failNote} role="note">
+              <AlertTriangle size={15} aria-hidden />
+              <span>
+                {t("cronJobs.lastFailedNote", {
+                  name: note.name,
+                  error: note.error,
+                })}
+              </span>
+            </div>
+          ))}
         </div>
       )}
 

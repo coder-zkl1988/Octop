@@ -57,6 +57,10 @@ import {
   Satellite,
   MapPin,
 } from "lucide-react";
+import {
+  expertSticker,
+  stickerSrc,
+} from "../../../components/AvatarPicker/presets/stickers";
 import { useAuthImageSrc } from "../../../hooks/useAuthImageSrc";
 import { needsAuthBlobFetch } from "../../../utils/toolMediaBlocks";
 
@@ -118,19 +122,44 @@ export function iconForName(
   return fn ? fn(size) : <Layers size={size} />;
 }
 
-/** Prefer a remote ``icon_url`` (SkillHub / market) or uploaded avatar over Lucide. */
+/** Prefer a remote ``icon_url``; bundled portraits and plain experts show a sticker. */
 export function ExpertIcon({
   iconUrl,
   iconName,
   size = 22,
   className,
+  sticker = true,
 }: {
   iconUrl?: string | null;
   iconName?: string | null;
   size?: number;
   className?: string;
+  /** Experts render as design stickers; packages and devices keep their icon. */
+  sticker?: boolean;
 }): ReactNode {
   const url = resolveExpertAvatarUrl(iconUrl);
+  if (sticker) {
+    const name = expertSticker(url, iconName);
+    if (name) {
+      return (
+        <img
+          src={stickerSrc(name)}
+          alt=""
+          className={className}
+          data-sticker={name}
+          // Fill the avatar frame the caller sized for a photo or an icon.
+          style={{
+            width: "100%",
+            height: "100%",
+            minWidth: size,
+            minHeight: size,
+            objectFit: "contain",
+            display: "block",
+          }}
+        />
+      );
+    }
+  }
   if (url) {
     return (
       <ExpertIconImage

@@ -33,6 +33,12 @@ def enterprise_policy_permissions(payload: dict[str, Any]) -> list[str]:
             return value.get("mode") == "allow" or value.get("access") in {"read", "read_write"}
         return value == "allow"
 
+    # Personal and this-device settings every member keeps: the desktop sidebar
+    # always shows 个性化 (subagents, tools, plugins, MBTI, memory), 用量 and
+    # 本机设置 (environment variables, app updates).
+    permissions.update(
+        ("subagents", "tools", "agent_plugins", "mbti", "memory", "token_usage", "envs", "update")
+    )
     if module_allowed("experts"):
         permissions.add("experts")
     if module_allowed("tasks", "automation"):
@@ -50,7 +56,9 @@ def enterprise_policy_permissions(payload: dict[str, Any]) -> list[str]:
     if module_allowed("channels", "im"):
         permissions.add("channels")
     if module_allowed("skills", "skill_packages"):
-        permissions.add("skill_packages")
+        permissions.update(("skill_packages", "skills", "skill_builtin"))
+    if cap_allowed("cap.skill.install"):
+        permissions.add("skill_market")
     if module_allowed("desktop", "remote_desktop") or cap_allowed("cap.remote_desktop"):
         permissions.add("desktop")
     if module_allowed("mobile") or cap_allowed("cap.phone.adb"):

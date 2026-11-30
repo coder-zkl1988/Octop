@@ -33,6 +33,8 @@ interface ChatInputPreviewBarProps {
   onConnectorsChange?: (names: string[]) => void;
   onKnowledgeBaseIdsChange?: (ids: string[]) => void;
   onModelChange?: (model: string | null) => void;
+  /** Show attachments only; model / connector / knowledge chips move to the toolbar. */
+  attachmentsOnly?: boolean;
 }
 
 function ComposerImagePreview({
@@ -104,12 +106,20 @@ export default function ChatInputPreviewBar({
   selectedModel,
   availableModels,
   onModelChange,
+  attachmentsOnly = false,
 }: ChatInputPreviewBarProps) {
   // Show the chip whenever a model is explicitly selected, mirroring how
   // connectors behave — not only when it differs from the
   // agent default (that was the old "override" behavior).
   const selectedModelValue = (selectedModel || "").trim();
-  const showModelChip = selectedModelValue.length > 0 && !!onModelChange;
+  const showModelChip =
+    !attachmentsOnly && selectedModelValue.length > 0 && !!onModelChange;
+  // Desktop composer (design desk-chat-*): model and context live in the
+  // toolbar chips, so only attachments sit above the text.
+  if (attachmentsOnly) {
+    selectedConnectors = [];
+    selectedKnowledgeBaseIds = [];
+  }
 
   const hasContent =
     attachments.length > 0 ||

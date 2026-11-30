@@ -799,6 +799,10 @@ svg.lucide {
   background: var(--tabby-orange-subtle);
   color: var(--tabby-orange-hover);
 }
+.is-badge--info {
+  background: var(--info-subtle);
+  color: var(--info, #2f6fd6);
+}
 .is-dot {
   display: inline-flex;
   align-items: center;
@@ -1610,4 +1614,12 @@ svg.lucide {
   flex: 1;
   height: 1px;
   background: var(--border-subtle);
+}
+
+/* Expert stickers (design desk-*): the sticker brings its own outline and
+   shadow, so the tinted disc an avatar frame paints for icons goes away. */
+:has(> img[data-sticker]) {
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
 }

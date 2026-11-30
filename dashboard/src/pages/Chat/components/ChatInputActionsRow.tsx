@@ -25,6 +25,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  Layers,
   Route,
   Info,
   Search,
@@ -232,6 +234,7 @@ export default function ChatInputActionsRow({
   contextMaxTokens = 128_000,
   availableModels,
   selectedModel,
+  defaultModel = null,
   onModelChange,
   reasoningMode = "auto",
   reasoningEffort = null,
@@ -293,8 +296,7 @@ export default function ChatInputActionsRow({
   );
   const [preferredBusy, setPreferredBusy] = useState(false);
   const [isCompact, setIsCompact] = useState(false);
-  const [shortcutOpen, setShortcutOpen] = useState(false);
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
   const [reasoningModelRef, setReasoningModelRef] = useState<string | null>(
     null,
   );
@@ -448,15 +450,28 @@ export default function ChatInputActionsRow({
       showSubagentPicker ? "subagent" : null,
     ] as const
   ).filter((key): key is ToolbarPickerKey => key !== null);
+  // Desktop composer (design desk-chat-*): mode, context (connectors +
+  // knowledge) and model are chips on the toolbar; the plus menu keeps
+  // uploads, shortcuts, polish, recording and the mention pickers.
+  const designChips = !useCompactControls;
+  const CHIP_KEYS: ReadonlySet<ToolbarPickerKey> = new Set([
+    "mode",
+    "model",
+    "connector",
+    "knowledge",
+  ]);
+  const inPlusMenu = (key: ToolbarPickerKey) =>
+    !designChips || !CHIP_KEYS.has(key);
+  const showContextChip =
+    designChips && (showConnectorPicker || showKnowledgePicker);
+  const contextCount =
+    selectedConnectors.length + selectedKnowledgeBaseIds.length;
   // A narrow dock already folds every control into the plus menu.
-  const flattenOverflow =
-    !useCompactControls && overflowKeys.length > 0 && overflowKeys.length < 3;
-  const showOverflowMenu =
-    useCompactControls || (!flattenOverflow && overflowKeys.length > 0);
+  const flattenOverflow = false;
+  const showOverflowMenu = true;
 
   const overflowBadgeCount =
-    selectedConnectors.length +
-    selectedKnowledgeBaseIds.length +
+    (designChips ? 0 : contextCount) +
     activeSkillSlugs.length +
     mentionedExperts.length +
     mentionedSubagents.length;
@@ -513,11 +528,21 @@ export default function ChatInputActionsRow({
       ? t("chat.reasoningEnabled", "开启")
       : t("chat.reasoningDisabled", "关闭");
 
-  const selectedModelTriggerLabel = selectedModel
+  const shownModelRef = selectedModel || defaultModel;
+  const shownModel = shownModelRef
+    ? availableModels?.find((m) => modelOptionValue(m) === shownModelRef)
+    : undefined;
+  // The design's model chip shows the bare model name; the provider lives in the menu.
+  const selectedModelChipLabel = shownModelRef
+    ? shownModel?.model ||
+      shownModelRef.split("/").slice(1).join("/") ||
+      shownModelRef
+    : t("chat.modelAuto", "Auto");
+  const selectedModelTriggerLabel = shownModelRef
     ? modelOptionLabel(
-        availableModels?.find((m) => modelOptionValue(m) === selectedModel) ?? {
-          provider_name: selectedModel.split("/")[0] || "",
-          model: selectedModel.split("/").slice(1).join("/") || selectedModel,
+        availableModels?.find((m) => modelOptionValue(m) === shownModelRef) ?? {
+          provider_name: shownModelRef.split("/")[0] || "",
+          model: shownModelRef.split("/").slice(1).join("/") || shownModelRef,
         },
       )
     : t("chat.modelAuto", "Auto");
@@ -841,7 +866,6 @@ export default function ChatInputActionsRow({
             )
           }
           onSelect={(command) => {
-            setShortcutOpen(false);
             closePlusMenu();
             onSlashShortcutSelect(command);
           }}
@@ -857,7 +881,39 @@ export default function ChatInputActionsRow({
 
   const renderPlusMenu = () => (
     <div className={styles.mobileOverflowMenu}>
-      {showModePicker && (
+      {designChips && (
+        <>
+          <button
+            type="button"
+            className={styles.mobileOverflowItem}
+            disabled={uploading}
+            onClick={() => {
+              closePlusMenu();
+              onFileSelect();
+            }}
+          >
+            <span className={styles.mobileOverflowItemMain}>
+              <FileUp size={16} />
+              <span>{t("upload.files", "Files")}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className={styles.mobileOverflowItem}
+            disabled={uploading}
+            onClick={() => {
+              closePlusMenu();
+              onFolderSelect();
+            }}
+          >
+            <span className={styles.mobileOverflowItemMain}>
+              <FolderUp size={16} />
+              <span>{t("upload.folder", "Folder")}</span>
+            </span>
+          </button>
+        </>
+      )}
+      {showModePicker && inPlusMenu("mode") && (
         <button
           type="button"
           className={cx(
@@ -886,7 +942,7 @@ export default function ChatInputActionsRow({
           </span>
         </button>
       )}
-      {showModelPicker && (
+      {showModelPicker && inPlusMenu("model") && (
         <button
           type="button"
           className={cx(
@@ -913,7 +969,7 @@ export default function ChatInputActionsRow({
           </span>
         </button>
       )}
-      {showConnectorPicker && (
+      {showConnectorPicker && inPlusMenu("connector") && (
         <button
           type="button"
           className={cx(
@@ -932,7 +988,7 @@ export default function ChatInputActionsRow({
           </span>
         </button>
       )}
-      {showKnowledgePicker && (
+      {showKnowledgePicker && inPlusMenu("knowledge") && (
         <button
           type="button"
           className={cx(
@@ -1014,7 +1070,7 @@ export default function ChatInputActionsRow({
           </span>
         </button>
       )}
-      {useCompactControls && !managed && (
+      {!managed && (
         <button
           type="button"
           className={cx(
@@ -1032,7 +1088,7 @@ export default function ChatInputActionsRow({
           </span>
         </button>
       )}
-      {useCompactControls && (
+      {!designChips && (
         <button
           type="button"
           className={cx(
@@ -1050,7 +1106,7 @@ export default function ChatInputActionsRow({
           </span>
         </button>
       )}
-      {useCompactControls && (
+      {
         <button
           type="button"
           className={styles.mobileOverflowItem}
@@ -1068,34 +1124,29 @@ export default function ChatInputActionsRow({
             <span>{t("chat.polish.tooltip")}</span>
           </span>
         </button>
-      )}
-      {useCompactControls &&
-        (onStartBrowserRecording || onStopBrowserRecording) && (
-          <button
-            type="button"
-            className={styles.mobileOverflowItem}
-            disabled={disabled || browserReplayBusy}
-            onClick={() => {
-              if (browserRecording) onStopBrowserRecording?.();
-              else onStartBrowserRecording?.();
-              closePlusMenu();
-            }}
-          >
-            <span className={styles.mobileOverflowItemMain}>
-              {browserRecording ? (
-                <Square size={16} />
-              ) : (
-                <CircleDot size={16} />
-              )}
-              <span>
-                {browserRecording
-                  ? t("browser.recordReplay.stop", "停止浏览器录制")
-                  : t("browser.recordReplay.start", "开始浏览器录制")}
-              </span>
+      }
+      {(onStartBrowserRecording || onStopBrowserRecording) && (
+        <button
+          type="button"
+          className={styles.mobileOverflowItem}
+          disabled={disabled || browserReplayBusy}
+          onClick={() => {
+            if (browserRecording) onStopBrowserRecording?.();
+            else onStartBrowserRecording?.();
+            closePlusMenu();
+          }}
+        >
+          <span className={styles.mobileOverflowItemMain}>
+            {browserRecording ? <Square size={16} /> : <CircleDot size={16} />}
+            <span>
+              {browserRecording
+                ? t("browser.recordReplay.stop", "停止浏览器录制")
+                : t("browser.recordReplay.start", "开始浏览器录制")}
             </span>
-          </button>
-        )}
-      {useCompactControls && onReplayBrowserRecording && (
+          </span>
+        </button>
+      )}
+      {onReplayBrowserRecording && (
         <button
           type="button"
           className={styles.mobileOverflowItem}
@@ -1379,6 +1430,67 @@ export default function ChatInputActionsRow({
             </Tooltip>
           </Popover>
         )}
+        {designChips && showModePicker && (
+          <Popover
+            trigger="click"
+            placement="topLeft"
+            arrow={false}
+            open={inlinePicker === "mode"}
+            onOpenChange={(open) => setInlinePicker(open ? "mode" : null)}
+            overlayClassName={styles.skillPickerPopover}
+            content={renderPickerBody("mode")}
+          >
+            <button
+              className={styles.composerChip}
+              type="button"
+              disabled={lockThreadSettings}
+              title={settingsLockedHint}
+              data-testid="composer-mode-chip"
+            >
+              <span>
+                {showManagedModes
+                  ? activeSessionMode
+                    ? acpSessionModeText(
+                        activeSessionMode,
+                        i18n.language,
+                        "name",
+                      )
+                    : sessionMode
+                  : t(`chat.conversationMode.${conversationMode}Short`)}
+              </span>
+              <ChevronDown size={14} aria-hidden />
+            </button>
+          </Popover>
+        )}
+        {showContextChip && (
+          <Popover
+            trigger="click"
+            placement="topLeft"
+            arrow={false}
+            open={contextOpen}
+            onOpenChange={setContextOpen}
+            overlayClassName={styles.skillPickerPopover}
+            content={
+              <div className={styles.contextChipPanel}>
+                {showConnectorPicker && renderPickerBody("connector")}
+                {showKnowledgePicker && renderPickerBody("knowledge")}
+              </div>
+            }
+          >
+            <button
+              className={cx(
+                styles.composerChip,
+                contextCount > 0 && styles.composerChipActive,
+              )}
+              type="button"
+              data-testid="composer-context-chip"
+            >
+              <Layers size={14} aria-hidden />
+              <span>{t("chat.contextChip", { count: contextCount })}</span>
+              <ChevronDown size={14} aria-hidden />
+            </button>
+          </Popover>
+        )}
         {onHitlPolicyChange &&
         managed &&
         !catalogOffersUnattendedMode(sessionModes ?? []) ? (
@@ -1397,54 +1509,6 @@ export default function ChatInputActionsRow({
             disabledHint={settingsLockedHint}
           />
         ) : null}
-        {!useCompactControls && !managed && (
-          <Popover
-            trigger="click"
-            placement="topLeft"
-            open={shortcutOpen}
-            onOpenChange={setShortcutOpen}
-            overlayClassName={styles.skillPickerPopover}
-            content={shortcutMenu}
-          >
-            <Tooltip
-              title={t("shortcut.title", "快捷指令")}
-              mouseEnterDelay={0.4}
-            >
-              <button
-                className={styles.secondaryBtn}
-                type="button"
-                aria-label={t("shortcut.title", "快捷指令")}
-              >
-                <Zap size={16} />
-              </button>
-            </Tooltip>
-          </Popover>
-        )}
-        {!useCompactControls && (
-          <Popover
-            trigger="click"
-            placement="topLeft"
-            open={uploadOpen}
-            onOpenChange={setUploadOpen}
-            overlayClassName={styles.skillPickerPopover}
-            content={renderUploadMenu(() => setUploadOpen(false))}
-          >
-            <Tooltip
-              title={t("upload.tooltip", "Upload")}
-              mouseEnterDelay={0.4}
-            >
-              <button
-                className={styles.secondaryBtn}
-                type="button"
-                disabled={uploading}
-                aria-label={t("upload.tooltip", "Upload")}
-                aria-haspopup="menu"
-              >
-                <Paperclip size={16} />
-              </button>
-            </Tooltip>
-          </Popover>
-        )}
       </>
     );
   };
@@ -1477,7 +1541,30 @@ export default function ChatInputActionsRow({
             decisionSaved={decisionSaved}
           />
         )}
-        {/* Desktop: dedicated newChatBtn; mobile: replace polish with new-chat */}
+        {designChips && showModelPicker ? (
+          <Popover
+            trigger="click"
+            placement="topRight"
+            arrow={false}
+            open={inlinePicker === "model"}
+            onOpenChange={(open) => setInlinePicker(open ? "model" : null)}
+            overlayClassName={styles.skillPickerPopover}
+            content={renderPickerBody("model")}
+          >
+            <button
+              className={styles.composerChip}
+              type="button"
+              disabled={lockThreadSettings}
+              title={settingsLockedHint}
+              data-testid="composer-model-chip"
+            >
+              <span className={styles.composerChipLabel}>
+                {selectedModelChipLabel}
+              </span>
+              <ChevronDown size={14} aria-hidden />
+            </button>
+          </Popover>
+        ) : null}
         {useCompactControls ? (
           <Tooltip title={t("chatWelcome.newChat")} mouseEnterDelay={0.4}>
             <button
@@ -1488,32 +1575,7 @@ export default function ChatInputActionsRow({
               <MessageSquarePlus size={16} strokeWidth={1.75} />
             </button>
           </Tooltip>
-        ) : (
-          <>
-            <Tooltip title={t("chatWelcome.newChat")} mouseEnterDelay={0.4}>
-              <button
-                className={styles.newChatBtn}
-                onClick={onNewChat}
-                type="button"
-              >
-                <MessageSquarePlus size={16} strokeWidth={1.75} />
-              </button>
-            </Tooltip>
-            <Tooltip title={t("chat.polish.tooltip")} mouseEnterDelay={0.4}>
-              <button
-                className={styles.secondaryBtn}
-                onClick={onPolish}
-                type="button"
-                disabled={polishDisabled}
-              >
-                <Wand2
-                  size={16}
-                  className={polishing ? styles.spinIcon : undefined}
-                />
-              </button>
-            </Tooltip>
-          </>
-        )}
+        ) : null}
         <Tooltip
           title={
             !_sttAvailable
@@ -1564,7 +1626,7 @@ export default function ChatInputActionsRow({
           </button>
         </Tooltip>
         {(onStartBrowserRecording || onStopBrowserRecording) &&
-          (!useCompactControls || browserRecording) && (
+          browserRecording && (
             <Tooltip
               title={
                 browserRecording
@@ -1594,41 +1656,40 @@ export default function ChatInputActionsRow({
               </button>
             </Tooltip>
           )}
-        {onReplayBrowserRecording &&
-          (!useCompactControls || browserReplayBusy) && (
-            <Tooltip
-              title={
-                browserLastRecordingId
-                  ? t("browser.recordReplay.replay", "回放最近一次浏览器录制")
-                  : t(
-                      "browser.recordReplay.noRecording",
-                      "请先完成一次浏览器录制",
-                    )
+        {onReplayBrowserRecording && browserReplayBusy && (
+          <Tooltip
+            title={
+              browserLastRecordingId
+                ? t("browser.recordReplay.replay", "回放最近一次浏览器录制")
+                : t(
+                    "browser.recordReplay.noRecording",
+                    "请先完成一次浏览器录制",
+                  )
+            }
+            mouseEnterDelay={0.4}
+          >
+            <button
+              className={cx(
+                styles.secondaryBtn,
+                browserReplayBusy && styles.secondaryBtnActive,
+              )}
+              type="button"
+              disabled={
+                disabled ||
+                browserRecording ||
+                browserReplayBusy ||
+                !browserLastRecordingId
               }
-              mouseEnterDelay={0.4}
+              onClick={onReplayBrowserRecording}
             >
-              <button
-                className={cx(
-                  styles.secondaryBtn,
-                  browserReplayBusy && styles.secondaryBtnActive,
-                )}
-                type="button"
-                disabled={
-                  disabled ||
-                  browserRecording ||
-                  browserReplayBusy ||
-                  !browserLastRecordingId
-                }
-                onClick={onReplayBrowserRecording}
-              >
-                {browserReplayBusy ? (
-                  <Loader2 size={16} className={styles.spinIcon} />
-                ) : (
-                  <Play size={16} />
-                )}
-              </button>
-            </Tooltip>
-          )}
+              {browserReplayBusy ? (
+                <Loader2 size={16} className={styles.spinIcon} />
+              ) : (
+                <Play size={16} />
+              )}
+            </button>
+          </Tooltip>
+        )}
         {isStreaming ? (
           canSend ? (
             // Queue into the chip bar; ↵ Steer lives on the chip row.

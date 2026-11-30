@@ -411,7 +411,7 @@ describe("XHS daily operations through the registered workbench", () => {
       expect(checkbox).not.toBeChecked();
       expect(screen.getByText(/旧采样计划已停止自动执行/)).toBeInTheDocument();
       expect(
-        screen.getByText(/已受理 1 个账号，实际完成情况/),
+        screen.getByText(/2026-11-04 · 已受理 1 个账号/),
       ).toBeInTheDocument();
       expect(
         screen.getByText(/2 个账号暂未受理：手机仍被任务占用/),

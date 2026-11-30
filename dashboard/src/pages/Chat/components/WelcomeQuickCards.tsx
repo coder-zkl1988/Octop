@@ -63,6 +63,7 @@ export default function WelcomeQuickCards({
                   iconUrl={card.icon_url}
                   iconName={card.icon_name}
                   size={18}
+                  sticker={false}
                 />
               </div>
               <div className={styles.quickCardBody}>

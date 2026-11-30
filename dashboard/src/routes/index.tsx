@@ -75,7 +75,7 @@ export const pathToKey: Record<string, string> = {
   "/skills": "personalization",
   "/token-usage": "token-usage",
   "/agent-config": "agent-config",
-  "/local-settings": "admin-advanced",
+  "/local-settings": "local-settings",
   // Enterprise
   "/account": "account",
   "/sync": "sync",

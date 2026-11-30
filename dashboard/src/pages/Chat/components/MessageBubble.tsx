@@ -874,6 +874,7 @@ function MessageBubble({
       className={cx(
         styles.messageBubble,
         isUser ? styles.userBubble : styles.assistantBubble,
+        isTeamRoom && styles.teamRoomBubble,
         showUserComposerTags && styles.userBubbleWithTags,
         isError && styles.errorBubble,
         compact && styles.compactBubble,
