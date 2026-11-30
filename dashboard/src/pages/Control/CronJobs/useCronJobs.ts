@@ -3,6 +3,7 @@ import type { Dayjs } from "dayjs";
 import { useTranslation } from "react-i18next";
 import { octopCronApi } from "../../../api/modules/cronjob";
 import { useAgent } from "../../../context/AgentContext";
+import { ownedExperts } from "../../../utils/sharedExpert";
 import type { CronJobSpecOutput, OctopCronRow } from "../../../api/types";
 import {
   LATEST_SESSION_TARGET,
@@ -24,6 +25,15 @@ import {
 } from "../../../utils/modelOptions";
 
 type CronJob = CronJobSpecOutput;
+
+/** Scope value for the 全部专家 view. */
+export const ALL_EXPERTS = "all";
+
+/** The expert a listed job belongs to. */
+export function jobAgentId(job: CronJob): string | null {
+  const id = (job.meta as Record<string, unknown> | undefined)?.orca_agent_id;
+  return typeof id === "string" && id ? id : null;
+}
 
 /** Octop-aligned form values for create / edit drawer. */
 export interface CronJobFormValues {
@@ -262,10 +272,26 @@ function toOctopPatchBody(values: CronJobFormValues) {
   };
 }
 
-export function useCronJobs() {
+/**
+ * Jobs for one expert, or for every expert the user owns when ``scope`` is
+ * {@link ALL_EXPERTS}. Mutations go to each job's own expert.
+ */
+export function useCronJobs(scope: string | null) {
   const { t } = useTranslation();
-  const { activeAgentId, activeAgent } = useAgent();
-  const canManageJobs = activeAgent?.is_owner === true;
+  const { agents } = useAgent();
+  const owned = ownedExperts(agents);
+  const isAll = scope === ALL_EXPERTS;
+  const canManageJobs = isAll
+    ? owned.length > 0
+    : owned.some((agent) => agent.agent_id === scope);
+  // Remote (Bridge) experts are not in the local aggregate; list them per expert.
+  const bridgeIds = owned
+    .filter((agent) => agent.bridge)
+    .map((agent) => agent.agent_id)
+    .join(",");
+  const bridgeIdsRef = useRef(bridgeIds);
+  bridgeIdsRef.current = bridgeIds;
+  const activeAgentId = scope;
   const [jobs, setJobs] = useState<CronJob[]>([]);
   /** Which agent the currently painted `jobs` belong to (may lag activeAgent). */
   const [jobsOwnerId, setJobsOwnerId] = useState<string | null>(null);
@@ -332,7 +358,7 @@ export function useCronJobs() {
     return () => {
       cancelled = true;
     };
-  }, [activeAgentId]);
+  }, []);
 
   // Timezone is display-only — remap without APIs or loading toggles.
   useEffect(() => {
@@ -393,7 +419,29 @@ export function useCronJobs() {
       }
 
       try {
-        const data = await octopCronApi.list(agentId);
+        let data: OctopCronRow[];
+        if (agentId === ALL_EXPERTS) {
+          const remote = bridgeIdsRef.current.split(",").filter(Boolean);
+          const [mine, ...peers] = await Promise.all([
+            octopCronApi.listMine(),
+            ...remote.map((id) =>
+              octopCronApi
+                .list(id)
+                // Rows from a peer carry the peer's own id; keep the shadow id.
+                .then((rows) => rows.map((row) => ({ ...row, agent_id: id })))
+                .catch((error) => {
+                  console.error("Failed to load remote cron jobs", id, error);
+                  return [] as OctopCronRow[];
+                }),
+            ),
+          ]);
+          data = [...(mine || []), ...peers.flat()];
+        } else {
+          data = (await octopCronApi.list(agentId)).map((row) => ({
+            ...row,
+            agent_id: agentId,
+          }));
+        }
         if (gen !== fetchGenRef.current) return;
         const mapped = (data || []).map((row) =>
           fromOctop(row, timezoneRef.current),
@@ -421,16 +469,33 @@ export function useCronJobs() {
   // Expert switch: paint cache immediately, revalidate in background.
   useEffect(() => {
     void fetchJobs({ soft: false });
-  }, [activeAgentId, canManageJobs, fetchJobs]);
+  }, [activeAgentId, canManageJobs, bridgeIds, fetchJobs]);
 
-  const createJob = async (values: CronJobFormValues) => {
-    if (!activeAgentId) return false;
+  /** A change made from one scope leaves other scopes' caches stale. */
+  const dropOtherCaches = () => {
+    for (const key of [...jobsCacheRef.current.keys()]) {
+      if (key !== activeAgentRef.current) jobsCacheRef.current.delete(key);
+    }
+  };
+
+  const ownerOf = (job: CronJob | undefined) =>
+    (job && jobAgentId(job)) || (isAll ? null : activeAgentId);
+
+  const createJob = async (
+    targetAgentId: string,
+    values: CronJobFormValues,
+  ) => {
+    if (!activeAgentId || !targetAgentId) return false;
     try {
       const created = await octopCronApi.create(
-        activeAgentId,
+        targetAgentId,
         toOctopCreateBody(values),
       );
-      const row = fromOctop(created, cronTimezone);
+      const row = fromOctop(
+        { ...created, agent_id: targetAgentId },
+        cronTimezone,
+      );
+      dropOtherCaches();
       patchJobs(activeAgentId, (prev) => [row, ...prev]);
       if (values.enabled && !row.enabled && isOnceTrigger(row.schedule?.cron)) {
         message.warning(t("cronJobs.oneShotEnableBlocked"));
@@ -446,8 +511,9 @@ export function useCronJobs() {
   };
 
   const updateJob = async (jobId: string, values: CronJobFormValues) => {
-    if (!activeAgentId) return false;
     const original = jobs.find((j) => j.id === jobId);
+    const owner = ownerOf(original);
+    if (!activeAgentId || !owner) return false;
     const body = toOctopPatchBody(values);
     const optimistic = {
       ...original,
@@ -480,8 +546,9 @@ export function useCronJobs() {
     );
 
     try {
-      const updated = await octopCronApi.patch(activeAgentId, jobId, body);
-      const row = fromOctop(updated, cronTimezone);
+      const updated = await octopCronApi.patch(owner, jobId, body);
+      const row = fromOctop({ ...updated, agent_id: owner }, cronTimezone);
+      dropOtherCaches();
       patchJobs(activeAgentId, (prev) =>
         prev.map((j) => (j.id === jobId ? row : j)),
       );
@@ -504,12 +571,14 @@ export function useCronJobs() {
   };
 
   const deleteJob = async (jobId: string) => {
-    if (!activeAgentId) return false;
     const original = jobs.find((j) => j.id === jobId);
+    const owner = ownerOf(original);
+    if (!activeAgentId || !owner) return false;
     patchJobs(activeAgentId, (prev) => prev.filter((j) => j.id !== jobId));
 
     try {
-      await octopCronApi.delete(activeAgentId, jobId);
+      await octopCronApi.delete(owner, jobId);
+      dropOtherCaches();
       message.success(t("cronJobs.deletedSuccess"));
       return true;
     } catch (error) {
@@ -523,7 +592,8 @@ export function useCronJobs() {
   };
 
   const toggleEnabled = async (job: CronJob) => {
-    if (!activeAgentId) return false;
+    const owner = ownerOf(job);
+    if (!activeAgentId || !owner) return false;
     const nextEnabled = !job.enabled;
     const optimistic = { ...job, enabled: nextEnabled };
     patchJobs(activeAgentId, (prev) =>
@@ -531,10 +601,11 @@ export function useCronJobs() {
     );
 
     try {
-      const returned = await octopCronApi.patch(activeAgentId, job.id, {
+      const returned = await octopCronApi.patch(owner, job.id, {
         enabled: nextEnabled,
       });
-      const row = fromOctop(returned, cronTimezone);
+      const row = fromOctop({ ...returned, agent_id: owner }, cronTimezone);
+      dropOtherCaches();
       patchJobs(activeAgentId, (prev) =>
         prev.map((j) => (j.id === job.id ? row : j)),
       );
@@ -557,9 +628,10 @@ export function useCronJobs() {
   };
 
   const executeNow = async (jobId: string) => {
-    if (!activeAgentId) return false;
+    const owner = ownerOf(jobs.find((j) => j.id === jobId));
+    if (!activeAgentId || !owner) return false;
     try {
-      await octopCronApi.runNow(activeAgentId, jobId);
+      await octopCronApi.runNow(owner, jobId);
       await fetchJobs({ soft: true });
       message.success(t("cronJobs.triggeredSuccess"));
       return true;
@@ -577,6 +649,7 @@ export function useCronJobs() {
 
   return {
     jobs,
+    canManageJobs,
     loading,
     listRefreshing: refreshing,
     listStale,

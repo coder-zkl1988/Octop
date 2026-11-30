@@ -232,6 +232,16 @@ class CronJobRepo:
             rows = conn.execute(sql, params).fetchall()
         return map_rows(rows, CronJobRow)
 
+    def list_by_owner(self, user_id: int) -> list[CronJobRow]:
+        """Jobs on every expert ``user_id`` owns, newest first."""
+        sql = (
+            "SELECT c.* FROM cron_jobs c JOIN agents a ON a.agent_id = c.agent_id"
+            " WHERE a.user_id = ? ORDER BY c.created_at DESC, c.id DESC"
+        )
+        with self._db.connect() as conn:
+            rows = conn.execute(sql, (user_id,)).fetchall()
+        return map_rows(rows, CronJobRow)
+
     def list_all(self, *, include_disabled: bool = True) -> list[CronJobRow]:
         sql = "SELECT * FROM cron_jobs"
         if not include_disabled:

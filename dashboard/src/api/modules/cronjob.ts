@@ -19,6 +19,9 @@ export const octopCronApi = {
 
   list: (agentId: string) => request<OctopCronRow[]>(`/agents/${agentId}/cron`),
 
+  /** Jobs on every local expert the caller owns (each row has ``agent_id``). */
+  listMine: () => request<OctopCronRow[]>("/cron"),
+
   create: (agentId: string, body: OctopCronCreateBody) =>
     request<OctopCronRow>(`/agents/${agentId}/cron`, {
       method: "POST",

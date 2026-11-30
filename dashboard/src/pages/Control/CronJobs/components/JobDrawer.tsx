@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Drawer,
   Form,
@@ -47,6 +48,8 @@ interface JobDrawerProps {
   open: boolean;
   editingJob: CronJobFormValues | null;
   activeAgentId: string | null;
+  /** Expert chooser shown first when creating from 全部专家. */
+  expertPicker?: ReactNode;
   cronTimezone: string;
   form: FormInstance<CronJobFormValues>;
   onClose: () => void;
@@ -80,6 +83,7 @@ export function JobDrawer({
   open,
   editingJob,
   activeAgentId,
+  expertPicker,
   cronTimezone,
   form,
   onClose,
@@ -293,6 +297,12 @@ export function JobDrawer({
           title={t("cronJobs.form.sectionBasic")}
           description={t("cronJobs.form.sectionBasicDesc")}
         />
+
+        {expertPicker ? (
+          <Form.Item label={t("cronJobs.form.expert")} required>
+            {expertPicker}
+          </Form.Item>
+        ) : null}
 
         {editingJob?.id && (
           <Form.Item
