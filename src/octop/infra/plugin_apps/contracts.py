@@ -27,6 +27,10 @@ class PluginLicense(BaseModel):
         description="Authority-provided operating policy (platform caps, tenant rules, member quota and usage).",
     )
     expires_at: datetime | None = None
+    tenant_name: str = Field(
+        default="",
+        description="Display name of the licensing tenant, from the desktop identity.",
+    )
 
     @field_validator("expires_at")
     @classmethod

@@ -951,6 +951,7 @@ class PluginAppHost:
             or license.member_id != str(identity.get("member", {}).get("id", ""))
         ):
             raise PluginAppError("license_invalid", status=403)
+        license.tenant_name = str(identity.get("tenant", {}).get("name") or "")
         if not license.active:
             if license.status in {"active", "trial"}:
                 license.status = "expired"

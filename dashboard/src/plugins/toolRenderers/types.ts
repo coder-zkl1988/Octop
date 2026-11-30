@@ -100,6 +100,8 @@ export interface PluginLicense {
   read_features?: string[];
   limits?: Record<string, unknown>;
   expires_at?: string | null;
+  /** Licensing tenant's display name. */
+  tenant_name?: string;
 }
 
 /** Shape expected from ``ui/dist/index.js``. */
