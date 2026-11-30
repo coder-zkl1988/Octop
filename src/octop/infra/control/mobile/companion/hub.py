@@ -442,7 +442,8 @@ class CompanionHub:
         """Run *task* on the phone and wait for its result or a guidance request.
 
         With ``session_id`` naming the running task, *guidance* is delivered to
-        it and the wait resumes instead of starting a new task.
+        it and the wait resumes instead of starting a new task. A ``session_id``
+        that names no running task raises ``SESSION_NOT_RUNNING``.
         """
         live = self._live.get(device_id)
         if live is None:
@@ -464,6 +465,15 @@ class CompanionHub:
                 )
             )
             return await self._await(running)
+        if session_id:
+            # Sent on, it would make the phone run the whole task again from
+            # step 0: its app has nothing to resume once the task has ended.
+            raise CompanionError(
+                "SESSION_NOT_RUNNING",
+                f"task {session_id} is no longer running on phone {device_id}; nothing was "
+                "sent. Read its outcome with phone_get_task_result, and start the task "
+                "again without session_id only if it still needs doing",
+            )
         if running is not None:
             raise CompanionError(
                 "TASK_ALREADY_RUNNING",

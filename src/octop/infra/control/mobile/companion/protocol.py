@@ -69,6 +69,7 @@ class TaskResult:
     total_steps: int = 0
     duration_ms: int = 0
     error_code: str | None = None
+    block_reason: str | None = None
     final_screenshot: bytes | None = None
     finished_at: float = field(default_factory=time.time)
 
@@ -234,6 +235,7 @@ def parse_result(msg: dict[str, Any], *, device_id: str) -> TaskResult | None:
         total_steps=_int_or_none(result.get("totalSteps")) or 0,
         duration_ms=_int_or_none(result.get("duration")) or 0,
         error_code=_str(result.get("errorCode")) or None,
+        block_reason=_str(result.get("blockReason")) or None,
         final_screenshot=decode_image(result.get("finalScreenshot")),
     )
 

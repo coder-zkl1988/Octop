@@ -45,7 +45,10 @@ A task usually takes 1-5 minutes (each phone step is ~10-20 s).
 If the result status is "needs_interaction", the phone paused for a decision:
 read the question (and the screenshot via read_file if useful), then call this
 tool again within ~60 s with the same task, session_id from the result and your
-decision as guidance. The final screen is saved to screenshot_path."""
+decision as guidance. If that answers SESSION_NOT_RUNNING the task ended meanwhile
+and nothing was re-run: read its outcome with phone_get_task_result first.
+The final screen is saved to screenshot_path; a "blocked" result carries the
+phone's reason in block_reason."""
 
 
 def _tool_ctx() -> dict[str, Any]:
@@ -123,6 +126,7 @@ def build_phone_tools(
             "success": result.success,
             "message": result.message,
             "error_code": result.error_code,
+            "block_reason": result.block_reason,
             "steps": result.total_steps,
             "duration_s": _seconds(result.duration_ms),
             "screenshot_path": await _save_screenshot(ctx, shot, f"{result.task_id}_final"),
@@ -150,6 +154,15 @@ def build_phone_tools(
             str | None,
             Field(description="session_id from a needs_interaction result, to resume it."),
         ] = None,
+        target_packages: Annotated[
+            list[str] | None,
+            Field(
+                description="Android package name(s) of the app(s) the task is about, e.g. "
+                '["com.tencent.wework"]. Lets the phone load that app\'s skills from step 0 '
+                "instead of guessing the app from the task text. Omit when unsure. Ignored "
+                "when resuming with session_id."
+            ),
+        ] = None,
         max_steps: Annotated[
             int | None,
             Field(description="Usually omit (phone default 100). Only to stop earlier.", ge=1),
@@ -168,13 +181,18 @@ def build_phone_tools(
         try:
             owner = _caller(ctx, user_repo)
             serial = _resolve_device(hub, owner, device_id)
+            session = (session_id or "").strip() or None
+            packages = [p.strip() for p in target_packages or [] if p.strip()]
             outcome = await hub.run_task(
                 serial,
                 task.strip(),
                 max_steps=max_steps,
                 idle_timeout_s=timeout_s,
                 guidance=(guidance or "").strip() or None,
-                session_id=(session_id or "").strip() or None,
+                session_id=session,
+                # Only the app scope: the rest of taskPolicy can relax phone-side
+                # gates (the comment allowlist) and is not the model's to set.
+                task_policy={"targetPackages": packages} if packages and not session else None,
             )
             if isinstance(outcome, NeedsInteraction):
                 payload: dict[str, Any] = {

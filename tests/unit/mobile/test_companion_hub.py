@@ -322,6 +322,34 @@ async def test_interaction_pause_and_guidance_resume() -> None:
     assert isinstance(result, TaskResult) and result.message == "finished"
 
 
+async def test_guidance_for_a_finished_task_is_refused_not_rerun() -> None:
+    hub = _hub()
+    phone, _ = await _pair(hub)
+    task, task_id = await _start(hub, phone)
+    await hub.handle_message("Pixel-1", phone, result_frame(task_id))
+    await asyncio.wait_for(task, 5)
+    await phone.next_method("agent.result_ack")
+
+    with pytest.raises(CompanionError) as exc:
+        await hub.run_task("Pixel-1", "open settings", guidance="yes", session_id=task_id)
+    assert exc.value.code == "SESSION_NOT_RUNNING"
+    assert phone.sent.empty()
+    assert hub.list_devices()[0].running_task_id is None
+
+
+async def test_guidance_for_another_session_does_not_reach_the_running_task() -> None:
+    hub = _hub()
+    phone, _ = await _pair(hub)
+    task, task_id = await _start(hub, phone)
+
+    with pytest.raises(CompanionError) as exc:
+        await hub.run_task("Pixel-1", "open settings", guidance="yes", session_id="t_old")
+    assert exc.value.code == "SESSION_NOT_RUNNING"
+    assert phone.sent.empty()
+    await hub.handle_message("Pixel-1", phone, result_frame(task_id))
+    await asyncio.wait_for(task, 5)
+
+
 async def test_cancel_waits_for_phone_confirmation() -> None:
     hub = _hub(cancel_confirm_s=5)
     phone, _ = await _pair(hub)

@@ -147,6 +147,70 @@ async def test_run_task_reports_interaction_then_resumes() -> None:
     assert done["status"] == "completed" and done["task_id"] == task_id
 
 
+async def test_run_task_sends_only_the_app_scope_and_reports_the_block_reason() -> None:
+    hub, tools, phone, _ws = await _setup()
+
+    async def phone_script() -> dict[str, Any]:
+        execute = await phone.next_method("agent.execute")
+        await hub.handle_message(
+            "Pixel-1",
+            phone,
+            result_frame(
+                execute["params"]["taskId"],
+                status="blocked",
+                extra={"errorCode": "POLICY_COMMENT_FORBIDDEN", "blockReason": "no comments"},
+            ),
+        )
+        return execute["params"]
+
+    script = asyncio.create_task(phone_script())
+    with _ctx():
+        data = json.loads(
+            await tools["phone_run_task"].ainvoke(
+                {"task": "t", "target_packages": [" com.tencent.wework ", ""]}
+            )
+        )
+    assert (await script)["taskPolicy"] == {"targetPackages": ["com.tencent.wework"]}
+    assert data["status"] == "blocked" and data["success"] is False
+    assert data["error_code"] == "POLICY_COMMENT_FORBIDDEN"
+    assert data["block_reason"] == "no comments"
+
+
+async def test_run_task_without_target_packages_sends_no_policy() -> None:
+    hub, tools, phone, _ws = await _setup()
+
+    async def phone_script() -> dict[str, Any]:
+        execute = await phone.next_method("agent.execute")
+        await hub.handle_message("Pixel-1", phone, result_frame(execute["params"]["taskId"]))
+        return execute["params"]
+
+    script = asyncio.create_task(phone_script())
+    with _ctx():
+        await tools["phone_run_task"].ainvoke({"task": "t"})
+    assert "taskPolicy" not in await script
+
+
+async def test_resuming_a_finished_task_is_refused_with_a_code() -> None:
+    hub, tools, phone, _ws = await _setup()
+
+    async def phone_script() -> str:
+        execute = await phone.next_method("agent.execute")
+        task_id = str(execute["params"]["taskId"])
+        await hub.handle_message("Pixel-1", phone, result_frame(task_id))
+        return task_id
+
+    script = asyncio.create_task(phone_script())
+    with _ctx():
+        await tools["phone_run_task"].ainvoke({"task": "t"})
+        late = json.loads(
+            await tools["phone_run_task"].ainvoke(
+                {"task": "t", "session_id": await script, "guidance": "yes"}
+            )
+        )
+    assert late["error_code"] == "SESSION_NOT_RUNNING"
+    assert "phone_get_task_result" in late["error"]
+
+
 async def test_run_task_errors_are_returned_as_json() -> None:
     hub, tools, _phone, _ws = await _setup()
     with _ctx():

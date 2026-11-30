@@ -54,6 +54,20 @@ def test_parse_result_and_ids() -> None:
     assert result.final_screenshot == JPEG_BYTES
 
 
+def test_parse_result_keeps_the_block_code_and_reason() -> None:
+    msg = result_frame(
+        "t_9",
+        status="blocked",
+        extra={"errorCode": "POLICY_COMMENT_FORBIDDEN", "blockReason": "评论未放行"},
+    )
+    result = protocol.parse_result(msg, device_id="d")
+    assert result is not None
+    assert result.error_code == "POLICY_COMMENT_FORBIDDEN"
+    assert result.block_reason == "评论未放行"
+    plain = protocol.parse_result(result_frame("t_9"), device_id="d")
+    assert plain is not None and plain.block_reason is None
+
+
 def test_unknown_status_falls_back_on_success_flag() -> None:
     msg = {"channel": "task", "id": "resp_t", "result": {"success": True, "status": "weird"}}
     result = protocol.parse_result(msg, device_id="d")
