@@ -34,8 +34,8 @@ interface ColumnHandlers {
   onDelete: (jobId: string) => void;
   t: TFunction;
   timeZone: string;
-  /** The expert that owns every listed job. */
-  expert?: CronJobExpert | null;
+  /** The expert a job belongs to. */
+  expertOf: (job: CronJob) => CronJobExpert | null;
   /** Pin leading/trailing columns (disable on narrow screens). */
   stickyColumns?: boolean;
 }
@@ -77,7 +77,7 @@ export const createColumns = (
       title: handlers.t("cronJobs.col.name"),
       dataIndex: "name",
       key: "name",
-      width: 200,
+      width: 180,
       fixed: sticky ? "left" : undefined,
       ellipsis: true,
       onHeaderCell: () => ({ style: { paddingLeft: 16 } }),
@@ -99,30 +99,30 @@ export const createColumns = (
     {
       title: handlers.t("cronJobs.col.expert"),
       key: "expert",
-      width: 160,
+      width: 150,
       ellipsis: true,
-      render: () =>
-        handlers.expert ? (
+      render: (_: unknown, record: CronJob) => {
+        const expert = handlers.expertOf(record);
+        return expert ? (
           <span className={styles.expertCell}>
             <ExpertAgentAvatar
-              iconName={handlers.expert.icon_name}
-              iconUrl={handlers.expert.icon_url}
-              color={handlers.expert.color}
+              iconName={expert.icon_name}
+              iconUrl={expert.icon_url}
+              color={expert.color}
               size={18}
               iconSize={11}
             />
-            <span className={styles.expertCellName}>
-              {handlers.expert.name}
-            </span>
+            <span className={styles.expertCellName}>{expert.name}</span>
           </span>
         ) : (
           <span className={styles.mutedCell}>—</span>
-        ),
+        );
+      },
     },
     {
       title: handlers.t("cronJobs.col.taskType"),
       key: "task_type",
-      width: 150,
+      width: 110,
       render: (_: unknown, record: CronJob) => {
         const [label, tone] = typeBadge(record, handlers.t);
         return <span className={`is-badge ${tone}`}>{label}</span>;
@@ -132,7 +132,7 @@ export const createColumns = (
       title: handlers.t("cronJobs.col.schedule"),
       dataIndex: ["schedule", "cron"],
       key: "trigger",
-      width: 200,
+      width: 180,
       render: (trigger: string) => {
         if (!trigger) return <span className={styles.mutedCell}>—</span>;
         if (trigger.startsWith("agently:")) {
@@ -155,7 +155,7 @@ export const createColumns = (
     {
       title: handlers.t("cronJobs.col.lastRunAt"),
       key: "last_run_at",
-      width: 140,
+      width: 150,
       render: (_: unknown, record: CronJob) => {
         const ts = metaOf(record).octop_last_run_at;
         return (
@@ -171,7 +171,7 @@ export const createColumns = (
     {
       title: handlers.t("cronJobs.col.lastStatus"),
       key: "last_status",
-      width: 104,
+      width: 100,
       render: (_: unknown, record: CronJob) => {
         const meta = metaOf(record);
         const status = meta.octop_last_status;
@@ -202,7 +202,7 @@ export const createColumns = (
       title: handlers.t("cronJobs.col.enabledSwitch"),
       dataIndex: "enabled",
       key: "enabled",
-      width: 84,
+      width: 72,
       render: (enabled: boolean, record: CronJob) => {
         const meta = metaOf(record);
         const lastStatus =

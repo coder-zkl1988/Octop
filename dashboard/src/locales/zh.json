@@ -2996,7 +2996,8 @@
       "agentlyNewMail": "Agent Mail 新邮件",
       "agentlyMailbox": "监听邮箱",
       "agentlySelectMailbox": "请选择 Agent Mail 邮箱",
-      "agentlyHint": "通过后台长连接接收新邮件，收到后执行此任务。请先授权所选邮箱；空闲时不调用模型。"
+      "agentlyHint": "通过后台长连接接收新邮件，收到后执行此任务。请先授权所选邮箱；空闲时不调用模型。",
+      "expert": "所属专家"
     },
     "preset": {
       "every5min": "每 5 分钟",
@@ -3052,6 +3053,7 @@
     "filterEnabled": "已启用 {{count}}",
     "filterDisabled": "已禁用 {{count}}",
     "searchPlaceholder": "搜索任务名称",
+    "allExperts": "全部专家",
     "lastFailedNote": "{{name}} 上次失败：{{error}}",
     "viewDetail": "查看详情",
     "noMatches": "没有匹配的任务",
