@@ -6,6 +6,7 @@ import asyncio
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from typing import Any
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -15,6 +16,7 @@ import pytest
 from langgraph.config import var_child_runnable_config
 from starlette.websockets import WebSocketDisconnect
 
+from octop.api.middleware.desktop_lan import DesktopLanMiddleware
 from octop.infra.control.mobile.companion import vlm
 from octop.infra.control.mobile.companion.tools import build_phone_tools
 from octop.infra.server import OctopServer
@@ -82,6 +84,64 @@ async def test_pair_connect_and_list(env: Env) -> None:
 
     devices = (await client.get("/api/mobile/companion/devices", headers=auth)).json()
     assert devices["devices"][0]["online"] is False
+
+
+async def test_desktop_qr_pairs_over_lan_with_local_only_dashboard(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, srv, auth = env
+    assert srv.services is not None
+    lan_ip = "192.168.1.20"
+    port = 51097
+    monkeypatch.setattr(
+        srv,
+        "services",
+        replace(srv.services, config=replace(srv.services.config, bind_host="0.0.0.0")),
+    )
+    monkeypatch.setattr("octop.api.routers.mobile.companion.lan_ipv4", lambda: lan_ip)
+    app = DesktopLanMiddleware(client._octop_app)  # type: ignore[attr-defined]
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, client=("127.0.0.1", 50000)),
+        base_url=f"http://127.0.0.1:{port}",
+    ) as desktop:
+        res = await desktop.post("/api/mobile/companion/pairings", headers=auth)
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["reachable_from_lan"] is True
+        url = urlsplit(body["url"])
+        assert (url.hostname, url.port) == (lan_ip, port)
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, client=("192.168.1.21", 50001)),
+        base_url=f"http://{lan_ip}:{port}",
+    ) as phone_http:
+        assert (await phone_http.get("/api/setup/status")).status_code == 404
+        assert (
+            await phone_http.post("/api/mobile/companion/pairings", headers=auth)
+        ).status_code == 404
+        res = await phone_http.post("/api/mobile/companion/vlm/v1/chat/completions")
+        assert res.status_code == 401  # Device key still required.
+
+    class LanWebSocket(ASGIWebSocketSession):
+        def _scope(self) -> dict[str, Any]:
+            return {**super()._scope(), "client": ("192.168.1.21", 50002), "server": (lan_ip, port)}
+
+    phone = LanWebSocket(app, body["url"])
+    try:
+        await phone.connect()
+        await phone.send_json(auth_frame("Pixel-LAN"))
+        assert (await phone.receive_json())["type"] == "connected"
+    finally:
+        await phone.close()
+
+    mirror = LanWebSocket(app, "/api/mobile/companion/devices/Pixel-LAN/mirror")
+    try:
+        with pytest.raises(WebSocketDisconnect) as blocked:
+            await mirror.connect()
+        assert blocked.value.code == 1008
+    finally:
+        await mirror.close()
 
 
 async def test_bad_keys_are_rejected(env: Env) -> None:

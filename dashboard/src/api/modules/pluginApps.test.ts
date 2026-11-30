@@ -19,7 +19,9 @@ describe("pluginAppAccess", () => {
   it("does not expose paid content to inactive or unassigned members", () => {
     expect(pluginAppAccess(app("inactive"))).toBe("locked");
     expect(pluginAppAccess({ ...app("active"), license: null })).toBe("locked");
-    expect(pluginAppAccess(app("active", []))).toBe("locked");
+    expect(pluginAppAccess(app("active", []))).toBe("unassigned");
+    expect(pluginAppAccess(app("trial", []))).toBe("unassigned");
+    expect(pluginAppAccess({ ...app("active"), id: "other" })).toBe("locked");
   });
 
   it("keeps historical data readable for expired and revoked scoped licenses", () => {

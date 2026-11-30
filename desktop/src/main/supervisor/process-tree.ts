@@ -13,7 +13,7 @@ export interface SidecarLaunch {
   cwd: string;
 }
 
-/** Build the child env, pinning loopback + assigned port and never writing config. */
+/** Build the child env with the selected bind host and port, without writing config. */
 export function buildSidecarEnv(
   base: NodeJS.ProcessEnv,
   options: {

@@ -31,16 +31,18 @@ export interface PluginAppSnapshot {
   read_only: boolean;
 }
 
-export function pluginAppAccess(app: PluginApp): "locked" | "write" | "read" {
+export function pluginAppAccess(
+  app: PluginApp,
+): "locked" | "unassigned" | "write" | "read" {
   const license = app.license;
   if (!license) return "locked";
   const scoped = Boolean(
-    license.plugin_id && license.tenant_id && license.member_id,
+    license.plugin_id === app.id && license.tenant_id && license.member_id,
   );
   if (!scoped) return "locked";
   const status = license.status?.toLowerCase();
   if (status === "active" || status === "trial")
-    return license.features?.length ? "write" : "locked";
+    return license.features?.length ? "write" : "unassigned";
   if (status === "expired" || status === "revoked") return "read";
   return "locked";
 }

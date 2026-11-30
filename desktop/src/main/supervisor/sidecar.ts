@@ -5,7 +5,7 @@ import { signalTree } from "./process-tree";
 
 /**
  * Owns ONE sidecar process per app launch (§3.1/§3.3). It spawns the Python
- * runtime on an OS-assigned loopback port, waits for ``/api/health``, and tears
+ * runtime on an OS-assigned port, checks ``/api/health`` over loopback, and tears
  * down only that process tree on exit.
  */
 

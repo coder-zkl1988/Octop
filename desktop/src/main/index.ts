@@ -548,15 +548,16 @@ function errorDetail(detail?: string): string | undefined {
   return text || undefined;
 }
 
-/** Spawn the Python sidecar on a fresh loopback port and wait for health. */
+/** Spawn the Python sidecar on a fresh port and check health over loopback. */
 async function startBackend(): Promise<boolean> {
   if (!backend) return false;
-  const port = await reserveRandomPort();
+  const bindHost = "0.0.0.0";
+  const port = await reserveRandomPort(bindHost);
   const env = buildSidecarEnv(process.env, {
     octopHome: backend.octopHome,
     portableDir: backend.portableDir,
     port,
-    bindHost: "127.0.0.1",
+    bindHost,
   });
   backendPort = port;
   const sidecar = new SidecarSupervisor({
@@ -578,7 +579,7 @@ async function startBackend(): Promise<boolean> {
     },
   });
   supervisor = sidecar;
-  desktopLog().info(`starting sidecar on 127.0.0.1:${port}`);
+  desktopLog().info(`starting sidecar on ${bindHost}:${port}`);
   sidecar.start();
   const ready = await sidecar.waitUntilReady();
   if (!ready) {

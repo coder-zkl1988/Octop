@@ -17,7 +17,7 @@ from octop.config import OctopConfig
 from octop.i18n import tr
 from octop.infra.control.mobile.adb import find_adb, list_devices, screencap_png, shell, swipe, tap
 from octop.infra.control.mobile.setup import mobile_status
-from octop.infra.users.permissions import user_has_permission
+from octop.infra.users.permissions import stored_user_has_permission
 from octop.infra.utils.ulid import new_short_id
 
 MOBILE_SCREENSHOT = "mobile_screenshot"
@@ -44,7 +44,7 @@ def _require_mobile_access(config: OctopConfig, ctx: dict[str, Any], user_repo: 
     if ctx.get("user_is_admin"):
         return
     row = user_repo.get(int(user_raw))
-    if row is None or not user_has_permission(row, "mobile"):
+    if row is None or not stored_user_has_permission(row.role, row.permissions, "mobile"):
         raise ValueError("mobile permission required")
 
 

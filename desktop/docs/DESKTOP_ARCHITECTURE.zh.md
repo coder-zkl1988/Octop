@@ -2,7 +2,7 @@
 
 本文档制定了 Octop 新一代跨平台桌面客户端（支持 Windows、macOS、Linux）的系统架构、进程模型、Python 独立运行时集成、生命周期守护与安全代理方案。
 
-Octop Desktop 每次随壳启动自己的 Python 进程，监听回环地址上由操作系统分配的随机端口。版本更新只走壳，桌面托管的 Web 应用不能单独升级后端或前端。
+Octop Desktop 每次随壳启动自己的 Python 进程，监听由操作系统分配的随机端口。桌面接口通过回环地址访问，手机伴侣通过局域网连接。版本更新由桌面壳处理。
 
 ---
 
@@ -136,8 +136,8 @@ Windows 的 `pywin32_system32` 下的 `pywintypes*.dll` 在打 zip 时复制到 
 
 每次桌面启动都拉起自己的 Python 进程。壳不读取 `config.json` 的监听地址来寻找后台，也不读取 `desktop-port`，也不接管终端里已经运行的 `octop run`。
 
-1. **回环地址**：本次进程固定监听 `127.0.0.1`。通过 `OCTOP_BIND_HOST=127.0.0.1` 覆盖本次进程，不写回 `config.json`。
-2. **随机端口**：壳向操作系统申请一个临时端口（绑定 `127.0.0.1:0` 后立即关闭），再把得到的端口通过 `OCTOP_PORT` 传给子进程。端口只存在于本次进程。
+1. 本次进程通过 `OCTOP_BIND_HOST=0.0.0.0` 接受 IPv4 连接。局域网来源可访问手机配对、连接和视觉模型代理接口，桌面接口仅接受回环连接。
+2. 壳向操作系统申请一个临时端口（绑定 `0.0.0.0:0` 后立即关闭），再把得到的端口通过 `OCTOP_PORT` 传给子进程。端口只存在于本次进程。
 3. **不写配置**：启动命令是 `launch.py run`，不传 `--host` 或 `--port`。这两个 CLI 参数会写回 `config.json`；环境变量只覆盖本次进程。
 4. **绑定失败立即报告**：子进程无法绑定该端口时，壳展示诊断信息并停止本次启动。壳不改连其他端口，也不改为附着到已有服务。
 5. **退出所有权**：退出时只回收本次启动的进程树。
@@ -155,7 +155,7 @@ const env = {
   PYTHONNOUSERSITE: "1",
   PYTHONPYCACHEPREFIX: path.join(octopHome, "pyc"),
   OCTOP_GREEN_PACKAGES: path.join(portableDir, "packages"),
-  OCTOP_BIND_HOST: "127.0.0.1",
+  OCTOP_BIND_HOST: "0.0.0.0",
   OCTOP_PORT: String(assignedPort),
   OCTOP_REQUIRE_SETUP_PASSWORD: "0",
 }

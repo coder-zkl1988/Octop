@@ -13,9 +13,14 @@ import {
 import cx from "classnames";
 import { Check, Download, Info, Puzzle, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import PageShell from "../../layouts/PageShell";
 import { useAgent } from "../../context/AgentContext";
-import { pluginAppsApi, type PluginApp } from "../../api/modules/pluginApps";
+import {
+  pluginAppAccess,
+  pluginAppsApi,
+  type PluginApp,
+} from "../../api/modules/pluginApps";
 import { useAuthImageSrc } from "../../hooks/useAuthImageSrc";
 import { needsAuthBlobFetch } from "../../utils/toolMediaBlocks";
 import styles from "./AppsLanding.module.less";
@@ -48,6 +53,7 @@ interface Row {
   /** Licensed capabilities shown as chips, and how many the plugin has. */
   features?: string[];
   featureTotal?: number;
+  access?: ReturnType<typeof pluginAppAccess>;
   /** Market only: what the enterprise allows for this plugin. */
   item?: EnterprisePlugin;
 }
@@ -112,6 +118,7 @@ const kindLabel = (kind: string) =>
 /** Installed apps and plugins, and the ones the enterprise allows this member to install. */
 export default function AppsLanding() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("mine");
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -179,12 +186,14 @@ export default function AppsLanding() {
       const plugin = installed.find((p) => p.id === id);
       const item = byId[id];
       const license = app?.license;
+      const access = app && pluginAppAccess(app);
       // A licensed app is assigned by the enterprise admin: show its term.
-      const term = license
-        ? license.expires_at
-          ? `至 ${String(license.expires_at).slice(0, 10)}`
-          : "不限期"
-        : "";
+      const term =
+        license && access !== "locked"
+          ? license.expires_at
+            ? `至 ${String(license.expires_at).slice(0, 10)}`
+            : "不限期"
+          : "";
       const known = Object.keys(FEATURE_LABELS).filter((key) =>
         key.startsWith(`${id.split("-")[0]}.`),
       );
@@ -198,17 +207,20 @@ export default function AppsLanding() {
         ]
           .filter(Boolean)
           .join(" · "),
-        summary: item?.summary || plugin?.description || "",
+        summary:
+          (item?.builtin && plugin?.description) ||
+          item?.summary ||
+          plugin?.description ||
+          "",
         hasUi,
         installed: true,
-        required: Boolean(item?.required || license),
+        required: Boolean(item?.required),
         tools: (plugin?.tools ?? []).map((t) => t.name),
         enabled: plugin?.enabled !== false,
         icon: plugin?.icon,
+        access,
         features: license
-          ? Object.keys(FEATURE_LABELS).filter((key) =>
-              (license.features ?? []).includes(key),
-            )
+          ? known.filter((key) => (license.features ?? []).includes(key))
           : undefined,
         featureTotal: known.length || undefined,
       };
@@ -312,7 +324,17 @@ export default function AppsLanding() {
       : setDetail(row);
 
   const status = (row: Row) =>
-    row.required ? (
+    row.access === "unassigned" || row.access === "locked" ? (
+      <span className="is-badge is-badge--dot">
+        {t(
+          row.access === "unassigned"
+            ? "pluginApps.pendingAssignment"
+            : "pluginApps.pendingLicense",
+        )}
+      </span>
+    ) : row.access === "read" ? (
+      <span className="is-badge">{t("pluginApps.readOnly")}</span>
+    ) : row.required || row.access === "write" ? (
       <span className="is-badge is-badge--dot is-badge--brand">
         管理员已启用
       </span>

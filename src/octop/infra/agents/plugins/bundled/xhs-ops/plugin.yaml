@@ -1,7 +1,7 @@
 id: xhs-ops
-version: 0.10.0
+version: 0.10.1
 name: 小红薯运营
-description: 建号、养号、内容计划与创作、排期发布、笔记维护、老号接管和复盘。需要企业单独授权。
+description: 选题、写笔记、定时发布、回复评论，账号数据一屏看全。
 icon: icon.svg
 group: ops
 kind: tool

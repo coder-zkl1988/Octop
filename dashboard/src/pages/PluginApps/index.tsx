@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Card, Empty, List, Spin, Tag, Typography } from "antd";
+import { Alert, Button, Card, Empty, List, Spin, Tag, Typography } from "antd";
 import { LockKeyhole, RefreshCw } from "lucide-react";
 import { useParams } from "react-router-dom";
 import PageShell from "../../layouts/PageShell";
@@ -22,13 +22,10 @@ import { useTranslation } from "react-i18next";
 
 const { Text, Title } = Typography;
 
-function isReadOnlyLicense(app: PluginApp): boolean {
-  return pluginAppAccess(app) === "read";
-}
-
 export default function PluginAppPage() {
   const { t } = useTranslation();
   const { pluginId = "" } = useParams<{ pluginId: string }>();
+  const [refreshKey, setRefreshKey] = useState(0);
   const [app, setApp] = useState<PluginApp | null>(null);
   const [snapshot, setSnapshot] = useState<PluginAppSnapshot | null>(null);
   const [page, setPage] = useState<ReturnType<typeof getPluginPage>>(null);
@@ -47,9 +44,11 @@ export default function PluginAppPage() {
         if (!next) throw new Error(t("pluginApps.notFound"));
         if (cancelled) return;
         setApp(next);
-        if (pluginAppAccess(next) !== "locked") {
-          setSnapshot(await pluginAppsApi.snapshot(pluginId));
-        }
+        const access = pluginAppAccess(next);
+        if (access === "locked" || access === "unassigned") return;
+        const data = await pluginAppsApi.snapshot(pluginId);
+        if (cancelled) return;
+        setSnapshot(data);
         if (next.ui?.entry) {
           const installed = await pluginsApi.list();
           await loadInstalledPluginUis(
@@ -80,7 +79,7 @@ export default function PluginAppPage() {
     return () => {
       cancelled = true;
     };
-  }, [pluginId]);
+  }, [pluginId, refreshKey, t]);
 
   useEffect(
     () => subscribeToolRenderers(() => setPage(getPluginPage(pluginId))),
@@ -99,24 +98,47 @@ export default function PluginAppPage() {
         <Spin />
       </PageShell>
     );
-  if (pluginAppAccess(app) === "locked") {
+  const access = pluginAppAccess(app);
+  if (access === "locked" || access === "unassigned") {
+    const unassigned = access === "unassigned";
     return (
       <PageShell
         title={app.name}
         subtitle={app.version == null ? undefined : String(app.version)}
+        bare
       >
         <Card>
           <Empty
             image={<LockKeyhole size={42} />}
-            description={t("pluginApps.licenseRequired")}
+            description={t(
+              unassigned
+                ? "pluginApps.memberUnassigned"
+                : "pluginApps.licenseRequired",
+            )}
           />
           <Typography.Paragraph
             type="secondary"
             style={{ textAlign: "center" }}
           >
-            {t("pluginApps.contactAdmin")}
+            {unassigned
+              ? t(
+                  pluginId === "xhs-ops"
+                    ? "pluginApps.assignInConsole"
+                    : "pluginApps.askForAssignment",
+                )
+              : t("pluginApps.contactAdmin")}
           </Typography.Paragraph>
-          {app.ui && (
+          {unassigned && (
+            <div style={{ textAlign: "center" }}>
+              <Button
+                icon={<RefreshCw size={14} />}
+                onClick={() => setRefreshKey((key) => key + 1)}
+              >
+                {t("pluginApps.recheck")}
+              </Button>
+            </div>
+          )}
+          {!unassigned && app.ui && (
             <List
               size="small"
               header={t("pluginApps.features")}
@@ -155,7 +177,7 @@ export default function PluginAppPage() {
       title={app.name}
       subtitle={app.version == null ? undefined : String(app.version)}
       actions={
-        isReadOnlyLicense(app) ? (
+        access === "read" ? (
           <Tag icon={<RefreshCw size={12} />}>{t("pluginApps.readOnly")}</Tag>
         ) : undefined
       }

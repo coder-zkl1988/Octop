@@ -127,6 +127,7 @@ async def run_foreground(
     import uvicorn
 
     from octop.api.app import build_app
+    from octop.api.middleware.desktop_lan import DesktopLanMiddleware
     from octop.infra.bridge.transport import BRIDGE_WS_MAX_BYTES
     from octop.infra.setup.tls.http_companion import build_http_companion_app
     from octop.infra.setup.tls.listeners import build_listen_plan
@@ -140,8 +141,9 @@ async def run_foreground(
     assert cfg is not None
     bind_host = host or cfg.bind_host
     bind_port = port or cfg.port
-    if desktop_shell_enabled():
-        # Desktop-hosted sidecar always serves one loopback HTTP listener; it
+    desktop_shell = desktop_shell_enabled()
+    if desktop_shell:
+        # The desktop sidecar serves one HTTP listener; it
         # must ignore any persisted TLS / dual-port configuration.
         ssl_certfile = None
         ssl_keyfile = None
@@ -212,9 +214,11 @@ async def run_foreground(
         )
     else:
         single_config = uvicorn.Config(
-            app,
+            DesktopLanMiddleware(app) if desktop_shell else app,
             host=plan.bind_host,
             port=plan.http_port or bind_port,
+            # The LAN gate checks the socket peer directly.
+            proxy_headers=not desktop_shell,
             log_level=level,
             workers=worker_count,
             reload=reload,

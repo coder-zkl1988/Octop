@@ -115,7 +115,7 @@ if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
   launch+=("${EXTRA_ARGS[@]}")
 fi
 
-echo "[dev] launching (port from OS, loopback only; dashboard via Vite)…"
+echo "[dev] launching (port from OS, phone pairing over LAN, dashboard via Vite)…"
 
 # Tabby: a configured enterprise backend selects the enterprise Dashboard, the
 # same build the packaged desktop ships (make build-frontend-enterprise). The

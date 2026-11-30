@@ -10,8 +10,9 @@ All desktop-client code lives here. This is **not** `src/octop/infra/control/des
 | [`docs/DESKTOP_ARCHITECTURE.zh.md`](docs/DESKTOP_ARCHITECTURE.zh.md) | Target architecture for the Electron shell |
 | [`docs/LOCAL_ACCOUNT_CLAIM.zh.md`](docs/LOCAL_ACCOUNT_CLAIM.zh.md) | Claim an existing local account when `OCTOP_HOME` already has users (not implemented) |
 
-The Electron shell owns the whole desktop lifecycle: spawn Octop on a random
-loopback port, own tray/window chrome, refuse self-updates. The green runtime
+The Electron shell starts Octop on a random port, manages the tray and window,
+and handles updates. Desktop APIs use loopback, and the phone companion can
+connect over the LAN. The green runtime
 is expanded before the user launches: NSIS `tar.exe` on Windows, and the tree
 `package.sh` assembled copied into the app on macOS and Linux. CI builds the
 green zips and bundles each one with the Electron shell and Dashboard in a
