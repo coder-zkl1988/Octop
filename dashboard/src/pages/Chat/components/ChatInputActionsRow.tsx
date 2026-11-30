@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
@@ -176,6 +183,8 @@ interface ChatInputActionsRowProps {
   onSessionModeChange?: (modeId: string) => void;
   hitlPolicy?: HitlSessionPolicy;
   onHitlPolicyChange?: (policy: HitlSessionPolicy) => void;
+  /** Where this chat runs + tool approval, as one chip; replaces the approval icon. */
+  workspaceChip?: ReactNode;
   lockThreadSettings?: boolean;
   availableConnectors?: {
     mcp_server_name: string;
@@ -246,6 +255,7 @@ export default function ChatInputActionsRow({
   onSessionModeChange,
   hitlPolicy,
   onHitlPolicyChange,
+  workspaceChip,
   lockThreadSettings = false,
   availableConnectors,
   selectedConnectors = [],
@@ -1501,7 +1511,8 @@ export default function ChatInputActionsRow({
             disabledHint={settingsLockedHint}
           />
         ) : null}
-        {onHitlPolicyChange && !managed ? (
+        {workspaceChip}
+        {onHitlPolicyChange && !managed && !workspaceChip ? (
           <HitlPolicyPicker
             policy={hitlPolicy ?? { mode: "ask" }}
             onChange={hitlChange ?? onHitlPolicyChange}

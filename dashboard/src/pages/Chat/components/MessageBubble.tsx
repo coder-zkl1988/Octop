@@ -135,37 +135,29 @@ function formatTokenUsage(
   labels: {
     input: string;
     output: string;
-    total: string;
     cacheHit: string;
     decisionSaved: string;
   },
 ): string[] {
   if (!usage) return [];
 
+  // Design (desk-chat-thread): "输入 10,210 · 输出 2,198 · 缓存命中 6,400".
+  const count = (value: number) => value.toLocaleString("en-US");
   const parts: string[] = [];
   if (typeof usage.input_tokens === "number") {
-    parts.push(`${usage.input_tokens} ${labels.input}`);
+    parts.push(`${labels.input} ${count(usage.input_tokens)}`);
+  }
+  if (typeof usage.output_tokens === "number") {
+    parts.push(`${labels.output} ${count(usage.output_tokens)}`);
   }
   if (
     typeof usage.cache_read_tokens === "number" &&
     usage.cache_read_tokens > 0
   ) {
-    const percent =
-      typeof usage.input_tokens === "number" && usage.input_tokens > 0
-        ? ` (${Math.round(
-            (usage.cache_read_tokens / usage.input_tokens) * 100,
-          )}%)`
-        : "";
-    parts.push(`${usage.cache_read_tokens} ${labels.cacheHit}${percent}`);
-  }
-  if (typeof usage.output_tokens === "number") {
-    parts.push(`${usage.output_tokens} ${labels.output}`);
-  }
-  if (typeof usage.total_tokens === "number") {
-    parts.push(`${usage.total_tokens} ${labels.total}`);
+    parts.push(`${labels.cacheHit} ${count(usage.cache_read_tokens)}`);
   }
   if (typeof usage.decision_saved === "number" && usage.decision_saved > 0) {
-    parts.push(`${usage.decision_saved} ${labels.decisionSaved}`);
+    parts.push(`${labels.decisionSaved} ${count(usage.decision_saved)}`);
   }
   return parts;
 }
@@ -685,7 +677,6 @@ function MessageBubble({
       formatTokenUsage(message.usage, {
         input: t("chatUsage.input"),
         output: t("chatUsage.output"),
-        total: t("chatUsage.total"),
         cacheHit: t("chatUsage.cacheHit"),
         decisionSaved: t("chatUsage.decisionSaved"),
       }),
@@ -693,8 +684,8 @@ function MessageBubble({
   );
   const elapsedText = formatElapsedSeconds(message.durationMs);
   const usageLine = [
-    elapsedText ? t("chatUsage.elapsed", { seconds: elapsedText }) : "",
     ...usageParts,
+    elapsedText ? t("chatUsage.elapsed", { seconds: elapsedText }) : "",
   ].filter(Boolean);
   const errorDebugTags = useMemo(
     () => formatErrorDebugTags(message.errorInfo),
@@ -1204,7 +1195,7 @@ function MessageBubble({
                 </div>
               )}
               {usageLine.length > 0 && (
-                <div className={styles.msgUsage}>{usageLine.join(" / ")}</div>
+                <div className={styles.msgUsage}>{usageLine.join(" · ")}</div>
               )}
             </div>
           )}

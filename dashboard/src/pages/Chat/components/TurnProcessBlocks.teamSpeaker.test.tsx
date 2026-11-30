@@ -8,6 +8,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { name?: string }) =>
       key === "chat.teamHostHover" ? `[${opts?.name ?? ""}] 主持人` : key,
+    i18n: { exists: () => false },
   }),
 }));
 

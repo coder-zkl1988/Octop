@@ -119,6 +119,7 @@ interface ChatInputProps {
   onSessionModeChange?: (modeId: string) => void;
   hitlPolicy?: HitlSessionPolicy;
   onHitlPolicyChange?: (policy: HitlSessionPolicy) => void;
+  workspaceChip?: ReactNode;
   /** Shared conversation: model, reasoning, mode, and approval stay with the owner. */
   lockThreadSettings?: boolean;
   availableConnectors?: {
@@ -190,6 +191,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       onSessionModeChange,
       hitlPolicy,
       onHitlPolicyChange,
+      workspaceChip,
       lockThreadSettings = false,
       availableConnectors,
       selectedConnectors = [],
@@ -1055,6 +1057,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
             onSessionModeChange={onSessionModeChange}
             hitlPolicy={hitlPolicy}
             onHitlPolicyChange={onHitlPolicyChange}
+            workspaceChip={workspaceChip}
             lockThreadSettings={lockThreadSettings}
             defaultModel={defaultModel}
             availableConnectors={availableConnectors}
