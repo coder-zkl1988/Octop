@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Segmented, Typography } from "antd";
+import { Sparkles } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import AgentSelector from "../components/AgentSelector";
 import RemoteDisconnectBanner from "../components/RemoteDisconnectBanner";
 import { useAgent } from "../context/AgentContext";
@@ -37,6 +39,13 @@ interface PageShellProps {
   pathTabs?: PathTabsConfig;
   /** Render agent picker below the title row, outside the scrollable content card. */
   agentScoped?: boolean;
+  /**
+   * Where the agent picker sits (desktop): ``bar`` (chips under the title) or
+   * ``inline`` (a 当前专家 select at the right of the title row).
+   */
+  agentPicker?: "bar" | "inline";
+  /** Desktop path tabs: segmented control in the title row, or underline tabs below it. */
+  tabsStyle?: "segmented" | "underline";
   /** Include team hosts in the agent picker (memory / channels). */
   showTeams?: boolean;
   /** Omit managed experts from the agent picker (tools / plugins / MBTI). */
@@ -104,13 +113,20 @@ function PageShell({
   actions,
   pathTabs,
   agentScoped,
+  agentPicker = "bar",
+  tabsStyle = "segmented",
   showTeams,
   hideManaged,
   fill,
   bare,
   children,
 }: PageShellProps) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
+  const inlinePicker = Boolean(
+    agentScoped && agentPicker === "inline" && !isMobile,
+  );
+  const underline = Boolean(pathTabs && tabsStyle === "underline" && !isMobile);
   const { activeAgent } = useAgent();
   const outerPad = isMobile ? 12 : 40;
   const outerPadTop = isMobile ? 12 : 40;
@@ -129,15 +145,33 @@ function PageShell({
     ? `calc(${outerPad}px + ${safeBottom})`
     : `${outerPad}px`;
 
+  const picker = inlinePicker ? (
+    <span className={styles.agentInline}>
+      <Sparkles size={14} aria-hidden />
+      <span className={styles.agentInlineLabel}>
+        {t("agentSelector.current", "当前专家：")}
+      </span>
+      <AgentSelector
+        variant="select"
+        showLabel={false}
+        showTeams={showTeams}
+        hideManaged={hideManaged}
+      />
+    </span>
+  ) : null;
   const titleActions =
-    !isMobile && pathTabs ? (
+    !isMobile && pathTabs && !underline ? (
       <>
         <PathTabsSegmented pathTabs={pathTabs} isMobile={false} />
         {actions}
+        {picker}
       </>
-    ) : (
-      actions
-    );
+    ) : actions || picker ? (
+      <>
+        {actions}
+        {picker}
+      </>
+    ) : null;
 
   return (
     <div
@@ -161,7 +195,7 @@ function PageShell({
           justifyContent: "space-between",
           gap: 12,
           flexShrink: 0,
-          marginBottom: agentScoped ? 12 : 24,
+          marginBottom: underline ? 20 : agentScoped && !inlinePicker ? 12 : 24,
           paddingRight: titleRowEndPadding(outerPad),
         }}
       >
@@ -189,11 +223,32 @@ function PageShell({
           )}
         </div>
         {titleActions && (
-          <div style={{ flexShrink: 0, paddingTop: 2 }}>{titleActions}</div>
+          <div className={styles.titleActions}>{titleActions}</div>
         )}
       </div>
 
-      {agentScoped && (
+      {underline && pathTabs ? (
+        <div className={styles.ltabs} role="tablist">
+          {pathTabs.options.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={pathTabs.value === opt.value}
+              className={
+                pathTabs.value === opt.value
+                  ? `${styles.ltab} ${styles.ltabActive}`
+                  : styles.ltab
+              }
+              onClick={() => pathTabs.onChange(opt.value)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {agentScoped && !inlinePicker && (
         <div className={styles.agentBar}>
           <AgentSelector showTeams={showTeams} hideManaged={hideManaged} />
         </div>

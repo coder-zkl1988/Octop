@@ -16635,7 +16635,7 @@ function XhsOpsPage({ host, license }) {
             "p",
             { className: "xhs-sub" },
             [
-              effectiveLicense.plugin_version,
+              snapshot?.plugin?.version,
               effectiveLicense.tenant_name,
               effectiveLicense.expires_at
                 ? "许可至 " + String(effectiveLicense.expires_at).slice(0, 10)

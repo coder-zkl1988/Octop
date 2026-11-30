@@ -8,7 +8,6 @@ import {
   Notebook,
   Puzzle,
   Sparkles,
-  ShieldCheck,
   Waypoints,
   Wrench,
 } from "lucide-react";
@@ -30,7 +29,6 @@ import MBTISelector from "./components/MBTISelector";
 import AgentPluginsPanel from "./components/AgentPluginsPanel";
 import MemoryPanel from "../Memory/MemoryPanel";
 import ChannelsPanel from "../Channels/ChannelsPanel";
-import EnterprisePolicyPanel from "./components/EnterprisePolicyPanel";
 import { useMemorySharingAccess } from "../../../enterprise/memorySharing";
 import styles from "./index.module.less";
 
@@ -41,8 +39,7 @@ export type PersonalizationTab =
   | "plugins"
   | "mbti"
   | "memory"
-  | "channels"
-  | "policy";
+  | "channels";
 
 const PERSONALIZATION_TABS = [
   "skills",
@@ -52,7 +49,6 @@ const PERSONALIZATION_TABS = [
   "mbti",
   "memory",
   "channels",
-  "policy",
 ] as const satisfies readonly PersonalizationTab[];
 
 const TAB_ICONS = {
@@ -63,7 +59,6 @@ const TAB_ICONS = {
   mbti: Brain,
   memory: Notebook,
   channels: Waypoints,
-  policy: ShieldCheck,
 } as const;
 
 export default function PersonalizationPage() {
@@ -86,7 +81,6 @@ export default function PersonalizationPage() {
   const agentId = activeAgent?.agent_id ?? null;
   const isAllowed = useCallback(
     (tab: PersonalizationTab) =>
-      tab === "policy" ||
       userCanKey(user, PERSONALIZATION_TAB_PERMISSIONS[tab]),
     [user],
   );
@@ -119,23 +113,29 @@ export default function PersonalizationPage() {
     () => ({
       value: activeTab,
       onChange: handleTabChange,
-      options: PERSONALIZATION_TABS.filter((value) => isAllowed(value)).map(
-        (value) => {
-          const Icon = TAB_ICONS[value];
-          return {
-            value,
-            label: t(`personalization.tabs.${value}`),
-            icon: <Icon size={14} strokeWidth={2} />,
-          };
-        },
-      ),
+      // 通道 has its own sidebar entry and page title; it is not a 个性化 tab.
+      options: PERSONALIZATION_TABS.filter(
+        (value) => value !== "channels" && isAllowed(value),
+      ).map((value) => {
+        const Icon = TAB_ICONS[value];
+        return {
+          value,
+          label: t(`personalization.tabs.${value}`),
+          icon: <Icon size={14} strokeWidth={2} />,
+        };
+      }),
     }),
     [activeTab, handleTabChange, isAllowed, t],
   );
 
-  const pageTitle = `${t("personalization.title")} / ${t(
-    `personalization.tabs.${activeTab}`,
-  )}`;
+  const channelsPage = activeTab === "channels";
+  const pageTitle = channelsPage
+    ? t("nav.channels")
+    : t("personalization.title");
+  const shellTabs = channelsPage ? undefined : pathTabs;
+  const pageSubtitle = channelsPage
+    ? t("pageShell.channels.subtitle")
+    : t("personalization.description");
   const showTeams = activeTab === "memory" || activeTab === "channels";
   const hideManaged = activeTab === "mbti";
   const expertOnlyBlocked = isTeamAgent(activeAgent) && !showTeams;
@@ -176,9 +176,11 @@ export default function PersonalizationPage() {
     return (
       <PageShell
         title={pageTitle}
-        subtitle={t("personalization.description")}
+        subtitle={pageSubtitle}
         agentScoped
-        pathTabs={pathTabs}
+        agentPicker="inline"
+        tabsStyle="underline"
+        pathTabs={shellTabs}
       >
         <Empty
           style={{ marginTop: isMobile ? 48 : 24 }}
@@ -200,12 +202,14 @@ export default function PersonalizationPage() {
   return (
     <PageShell
       title={pageTitle}
-      subtitle={t("personalization.description")}
+      subtitle={pageSubtitle}
       agentScoped
       showTeams={showTeams}
       hideManaged={hideManaged}
       fill={!isMobile}
-      pathTabs={pathTabs}
+      agentPicker="inline"
+      tabsStyle="underline"
+      pathTabs={shellTabs}
     >
       {activeAgent?.bridge ? (
         <Alert
@@ -227,15 +231,6 @@ export default function PersonalizationPage() {
         />
       ) : null}
       <div className={styles.panels}>
-        {isMounted("policy") && (
-          <div
-            className={styles.panel}
-            style={{ display: activeTab === "policy" ? "flex" : "none" }}
-            aria-hidden={activeTab !== "policy"}
-          >
-            <EnterprisePolicyPanel />
-          </div>
-        )}
         {isMounted("skills") && (
           <div
             className={styles.panel}

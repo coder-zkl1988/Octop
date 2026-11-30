@@ -5956,7 +5956,7 @@
       "plugins": "插件",
       "subagents": "子智能体",
       "channels": "通道",
-      "mbti": "MBTI",
+      "mbti": "MBTI 人格",
       "memory": "记忆"
     },
     "cards": {
@@ -6882,7 +6882,8 @@
     "more": "更多",
     "teamNeedsExpert": "当前是团队「{{name}}」，此页请选择专家",
     "managedNeedsExpert": "当前是托管专家「{{name}}」，此页请选择其他专家",
-    "expertsRequired": "此页需要专家"
+    "expertsRequired": "此页需要专家",
+    "current": "当前专家："
   },
   "login": {
     "title": "登录",

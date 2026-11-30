@@ -45,7 +45,7 @@ async def paid_app(env: Any, monkeypatch: Any) -> Any:
     async def authority(_server: Any, user_id: int, method: str, path: str, **_: Any) -> Any:
         assert method == "GET"
         if path == "/desktop/v1/me":
-            return {"tenant": {"id": "t1"}, "member": {"id": f"m{user_id}"}}
+            return {"tenant": {"id": "t1", "name": "星河科技"}, "member": {"id": f"m{user_id}"}}
         return {
             **entitlement,
             "member_id": f"m{user_id}",
@@ -447,3 +447,12 @@ async def test_audience_profile_http_requires_ops_and_explicit_versioned_confirm
         endpoint, headers=auth, json={"command": "profile.confirm", "payload": payload}
     )
     assert stale.status_code == 409
+
+
+async def test_app_list_carries_the_tenant_name(paid_app: Any) -> None:
+    client, _server, auth, grant = paid_app
+    grant.update(status="active", features=["xhs.content"])
+    apps = await client.get("/api/plugin-apps", headers=auth)
+    assert apps.status_code == 200, apps.text
+    xhs = next(app for app in apps.json() if app["id"] == "xhs-ops")
+    assert xhs["license"]["tenant_name"] == "星河科技"

@@ -217,3 +217,81 @@
     overflow: visible;
   }
 }
+
+/** Title-row actions (path tabs, buttons, inline expert picker). */
+.titleActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+/** ``agentPicker="inline"``: 当前专家 pill at the right of the title row. */
+.agentInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--border-tabby, var(--border-subtle));
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 12px;
+
+  :global(.ant-select-selector),
+  :global(.octop-select-selector) {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding-left: 4px !important;
+  }
+
+  :global(.ant-select),
+  :global(.octop-select) {
+    min-width: 150px;
+    font-size: 12px;
+  }
+}
+
+.agentInlineLabel {
+  white-space: nowrap;
+}
+
+/** ``tabsStyle="underline"``: desktop tabs below the title row. */
+.ltabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 24px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border-tabby, var(--border-subtle));
+  flex-wrap: wrap;
+}
+
+.ltab {
+  margin-bottom: -1px;
+  padding: 10px 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fn-color-brand);
+    outline-offset: 2px;
+  }
+}
+
+.ltabActive {
+  border-bottom-color: var(--text-heading);
+  color: var(--text-heading);
+  font-weight: 600;
+}

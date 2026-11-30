@@ -5956,7 +5956,7 @@
       "plugins": "Plugins",
       "subagents": "Subagents",
       "channels": "Channels",
-      "mbti": "MBTI",
+      "mbti": "MBTI personality",
       "memory": "Memory"
     },
     "cards": {
@@ -6882,7 +6882,8 @@
     "more": "More",
     "teamNeedsExpert": "\"{{name}}\" is a team. Choose an expert for this page.",
     "managedNeedsExpert": "\"{{name}}\" is a managed expert. Choose another expert for this page.",
-    "expertsRequired": "This page needs an expert"
+    "expertsRequired": "This page needs an expert",
+    "current": "Current expert:"
   },
   "login": {
     "title": "Sign in",

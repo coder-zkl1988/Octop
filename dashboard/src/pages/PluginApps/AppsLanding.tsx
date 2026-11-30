@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert,
   Button,
-  Card,
   Descriptions,
   Empty,
   Input,
   Modal,
   Segmented,
   Spin,
-  Tag,
   Typography,
   message,
 } from "antd";
+import cx from "classnames";
+import { Check, Download, Info, Puzzle, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import PageShell from "../../layouts/PageShell";
 import { useAgent } from "../../context/AgentContext";
 import { pluginAppsApi, type PluginApp } from "../../api/modules/pluginApps";
+import { useAuthImageSrc } from "../../hooks/useAuthImageSrc";
+import { needsAuthBlobFetch } from "../../utils/toolMediaBlocks";
+import styles from "./AppsLanding.module.less";
 import {
   enterprisePluginsApi,
   pluginsApi,
@@ -41,8 +43,61 @@ interface Row {
   required: boolean;
   tools: string[];
   enabled: boolean;
+  /** plugin.yaml ``icon``: emoji, or an image URL. */
+  icon?: string | null;
+  /** Licensed capabilities shown as chips, and how many the plugin has. */
+  features?: string[];
+  featureTotal?: number;
   /** Market only: what the enterprise allows for this plugin. */
   item?: EnterprisePlugin;
+}
+
+/** Capability names of licensed plugin apps (feature key → label). */
+const FEATURE_LABELS: Record<string, string> = {
+  "xhs.content": "内容创作",
+  "xhs.publish": "内容发布",
+  "xhs.ops": "运营管理",
+  "xhs.comment": "评论互动",
+  "xhs.takeover": "账号托管",
+  "xhs.analytics": "数据分析",
+};
+
+/** Icon tile colours for plugins without an icon, picked from the id. */
+const WASHES = ["b", "c", "g", "p", "y", "o"] as const;
+const washOf = (id: string) =>
+  WASHES[[...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % WASHES.length];
+
+function isImageIcon(icon: string): boolean {
+  return (
+    /^(https?:)?\/\//i.test(icon) ||
+    icon.startsWith("/") ||
+    icon.startsWith("data:image/")
+  );
+}
+
+function AuthImg({ url, alt }: { url: string; alt: string }) {
+  const authNeeded = needsAuthBlobFetch(url);
+  const { src } = useAuthImageSrc(authNeeded ? url : "");
+  const shown = authNeeded ? src : url;
+  return shown ? (
+    <img className={styles.logo} src={shown} alt={alt} />
+  ) : (
+    <span className={cx(styles.wash, styles.washC)} aria-hidden />
+  );
+}
+
+function AppIcon({ row }: { row: Row }) {
+  const icon = (row.icon || "").trim();
+  if (icon && isImageIcon(icon)) return <AuthImg url={icon} alt={row.name} />;
+  const wash = washOf(row.id);
+  return (
+    <span
+      className={cx(styles.wash, styles[`wash${wash.toUpperCase()}`])}
+      aria-hidden
+    >
+      {icon || <Puzzle size={16} />}
+    </span>
+  );
 }
 
 /** Operations plugins on the roadmap, shown so members know they are coming. */
@@ -59,6 +114,7 @@ export default function AppsLanding() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("mine");
   const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [apps, setApps] = useState<PluginApp[] | null>(null);
   const [installed, setInstalled] = useState<InstalledPlugin[]>([]);
   const [allowed, setAllowed] = useState<{
@@ -88,7 +144,10 @@ export default function AppsLanding() {
     ]);
     setApps(appList);
     setInstalled(pluginList.filter((p) => !p.error));
-    setAllowed(enterprise);
+    setAllowed({
+      enforced: Boolean(enterprise?.enforced),
+      items: enterprise?.items ?? [],
+    });
   }, []);
 
   useEffect(() => {
@@ -103,7 +162,7 @@ export default function AppsLanding() {
   const mine: Row[] = useMemo(() => {
     const appIds = new Set((apps ?? []).map((a) => a.id));
     const fromApps = (apps ?? []).map((a) =>
-      rowOf(a.id, a.name, a.version, true),
+      rowOf(a.id, a.name, a.version, true, a),
     );
     const fromPlugins = installed
       .filter((p) => !appIds.has(p.id) && p.enabled !== false)
@@ -115,21 +174,43 @@ export default function AppsLanding() {
       name: string,
       version: string | number | undefined,
       hasUi: boolean,
+      app?: PluginApp,
     ): Row {
       const plugin = installed.find((p) => p.id === id);
       const item = byId[id];
+      const license = app?.license;
+      // A licensed app is assigned by the enterprise admin: show its term.
+      const term = license
+        ? license.expires_at
+          ? `至 ${String(license.expires_at).slice(0, 10)}`
+          : "不限期"
+        : "";
+      const known = Object.keys(FEATURE_LABELS).filter((key) =>
+        key.startsWith(`${id.split("-")[0]}.`),
+      );
       return {
         id,
         name: item?.name || name,
-        meta: [kindLabel(item?.kind ?? ""), version ? `v${version}` : ""]
+        meta: [
+          license ? "" : kindLabel(item?.kind ?? ""),
+          version ? `v${version}` : "",
+          term,
+        ]
           .filter(Boolean)
           .join(" · "),
         summary: item?.summary || plugin?.description || "",
         hasUi,
         installed: true,
-        required: Boolean(item?.required),
+        required: Boolean(item?.required || license),
         tools: (plugin?.tools ?? []).map((t) => t.name),
         enabled: plugin?.enabled !== false,
+        icon: plugin?.icon,
+        features: license
+          ? Object.keys(FEATURE_LABELS).filter((key) =>
+              (license.features ?? []).includes(key),
+            )
+          : undefined,
+        featureTotal: known.length || undefined,
       };
     }
   }, [apps, installed, byId]);
@@ -152,6 +233,7 @@ export default function AppsLanding() {
             (t) => t.name,
           ),
           enabled: i.enabled,
+          icon: installed.find((p) => p.id === i.id)?.icon,
           item: i,
         }))
         .filter(
@@ -160,8 +242,16 @@ export default function AppsLanding() {
             (filter === "installed"
               ? r.installed
               : !r.installed && r.item?.installable !== false),
-        ),
-    [allowed, installed, filter],
+        )
+        .filter((r) => {
+          const needle = query.trim().toLowerCase();
+          return (
+            !needle ||
+            r.name.toLowerCase().includes(needle) ||
+            r.summary.toLowerCase().includes(needle)
+          );
+        }),
+    [allowed, installed, filter, query],
   );
 
   const install = async (row: Row, target: InstallTarget) => {
@@ -221,52 +311,63 @@ export default function AppsLanding() {
       ? navigate(`/apps/${encodeURIComponent(row.id)}`)
       : setDetail(row);
 
+  const status = (row: Row) =>
+    row.required ? (
+      <span className="is-badge is-badge--dot is-badge--brand">
+        管理员已启用
+      </span>
+    ) : row.installed ? (
+      <span className="is-badge is-badge--dot is-badge--success">已安装</span>
+    ) : row.item?.installable === false ? (
+      <span className="is-badge">需管理员启用</span>
+    ) : null;
+
   const card = (row: Row) => (
-    <Card key={row.id} size="small" style={{ height: "100%" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-        <div style={{ minWidth: 0 }}>
-          <Text strong>{row.name}</Text>
-          <div>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {row.meta}
-            </Text>
-          </div>
+    <section key={row.id} className={styles.card}>
+      <div className={styles.top}>
+        <AppIcon row={row} />
+        <div className={styles.titles}>
+          <div className={styles.name}>{row.name}</div>
+          <div className={styles.meta}>{row.meta}</div>
         </div>
-        {row.required ? (
-          <Tag color="blue">管理员已启用</Tag>
-        ) : row.installed ? (
-          <Tag>已安装</Tag>
-        ) : row.item?.installable === false ? (
-          <Tag color="orange">需管理员启用</Tag>
-        ) : null}
+        {status(row)}
       </div>
-      <Paragraph
-        type="secondary"
-        ellipsis={{ rows: 2 }}
-        style={{ margin: "8px 0 12px", minHeight: 44 }}
-      >
+      <div className={styles.desc}>
         {row.summary || "这个插件没有填写说明。"}
-      </Paragraph>
+      </div>
+      {row.features?.length ? (
+        <div className={styles.chips}>
+          {row.features.map((key) => (
+            <span key={key} className="is-badge is-badge--success">
+              <Check size={12} aria-hidden />
+              {FEATURE_LABELS[key]}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {row.item?.request?.status === "rejected" && (
-        <Paragraph type="danger" style={{ fontSize: 12, marginTop: -6 }}>
+        <div className={styles.rejected}>
           管理员没有同意
           {row.item.request.note ? `：${row.item.request.note}` : "。"}
-        </Paragraph>
+        </div>
       )}
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <div className={styles.foot}>
         {row.installed ? (
-          <Button size="small" type="primary" onClick={() => open(row)}>
+          <Button
+            autoInsertSpace={false}
+            size="small"
+            type="primary"
+            onClick={() => open(row)}
+          >
             打开
           </Button>
         ) : row.item?.installable === false ? (
           row.item.request?.status === "pending" ? (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              已申请，等管理员处理
-            </Text>
+            <span>已申请，等管理员处理</span>
           ) : (
             <Button
+              autoInsertSpace={false}
               size="small"
-              type="primary"
               onClick={() => setAsking({ row, reason: "" })}
             >
               {row.item.request?.status === "rejected"
@@ -276,8 +377,10 @@ export default function AppsLanding() {
           )
         ) : (
           <Button
+            autoInsertSpace={false}
             size="small"
             type="primary"
+            icon={<Download size={13} />}
             loading={busy === row.id}
             onClick={() => setInstalling({ row, target: "all" })}
           >
@@ -285,35 +388,45 @@ export default function AppsLanding() {
           </Button>
         )}
         {!row.installed && row.item && (
-          <Button size="small" onClick={() => setDetail(row)}>
+          <Button
+            autoInsertSpace={false}
+            size="small"
+            onClick={() => setDetail(row)}
+          >
             查看详情
           </Button>
         )}
         {row.installed &&
-          (row.required ? (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              由管理员远程启用，不能卸载
-            </Text>
+          (row.features && row.featureTotal ? (
+            <span className={styles.footEnd}>
+              已分配 {row.features.length} / {row.featureTotal} 项能力
+            </span>
+          ) : row.required ? (
+            <span className={styles.footEnd}>由管理员远程启用，不能卸载</span>
           ) : (
             row.id !== "xhs-ops" && (
-              <Button size="small" onClick={() => setRemoving(row)}>
+              <Button
+                autoInsertSpace={false}
+                size="small"
+                type="text"
+                onClick={() => setRemoving(row)}
+              >
                 卸载
               </Button>
             )
           ))}
       </div>
-    </Card>
+    </section>
   );
 
   const grid = (rows: Row[]) => (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-        gap: 16,
-      }}
-    >
-      {rows.map(card)}
+    <div className={styles.grid}>{rows.map(card)}</div>
+  );
+
+  const note = (text: string) => (
+    <div className={styles.note}>
+      <Info size={16} aria-hidden />
+      <div>{text}</div>
     </div>
   );
 
@@ -321,46 +434,77 @@ export default function AppsLanding() {
     <PageShell
       title="应用"
       subtitle="已安装的应用与插件。你可以从企业允许的清单里自行安装，管理员也可以远程为你启用。"
-      actions={
-        <Segmented<Tab>
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "mine", label: "我的应用" },
-            { value: "market", label: "插件市场" },
-          ]}
-        />
-      }
+      bare
     >
+      <div className={styles.ltabs} role="tablist">
+        {(
+          [
+            ["mine", "我的应用"],
+            ["market", "插件市场"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            className={cx(styles.ltab, tab === key && styles.ltabActive)}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {apps === null ? (
         <Spin />
       ) : tab === "mine" ? (
         mine.length === 0 ? (
           <Empty description="还没有安装应用。去「插件市场」看看企业允许安装的插件。" />
         ) : (
-          <>
+          <div className={styles.stack}>
             {grid(mine)}
-            {mine.some((r) => r.required) && (
-              <Alert
-                style={{ marginTop: 16 }}
-                type="info"
-                message="「管理员已启用」的应用由企业管理员远程下发到这台电脑，随企业策略更新，不能卸载。"
-              />
-            )}
-          </>
+            {mine.some((r) => r.required) &&
+              note(
+                "「管理员已启用」的应用由企业管理员远程下发到这台电脑，随企业策略更新，不能卸载。",
+              )}
+          </div>
         )
       ) : (
-        <>
-          <Segmented<Filter>
-            style={{ marginBottom: 16 }}
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: "全部" },
-              { value: "installable", label: "可安装" },
-              { value: "installed", label: "已安装" },
-            ]}
-          />
+        <div className={styles.stack}>
+          <div className={styles.toolbar}>
+            <Input
+              allowClear
+              className={styles.search}
+              prefix={<Search size={14} aria-hidden />}
+              placeholder="搜索插件"
+              aria-label="搜索插件"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <div className={styles.filters} role="tablist">
+              {(
+                [
+                  ["all", "全部"],
+                  ["installable", "可安装"],
+                  ["installed", "已安装"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === key}
+                  className={cx(
+                    styles.filter,
+                    filter === key && styles.filterActive,
+                  )}
+                  onClick={() => setFilter(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           {market.length === 0 ? (
             <Empty
               description={
@@ -372,59 +516,37 @@ export default function AppsLanding() {
           ) : (
             grid(market)
           )}
-          <Alert
-            style={{ marginTop: 16 }}
-            type="info"
-            message="这里只显示企业允许安装的插件。没有看到需要的插件？请联系企业管理员把它加入允许清单。"
-          />
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-              gap: 16,
-              marginTop: 16,
-            }}
-          >
+          {note(
+            "这里只显示企业允许安装的插件。没有看到需要的插件？请联系企业管理员把它加入允许清单。",
+          )}
+          <div className={styles.grid}>
             {COMING_SOON.map((item) => (
-              <Card
+              <section
                 key={item.name}
-                size="small"
-                style={{ opacity: 0.7 }}
+                className={cx(styles.card, styles.soon)}
                 aria-label={`${item.name}，即将接入`}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div className={styles.top}>
                   <span
                     aria-hidden="true"
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 8,
-                      display: "grid",
-                      placeItems: "center",
-                      background: item.color,
-                      color: "#fff",
-                      fontWeight: 600,
-                    }}
+                    className={styles.wash}
+                    style={{ background: item.color, color: "#fff" }}
                   >
                     {item.initial}
                   </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <Text strong>{item.name}</Text>
-                    <div>
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        {item.kind}
-                      </Text>
-                    </div>
+                  <div className={styles.titles}>
+                    <div className={styles.name}>{item.name}</div>
+                    <div className={styles.meta}>{item.kind}</div>
                   </div>
-                  <Tag>即将接入</Tag>
+                  <span className="is-badge">即将接入</span>
                 </div>
-                <Paragraph type="secondary" style={{ margin: "8px 0 0" }}>
+                <div className={styles.desc}>
                   上线后由企业管理员开通并分配。
-                </Paragraph>
-              </Card>
+                </div>
+              </section>
             ))}
           </div>
-        </>
+        </div>
       )}
 
       <Modal
