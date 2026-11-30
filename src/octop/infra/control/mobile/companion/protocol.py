@@ -22,6 +22,9 @@ TERMINAL_STATUSES = frozenset(
     {"completed", "aborted", "stuck", "needs_takeover", "blocked", "error"}
 )
 
+# Error codes the hub writes itself when it stops waiting for a phone.
+_HUB_GAVE_UP_CODES = frozenset({"TIMEOUT", "NO_FIRST_STEP", "SEND_FAILED", "CANCEL_NOT_CONFIRMED"})
+
 
 @dataclass(frozen=True)
 class PhoneInfo:
@@ -40,6 +43,23 @@ class PhoneInfo:
     skill_sync_status: str | None = None
     supported_actions: tuple[str, ...] = ()
     supported_apps: tuple[str, ...] = ()
+    accessibility_enabled: bool | None = None
+    screen_on: bool | None = None
+    device_locked: bool | None = None
+    """``None`` on these three = the app is too old to say; treated as ready."""
+
+
+def not_ready_reason(info: PhoneInfo) -> str | None:
+    """Why a task sent now could not act on the screen (``None`` = ready).
+
+    Only what the phone states outright counts. A dark screen is not a
+    reason: the phone wakes it; a locked one it cannot open.
+    """
+    if info.accessibility_enabled is False:
+        return "ACCESSIBILITY_OFF"
+    if info.device_locked is True:
+        return "DEVICE_LOCKED"
+    return None
 
 
 @dataclass(frozen=True)
@@ -69,12 +89,60 @@ class TaskResult:
     total_steps: int = 0
     duration_ms: int = 0
     error_code: str | None = None
+    block_reason: str | None = None
     final_screenshot: bytes | None = None
     finished_at: float = field(default_factory=time.time)
 
     @property
     def success(self) -> bool:
         return self.status == "completed"
+
+    @property
+    def failure_class(self) -> str | None:
+        """What kind of thing went wrong (``None`` for a completed task).
+
+        ``policy``: a phone-side gate refused the task. ``gave_up``: the phone's
+        model aborted or the task was cancelled. ``stuck``: no progress on
+        screen. ``unresponsive``: the hub stopped waiting for the phone.
+        ``device`` / ``model_service``: the phone named its accessibility
+        service, screen or vision model as the cause. ``infrastructure``: an
+        error the phone gave no code for.
+        """
+        if self.success:
+            return None
+        code = (self.error_code or "").upper()
+        if self.status == "blocked" or code.startswith(("POLICY_", "WECOM_AUDIT_")):
+            return "policy"
+        if code in _HUB_GAVE_UP_CODES:
+            return "unresponsive"
+        if code == "UNPAIRED" or code.startswith("DEVICE_"):
+            return "device"
+        if code.startswith("VLM_"):
+            return "model_service"
+        if self.status == "stuck":
+            return "stuck"
+        if self.status in {"aborted", "needs_takeover"}:
+            return "gave_up"
+        return "infrastructure"
+
+    @property
+    def retry(self) -> str | None:
+        """Whether sending the same task again makes sense.
+
+        ``no``: the outcome would be the same. ``safe``: nothing was done on
+        the phone. ``check_first``: the phone may have acted (or may still be
+        acting) — look at the screen or the result before repeating anything
+        that sends, posts or pays.
+        """
+        kind = self.failure_class
+        if kind is None:
+            return None
+        if kind in {"policy", "gave_up"}:
+            return "no"
+        code = (self.error_code or "").upper()
+        if code == "SEND_FAILED" or (kind != "unresponsive" and self.total_steps == 0):
+            return "safe"
+        return "check_first"
 
 
 @dataclass(frozen=True)
@@ -126,6 +194,10 @@ def decode_image(value: object) -> bytes | None:
     return data or None
 
 
+def _bool_or_none(value: object) -> bool | None:
+    return value if isinstance(value, bool) else None
+
+
 def parse_phone_info(raw: object) -> PhoneInfo:
     caps = raw if isinstance(raw, dict) else {}
     charging = caps.get("isCharging")
@@ -145,6 +217,9 @@ def parse_phone_info(raw: object) -> PhoneInfo:
         skill_sync_status=_str(caps.get("skillSyncStatus")) or None,
         supported_actions=_str_tuple(caps.get("supportedActions")),
         supported_apps=_str_tuple(caps.get("supportedApps")),
+        accessibility_enabled=_bool_or_none(caps.get("accessibilityEnabled")),
+        screen_on=_bool_or_none(caps.get("screenOn")),
+        device_locked=_bool_or_none(caps.get("deviceLocked")),
     )
 
 
@@ -234,6 +309,7 @@ def parse_result(msg: dict[str, Any], *, device_id: str) -> TaskResult | None:
         total_steps=_int_or_none(result.get("totalSteps")) or 0,
         duration_ms=_int_or_none(result.get("duration")) or 0,
         error_code=_str(result.get("errorCode")) or None,
+        block_reason=_str(result.get("blockReason")) or None,
         final_screenshot=decode_image(result.get("finalScreenshot")),
     )
 

@@ -215,6 +215,17 @@ async def test_agent_tool_runs_task_on_connected_phone(env: Env) -> None:
             "method": "agent.result_ack",
             "params": {"taskId": out["task_id"]},
         }
+        # The outcome is counted in the background; the baseline then shows it.
+        for _ in range(50):
+            stats = (await client.get("/api/mobile/companion/stats", headers=auth)).json()
+            if stats["total"]:
+                break
+            await asyncio.sleep(0.05)
+        assert stats["total"] == 1 and stats["success_rate"] == 1.0
+        assert stats["by_status"] == {"completed": 1} and stats["by_failure_class"] == {}
+        assert stats["devices"] == [
+            {"device_id": "Pixel-1", "total": 1, "completed": 1, "success_rate": 1.0}
+        ]
     finally:
         await phone.close()
 

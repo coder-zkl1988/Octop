@@ -1020,6 +1020,7 @@ def test_build_harness_config_mounts_phone_tools_for_mobile_owners(
     phone_tools = {
         "phone_list_devices",
         "phone_run_task",
+        "phone_run_task_batch",
         "phone_cancel_task",
         "phone_get_task_result",
     }

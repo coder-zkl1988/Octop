@@ -283,6 +283,11 @@ class CompanionDeviceItem(BaseModel):
     skill_sync_status: str | None = None
     supported_actions: list[str] = Field(default_factory=list)
     supported_apps: list[str] = Field(default_factory=list)
+    not_ready_reason: str | None = Field(
+        default=None,
+        description="Why a task would be refused right now: `ACCESSIBILITY_OFF` or "
+        "`DEVICE_LOCKED`. Null when ready, offline, or the app is too old to report it.",
+    )
 
 
 class CompanionDevicesResponse(BaseModel):
@@ -313,6 +318,30 @@ class CompanionTaskResultResponse(BaseModel):
     error_code: str | None = None
     steps: int
     duration_ms: int
+
+
+class CompanionDeviceStats(BaseModel):
+    device_id: str
+    total: int
+    completed: int
+    success_rate: float | None = None
+
+
+class CompanionTaskStatsResponse(BaseModel):
+    days: int = Field(description="Window length in UTC days, today included.")
+    total: int = Field(description="Tasks that reached a final status in the window.")
+    completed: int
+    success_rate: float | None = Field(
+        default=None, description="completed / total; null when no task finished."
+    )
+    by_status: dict[str, int] = Field(
+        description="Count per final status (completed, aborted, stuck, blocked, error)."
+    )
+    by_failure_class: dict[str, int] = Field(
+        description="Count per failure class of the unsuccessful tasks (policy, gave_up, "
+        "stuck, unresponsive, device, model_service, infrastructure)."
+    )
+    devices: list[CompanionDeviceStats] = Field(description="Per phone, lowest rate first.")
 
 
 class CompanionVlmCandidate(BaseModel):
@@ -368,6 +397,27 @@ async def list_companion_devices(
     hub = _hub(server)
     views = hub.list_devices(None if user.is_admin else user.id)
     return CompanionDevicesResponse(devices=[_device_item(v) for v in views])
+
+
+@router.get(
+    "/mobile/companion/stats",
+    summary="Success rate of companion-phone tasks",
+    description="Outcome counts of the tasks dispatched to the caller's phones (all phones "
+    "for an admin) over the last `days` UTC days. Counts are kept for 30 days.",
+    response_model=CompanionTaskStatsResponse,
+)
+async def companion_task_stats(
+    days: int = Query(default=7, ge=1, le=30),
+    server: Any = Depends(get_server),
+    user: User = Depends(require_permission("mobile")),
+) -> CompanionTaskStatsResponse:
+    hub = _hub(server)
+    if hub.stats is None:
+        return CompanionTaskStatsResponse(
+            days=days, total=0, completed=0, by_status={}, by_failure_class={}, devices=[]
+        )
+    visible = None if user.is_admin else {v.device_id for v in hub.list_devices(user.id)}
+    return CompanionTaskStatsResponse(**await asyncio.to_thread(hub.stats.summary, days, visible))
 
 
 @router.post(

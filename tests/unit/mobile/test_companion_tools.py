@@ -23,7 +23,7 @@ from tests.support.companion import (
 from octop.infra.control.mobile.companion.hub import CompanionHub
 from octop.infra.control.mobile.companion.pairing import PairingStore
 from octop.infra.control.mobile.companion.protocol import parse_auth
-from octop.infra.control.mobile.companion.tools import build_phone_tools
+from octop.infra.control.mobile.companion.tools import build_phone_tools, compose_task
 
 
 @contextmanager
@@ -145,6 +145,187 @@ async def test_run_task_reports_interaction_then_resumes() -> None:
         )
     await script2
     assert done["status"] == "completed" and done["task_id"] == task_id
+
+
+async def test_run_task_sends_only_the_app_scope_and_reports_the_block_reason() -> None:
+    hub, tools, phone, _ws = await _setup()
+
+    async def phone_script() -> dict[str, Any]:
+        execute = await phone.next_method("agent.execute")
+        await hub.handle_message(
+            "Pixel-1",
+            phone,
+            result_frame(
+                execute["params"]["taskId"],
+                status="blocked",
+                extra={"errorCode": "POLICY_COMMENT_FORBIDDEN", "blockReason": "no comments"},
+            ),
+        )
+        return execute["params"]
+
+    script = asyncio.create_task(phone_script())
+    with _ctx():
+        data = json.loads(
+            await tools["phone_run_task"].ainvoke(
+                {"task": "t", "target_packages": [" com.tencent.wework ", ""]}
+            )
+        )
+    assert (await script)["taskPolicy"] == {"targetPackages": ["com.tencent.wework"]}
+    assert data["status"] == "blocked" and data["success"] is False
+    assert data["error_code"] == "POLICY_COMMENT_FORBIDDEN"
+    assert data["block_reason"] == "no comments"
+    assert data["failure_class"] == "policy" and data["retry"] == "no"
+
+
+async def test_run_task_without_target_packages_sends_no_policy() -> None:
+    hub, tools, phone, _ws = await _setup()
+
+    async def phone_script() -> dict[str, Any]:
+        execute = await phone.next_method("agent.execute")
+        await hub.handle_message("Pixel-1", phone, result_frame(execute["params"]["taskId"]))
+        return execute["params"]
+
+    script = asyncio.create_task(phone_script())
+    with _ctx():
+        await tools["phone_run_task"].ainvoke({"task": "t"})
+    assert "taskPolicy" not in await script
+
+
+async def test_resuming_a_finished_task_is_refused_with_a_code() -> None:
+    hub, tools, phone, _ws = await _setup()
+
+    async def phone_script() -> str:
+        execute = await phone.next_method("agent.execute")
+        task_id = str(execute["params"]["taskId"])
+        await hub.handle_message("Pixel-1", phone, result_frame(task_id))
+        return task_id
+
+    script = asyncio.create_task(phone_script())
+    with _ctx():
+        await tools["phone_run_task"].ainvoke({"task": "t"})
+        late = json.loads(
+            await tools["phone_run_task"].ainvoke(
+                {"task": "t", "session_id": await script, "guidance": "yes"}
+            )
+        )
+    assert late["error_code"] == "SESSION_NOT_RUNNING"
+    assert "phone_get_task_result" in late["error"]
+
+
+def test_compose_task_appends_the_contract_in_a_fixed_shape() -> None:
+    assert compose_task(" open settings ", None, "  ") == "open settings"
+    assert compose_task("发消息给张三", "聊天里显示已发送", "发送时间") == (
+        "发消息给张三\n\n完成条件：聊天里显示已发送\n\n结果需包含：发送时间"
+    )
+
+
+async def test_run_task_sends_the_contract_with_the_task() -> None:
+    hub, tools, phone, _ws = await _setup()
+
+    async def phone_script() -> str:
+        execute = await phone.next_method("agent.execute")
+        await hub.handle_message("Pixel-1", phone, result_frame(execute["params"]["taskId"]))
+        return str(execute["params"]["task"])
+
+    script = asyncio.create_task(phone_script())
+    with _ctx():
+        done = json.loads(
+            await tools["phone_run_task"].ainvoke(
+                {
+                    "task": "查价格",
+                    "success_criteria": "看到价格",
+                    "expected_output": "商品名和价格",
+                }
+            )
+        )
+    assert await script == "查价格\n\n完成条件：看到价格\n\n结果需包含：商品名和价格"
+    assert done["failure_class"] is None and done["retry"] is None
+
+
+async def _add_phone(hub: CompanionHub, device_id: str) -> FakePhone:
+    key, _ = hub.pairing.create(1)
+    phone = FakePhone()
+    hello = parse_auth(auth_frame(device_id))
+    assert hello is not None
+    await hub.attach(key, hello, phone, public_base_url="http://h")
+    return phone
+
+
+async def test_batch_runs_ready_phones_together_and_skips_the_rest() -> None:
+    hub, tools, pixel, _ws = await _setup()
+    second = await _add_phone(hub, "Redmi-2")
+    locked = await _add_phone(hub, "Honor-3")
+    await hub.handle_message(
+        "Honor-3", locked, {"channel": "control", "event": "device_info", "deviceLocked": True}
+    )
+    key, _ = hub.pairing.create(1)
+    hub.pairing.authenticate(key, "Gone-4", model="Mi")  # paired, never connected
+
+    started = asyncio.Event()
+    seen: list[str] = []
+
+    async def answer(phone: FakePhone, device_id: str, status: str) -> None:
+        execute = await phone.next_method("agent.execute")
+        seen.append(device_id)
+        if len(seen) == 2:
+            started.set()
+        # Both phones hold their task before either finishes: they ran together.
+        await asyncio.wait_for(started.wait(), 5)
+        assert execute["params"]["taskPolicy"] == {"targetPackages": ["com.xingin.xhs"]}
+        assert execute["params"]["task"] == "浏览首页\n\n完成条件：看完 3 篇"
+        await hub.handle_message(
+            device_id, phone, result_frame(execute["params"]["taskId"], status=status)
+        )
+
+    scripts = asyncio.gather(
+        answer(pixel, "Pixel-1", "completed"), answer(second, "Redmi-2", "stuck")
+    )
+    with _ctx():
+        data = json.loads(
+            await tools["phone_run_task_batch"].ainvoke(
+                {
+                    "task": "浏览首页",
+                    "success_criteria": "看完 3 篇",
+                    "target_packages": ["com.xingin.xhs"],
+                }
+            )
+        )
+    await scripts
+    by_device = {r["device_id"]: r for r in data["results"]}
+    assert by_device["Pixel-1"]["status"] == "completed"
+    assert by_device["Redmi-2"]["status"] == "stuck"
+    assert by_device["Redmi-2"]["retry"] == "check_first"
+    assert sorted((s["device_id"], s["reason"]) for s in data["skipped"]) == [
+        ("Gone-4", "offline"),
+        ("Honor-3", "DEVICE_LOCKED"),
+    ]
+    assert data["counts"] == {"completed": 1, "stuck": 1}
+    assert locked.sent.qsize() == 1  # its handshake reply, and no task
+
+
+async def test_batch_reports_a_pause_per_phone_and_rejects_unknown_ids() -> None:
+    hub, tools, pixel, _ws = await _setup()
+
+    async def ask() -> str:
+        execute = await pixel.next_method("agent.execute")
+        task_id = str(execute["params"]["taskId"])
+        await hub.handle_message("Pixel-1", pixel, progress_frame(task_id, 2, interaction="OK?"))
+        return task_id
+
+    script = asyncio.create_task(ask())
+    with _ctx():
+        data = json.loads(
+            await tools["phone_run_task_batch"].ainvoke({"task": "t", "device_ids": ["Pixel-1"]})
+        )
+        unknown = json.loads(
+            await tools["phone_run_task_batch"].ainvoke({"task": "t", "device_ids": ["Nope"]})
+        )
+    task_id = await script
+    assert data["results"][0]["status"] == "needs_interaction"
+    assert data["results"][0]["session_id"] == task_id
+    assert data["counts"] == {"needs_interaction": 1}
+    assert "unknown phone(s) Nope" in unknown["error"]
+    await hub.cancel_task("Pixel-1")
 
 
 async def test_run_task_errors_are_returned_as_json() -> None:

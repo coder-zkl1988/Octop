@@ -128,14 +128,106 @@ async def test_forward_pins_model_and_uses_server_key() -> None:
     assert seen["body"]["stream"] is True
 
 
-async def test_forward_passes_upstream_errors_through() -> None:
-    def handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(429, json={"error": {"message": "slow down"}})
+async def _no_sleep(waits: list[float]) -> Any:
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
 
+    return sleep
+
+
+async def test_forward_retries_a_busy_provider_and_then_answers() -> None:
+    calls: list[int] = []
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) < 3:
+            return httpx.Response(429, headers={"retry-after": "4"}, json={"error": {}})
+        return httpx.Response(200, json={"choices": []})
+
+    waits: list[float] = []
     target = vlm.VlmTarget("https://up/v1", "sk-up", "gpt-4o")
     upstream = await vlm.forward_chat_completion(
-        target, {"messages": []}, transport=httpx.MockTransport(handler)
+        target,
+        {"messages": []},
+        transport=httpx.MockTransport(handler),
+        sleep=await _no_sleep(waits),
     )
     body = b"".join([chunk async for chunk in upstream.body])
-    assert upstream.status_code == 429
-    assert json.loads(body)["error"]["message"] == "slow down"
+    assert upstream.status_code == 200 and json.loads(body) == {"choices": []}
+    assert len(calls) == 3
+    # Retry-After is honoured, spread by at most half its length.
+    assert len(waits) == 2 and all(4.0 <= w < 6.0 for w in waits)
+
+
+async def test_forward_gives_the_last_error_back_once_retries_run_out() -> None:
+    calls: list[int] = []
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(503, json={"error": {"message": "model_not_found"}})
+
+    waits: list[float] = []
+    target = vlm.VlmTarget("https://up/v1", "sk-up", "gpt-4o")
+    upstream = await vlm.forward_chat_completion(
+        target,
+        {"messages": []},
+        transport=httpx.MockTransport(handler),
+        sleep=await _no_sleep(waits),
+    )
+    body = b"".join([chunk async for chunk in upstream.body])
+    assert upstream.status_code == 503
+    assert json.loads(body)["error"]["message"] == "model_not_found"
+    assert len(calls) == vlm.MAX_ATTEMPTS
+    # The phone's read timeout is 120 s: the waits must leave it room.
+    assert sum(waits) <= vlm.RETRY_BUDGET_S
+
+
+async def test_forward_does_not_retry_a_request_the_provider_rejected() -> None:
+    calls: list[int] = []
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(400, json={"error": {"message": "bad image"}})
+
+    waits: list[float] = []
+    target = vlm.VlmTarget("https://up/v1", "sk-up", "gpt-4o")
+    upstream = await vlm.forward_chat_completion(
+        target,
+        {"messages": []},
+        transport=httpx.MockTransport(handler),
+        sleep=await _no_sleep(waits),
+    )
+    body = b"".join([chunk async for chunk in upstream.body])
+    assert upstream.status_code == 400 and json.loads(body)["error"]["message"] == "bad image"
+    assert len(calls) == 1 and waits == []
+
+
+async def test_forward_retries_a_connection_that_would_not_open() -> None:
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) == 1:
+            raise httpx.ConnectError("refused", request=request)
+        return httpx.Response(200, json={"ok": True})
+
+    waits: list[float] = []
+    target = vlm.VlmTarget("https://up/v1", "sk-up", "gpt-4o")
+    upstream = await vlm.forward_chat_completion(
+        target,
+        {"messages": []},
+        transport=httpx.MockTransport(handler),
+        sleep=await _no_sleep(waits),
+    )
+    assert upstream.status_code == 200
+    assert b"".join([chunk async for chunk in upstream.body]) == b'{"ok":true}'
+    assert len(calls) == 2 and len(waits) == 1
+
+
+def test_retry_delay_backs_off_and_caps_retry_after() -> None:
+    assert vlm.retry_delay_s(1, None, jitter=0.0) == 2.0
+    assert vlm.retry_delay_s(3, None, jitter=0.0) == 8.0
+    assert vlm.retry_delay_s(1, "7", jitter=0.0) == 7.0
+    assert vlm.retry_delay_s(1, "3600", jitter=0.0) == 20.0
+    assert vlm.retry_delay_s(2, "soon", jitter=0.0) == 4.0
+    assert vlm.retry_delay_s(1, None, jitter=0.999) < 3.0

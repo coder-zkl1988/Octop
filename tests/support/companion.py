@@ -93,6 +93,7 @@ def result_frame(
     status: str = "completed",
     message: str = "done",
     steps: int = 3,
+    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     return {
         "channel": "task",
@@ -105,6 +106,7 @@ def result_frame(
             "totalSteps": steps,
             "duration": 4200,
             "finalScreenshot": JPEG_B64,
+            **(extra or {}),
         },
     }
 

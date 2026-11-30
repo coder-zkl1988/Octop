@@ -54,6 +54,76 @@ def test_parse_result_and_ids() -> None:
     assert result.final_screenshot == JPEG_BYTES
 
 
+def test_parse_result_keeps_the_block_code_and_reason() -> None:
+    msg = result_frame(
+        "t_9",
+        status="blocked",
+        extra={"errorCode": "POLICY_COMMENT_FORBIDDEN", "blockReason": "评论未放行"},
+    )
+    result = protocol.parse_result(msg, device_id="d")
+    assert result is not None
+    assert result.error_code == "POLICY_COMMENT_FORBIDDEN"
+    assert result.block_reason == "评论未放行"
+    plain = protocol.parse_result(result_frame("t_9"), device_id="d")
+    assert plain is not None and plain.block_reason is None
+
+
+def _result(status: str, *, code: str | None = None, steps: int = 3) -> protocol.TaskResult:
+    return protocol.TaskResult("t", "d", status, "", total_steps=steps, error_code=code)
+
+
+def test_failure_class_names_what_went_wrong() -> None:
+    assert _result("completed").failure_class is None
+    assert _result("blocked", code="POLICY_COMMENT_FORBIDDEN").failure_class == "policy"
+    assert _result("error", code="WECOM_AUDIT_PLAN_REQUIRED").failure_class == "policy"
+    assert _result("error", code="TIMEOUT").failure_class == "unresponsive"
+    assert _result("aborted", code="CANCEL_NOT_CONFIRMED").failure_class == "unresponsive"
+    assert _result("error", code="DEVICE_ACCESSIBILITY_LOST").failure_class == "device"
+    assert _result("error", code="UNPAIRED").failure_class == "device"
+    assert _result("error", code="VLM_UNAVAILABLE").failure_class == "model_service"
+    assert _result("stuck").failure_class == "stuck"
+    assert _result("aborted").failure_class == "gave_up"
+    assert _result("error").failure_class == "infrastructure"
+
+
+def test_retry_advice_never_calls_a_task_that_may_have_acted_safe() -> None:
+    assert _result("completed").retry is None
+    # Same outcome next time.
+    assert _result("blocked", code="POLICY_X", steps=0).retry == "no"
+    assert _result("aborted").retry == "no"
+    # Nothing happened on the phone.
+    assert _result("error", code="SEND_FAILED", steps=0).retry == "safe"
+    assert _result("error", code="VLM_UNAVAILABLE", steps=0).retry == "safe"
+    assert _result("error", steps=0).retry == "safe"
+    # Steps ran, or the phone may still be running: look first.
+    assert _result("error", code="VLM_UNAVAILABLE", steps=7).retry == "check_first"
+    assert _result("stuck", steps=12).retry == "check_first"
+    assert _result("error", code="TIMEOUT", steps=0).retry == "check_first"
+    assert _result("error", code="NO_FIRST_STEP", steps=0).retry == "check_first"
+
+
+def test_readiness_counts_only_what_the_phone_states() -> None:
+    old_app = protocol.parse_phone_info({"model": "Pixel 9"})
+    assert old_app.accessibility_enabled is None and old_app.device_locked is None
+    assert protocol.not_ready_reason(old_app) is None
+
+    ready = protocol.parse_phone_info(
+        {"accessibilityEnabled": True, "screenOn": False, "deviceLocked": False}
+    )
+    assert protocol.not_ready_reason(ready) is None  # a dark screen can be woken
+
+    assert (
+        protocol.not_ready_reason(protocol.parse_phone_info({"accessibilityEnabled": False}))
+        == "ACCESSIBILITY_OFF"
+    )
+    assert (
+        protocol.not_ready_reason(protocol.parse_phone_info({"deviceLocked": True}))
+        == "DEVICE_LOCKED"
+    )
+    # Not a boolean = not a statement.
+    assert protocol.not_ready_reason(protocol.parse_phone_info({"deviceLocked": "yes"})) is None
+
+
 def test_unknown_status_falls_back_on_success_flag() -> None:
     msg = {"channel": "task", "id": "resp_t", "result": {"success": True, "status": "weird"}}
     result = protocol.parse_result(msg, device_id="d")
