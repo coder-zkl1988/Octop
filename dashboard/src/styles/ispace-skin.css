@@ -317,6 +317,42 @@ textarea.octop-input.octop-input {
 .octop-select-single.octop-select {
   height: var(--control-height);
 }
+/* Select, 1:1 with the design's .select: 12px text inset, a 12px chevron
+   12px inside the border, and text stopping 36px from the edge. */
+.octop-select.octop-select .octop-select-selector {
+  padding-inline: 12px;
+}
+.octop-select.octop-select .octop-select-arrow {
+  inset-inline-end: 13px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+.octop-select-single.octop-select-show-arrow .octop-select-selection-item,
+.octop-select-single.octop-select-show-arrow
+  .octop-select-selection-placeholder {
+  padding-inline-end: 24px;
+}
+.octop-select-arrow .anticon-down {
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E")
+    center / 12px 12px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E")
+    center / 12px 12px no-repeat;
+}
+.octop-select-arrow .anticon-down > svg {
+  display: none;
+}
+.octop-select.octop-select:not(.octop-select-disabled):not(
+    .octop-select-focused
+  ):hover
+  .octop-select-selector {
+  border-color: var(--border-hover);
+}
 .octop-input::placeholder,
 textarea::placeholder,
 input::placeholder {

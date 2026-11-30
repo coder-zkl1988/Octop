@@ -301,6 +301,7 @@ function CronJobsPage() {
   const expertPicker = (
     <Select
       className={styles.expertSelect}
+      popupMatchSelectWidth={false}
       value={scope}
       onChange={setScope}
       aria-label={t("cronJobs.col.expert")}
