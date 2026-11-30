@@ -424,7 +424,7 @@ function CronJobsPage() {
             <Input
               allowClear
               className={styles.taskSearch}
-              prefix={<Search size={14} aria-hidden />}
+              prefix={<Search size={16} aria-hidden />}
               placeholder={t("cronJobs.searchPlaceholder")}
               aria-label={t("cronJobs.searchPlaceholder")}
               value={query}

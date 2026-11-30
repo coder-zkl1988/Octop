@@ -374,6 +374,11 @@ input::placeholder {
   background: var(--surface-2) !important;
   color: var(--text-tertiary) !important;
 }
+/* Search-style prefix icon, as the design's .ad-search: muted, 8px from text. */
+.octop-input-affix-wrapper .octop-input-prefix {
+  margin-inline-end: 8px;
+  color: var(--text-placeholder);
+}
 .octop-input-group-addon.octop-input-group-addon {
   background: var(--surface-2);
   border-color: var(--border);
