@@ -6,7 +6,7 @@ import { createPluginUiHost } from "./host";
 import { unregisterPluginPages, unregisterPluginRenderers } from "./registry";
 import type { PluginUiModule } from "./types";
 
-const loadedPlugins = new Set<string>();
+const loadedPlugins = new Map<string, string>();
 const blobUrls: string[] = [];
 
 async function fetchAuthedText(path: string): Promise<string> {
@@ -14,27 +14,29 @@ async function fetchAuthedText(path: string): Promise<string> {
   const token = getAuthToken();
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(url, { headers });
+  const res = await fetch(url, { headers, cache: "no-cache" });
   if (!res.ok) {
     throw new Error(`plugin UI fetch failed: ${res.status} ${path}`);
   }
   return res.text();
 }
 
-/**
- * Dynamically import a plugin ESM via authenticated fetch + blob URL.
- * Plugins must ship a self-contained ``ui/dist/index.js`` (no relative imports).
- */
-async function importPluginEsm(
+function pluginUiPath(
   pluginId: string,
   entryRel: string,
-): Promise<PluginUiModule> {
+  version?: string,
+): string {
   // plugin.yaml entry is usually ``ui/dist/index.js``; API paths are under ``…/ui/``.
   const normalized = entryRel.replace(/^\/+/, "");
   const underUi = normalized.startsWith("ui/")
     ? normalized.slice(3)
     : normalized;
-  const apiPath = `/plugins/${encodeURIComponent(pluginId)}/ui/${underUi}`;
+  const query = version ? `?v=${encodeURIComponent(version)}` : "";
+  return `/plugins/${encodeURIComponent(pluginId)}/ui/${underUi}${query}`;
+}
+
+/** Import the authenticated, self-contained plugin entry as an ES module. */
+async function importPluginEsm(apiPath: string): Promise<PluginUiModule> {
   const source = await fetchAuthedText(apiPath);
   const blob = new Blob([source], { type: "text/javascript" });
   const blobUrl = URL.createObjectURL(blob);
@@ -59,13 +61,14 @@ export async function loadInstalledPluginUis(
   ensureBuiltinToolRenderers();
   for (const plugin of plugins) {
     if (plugin.error || !plugin.ui?.entry) continue;
-    if (loadedPlugins.has(plugin.id)) continue;
+    const path = pluginUiPath(plugin.id, plugin.ui.entry, plugin.version);
+    if (loadedPlugins.get(plugin.id) === path) continue;
     try {
-      const mod = await importPluginEsm(plugin.id, plugin.ui.entry);
+      const mod = await importPluginEsm(path);
       unregisterPluginRenderers(plugin.id);
       unregisterPluginPages(plugin.id);
       runSetup(mod, plugin.id);
-      loadedPlugins.add(plugin.id);
+      loadedPlugins.set(plugin.id, path);
     } catch (err) {
       console.warn(`[plugin-ui] failed to load ${plugin.id}:`, err);
     }
@@ -85,7 +88,7 @@ export async function reloadPluginToolUis(
 
 /** Drop cached load state (e.g. after uninstall); blob URLs are revoked. */
 export function resetPluginUiLoader(): void {
-  for (const id of loadedPlugins) {
+  for (const id of loadedPlugins.keys()) {
     unregisterPluginRenderers(id);
     unregisterPluginPages(id);
   }
