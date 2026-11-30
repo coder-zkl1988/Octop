@@ -62,7 +62,7 @@ function PluginIconImage({
             alt=""
             crossOrigin={crossOrigin}
             referrerPolicy="no-referrer"
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            style={{ width: "100%", height: "100%", objectFit: "contain" }}
           />
         ) : (
           <img
@@ -70,7 +70,7 @@ function PluginIconImage({
             alt=""
             crossOrigin={crossOrigin}
             referrerPolicy="no-referrer"
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            style={{ width: "100%", height: "100%", objectFit: "contain" }}
           />
         )
       ) : (
