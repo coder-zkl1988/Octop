@@ -212,7 +212,7 @@ function resolveLiveProcessHint(
   return null;
 }
 
-/** Foldable thinking + plain tools only (no rich plugin UI). */
+/** Thinking (foldable) + plain tool rows only (no rich plugin UI). */
 function AssistantProcessSummary({
   split,
   statsSplit,
@@ -265,97 +265,75 @@ function AssistantProcessSummary({
 
   if (toolCount === 0 && thinkingCount === 0) {
     // While the reply is still coming in, a lone decision would paint its own
-    // line and then jump into the tool fold. Wait until the turn settles.
+    // line and then jump into the tool rows. Wait until the turn settles.
     if (isStreaming) return null;
     return decisionOnly?.kind === "decision" ? (
       <DecisionToolRow notice={decisionOnly.notice} />
     ) : null;
   }
 
-  const summaryText =
-    toolCount > 0 && thinkingCount > 0
-      ? t("chat.processSummary", {
-          tools: toolCount,
-          thinking: thinkingCount,
-          defaultValue: "已调用 {{tools}} 次工具，{{thinking}} 次深度思考",
-        })
-      : toolCount > 0
-      ? t("chat.processSummaryToolsOnly", {
-          tools: toolCount,
-          defaultValue: "已调用 {{tools}} 次工具",
-        })
-      : t("chat.processSummaryThinkingOnly", {
-          thinking: thinkingCount,
-          defaultValue: "{{thinking}} 次深度思考",
-        });
-
+  // Design (desk-chat-thread): thinking folds under its own "思考过程" line;
+  // tool calls stay visible as one row each, in the order they ran.
   return (
     <div className={styles.processSummary}>
-      <button
-        type="button"
-        className={cx(
-          styles.processSummaryToggle,
-          liveHint && styles.processSummaryToggleLive,
-        )}
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-        aria-busy={liveHint ? true : undefined}
-      >
-        <span className={styles.processSummaryText}>
-          {liveHint ? (
-            <span className={styles.processLiveHint} aria-live="polite">
-              <span className={styles.processLiveLabel}>{liveHint}</span>
-              <span className={styles.processLiveDots} aria-hidden="true">
-                <span className={styles.thinkingDot} />
-                <span className={styles.thinkingDot} />
-                <span className={styles.thinkingDot} />
-              </span>
-            </span>
-          ) : (
-            summaryText
-          )}
-        </span>
-        <ChevronRight
-          size={14}
-          className={cx(
-            styles.processSummaryChevron,
-            expanded && styles.processSummaryChevronOpen,
-          )}
-        />
-      </button>
-      {expanded && (
-        <div className={styles.processSummaryBody}>
-          {split.processSteps.map((step, idx) =>
-            step.kind === "decision" ? (
-              <DecisionToolRow key="decision" notice={step.notice} />
-            ) : step.kind === "thinking" ? (
-              <div
-                key={`${step.item.messageId}-thinking-${idx}`}
-                className={styles.processThinkingItem}
-              >
+      {split.processSteps.map((step, idx) =>
+        step.kind === "decision" ? (
+          <DecisionToolRow key="decision" notice={step.notice} />
+        ) : step.kind === "thinking" ? (
+          <div
+            key={`${step.item.messageId}-thinking-${idx}`}
+            className={styles.processThinking}
+          >
+            <button
+              type="button"
+              className={styles.processThinkingToggle}
+              onClick={() => setExpanded((v) => !v)}
+              aria-expanded={expanded}
+            >
+              <ChevronRight
+                size={12}
+                className={cx(
+                  styles.processSummaryChevron,
+                  expanded && styles.processSummaryChevronOpen,
+                )}
+              />
+              {step.item.isStreaming && isStreaming
+                ? t("chat.processThinkingLive", { defaultValue: "深度思考中" })
+                : t("chat.thinkingProcess", { defaultValue: "思考过程" })}
+            </button>
+            {expanded ? (
+              <div className={styles.processThinkingItem}>
                 <Markdown
                   content={step.item.content}
                   isStreaming={!!step.item.isStreaming && isStreaming}
                 />
               </div>
-            ) : (
-              <div key={step.message.id} className={styles.processToolItem}>
-                {step.message.toolData && (
-                  <ToolDetailsInline
-                    toolData={step.message.toolData}
-                    isStreaming={
-                      step.message.status === "streaming" && isStreaming
-                    }
-                    onAcpPermissionSelect={onAcpPermissionSelect}
-                    hideMediaPreview={hideToolMedia}
-                    agentId={agentId}
-                  />
-                )}
-              </div>
-            ),
-          )}
-        </div>
+            ) : null}
+          </div>
+        ) : (
+          <div key={step.message.id} className={styles.processToolItem}>
+            {step.message.toolData && (
+              <ToolDetailsInline
+                toolData={step.message.toolData}
+                isStreaming={step.message.status === "streaming" && isStreaming}
+                onAcpPermissionSelect={onAcpPermissionSelect}
+                hideMediaPreview={hideToolMedia}
+                agentId={agentId}
+              />
+            )}
+          </div>
+        ),
       )}
+      {liveHint ? (
+        <div className={styles.processLiveHint} role="status" aria-busy="true">
+          <span className={styles.processLiveLabel}>{liveHint}</span>
+          <span className={styles.processLiveDots} aria-hidden="true">
+            <span className={styles.thinkingDot} />
+            <span className={styles.thinkingDot} />
+            <span className={styles.thinkingDot} />
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }
