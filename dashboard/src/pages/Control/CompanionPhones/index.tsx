@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Modal, Popover, Space, Spin, Typography } from "antd";
@@ -34,14 +34,21 @@ export default function CompanionPhonesPanel({
   const navigate = useNavigate();
   const [devices, setDevices] = useState<CompanionDevice[] | null>(null);
   const [settings, setSettings] = useState<CompanionSettings | null>(null);
-  const [pairing, setPairing] = useState<CompanionPairing | null>(null);
-  const [pairingBusy, setPairingBusy] = useState(false);
+  const [pairingState, setPairingState] = useState<
+    CompanionPairing | "loading" | "failed" | null
+  >(null);
+  const [lastPaired, setLastPaired] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [mirrorDevice, setMirrorDevice] = useState<CompanionDevice | null>(
     null,
   );
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  const pairedBeforeRef = useRef<Set<string>>(new Set());
+  const pairing = typeof pairingState === "object" ? pairingState : null;
+  const claimedBy = pairing?.pairing_id
+    ? devices?.find((d) => d.pairing_id === pairing.pairing_id)
+    : undefined;
+  const pairingBusy = pairingState === "loading" || !!claimedBy;
+  const pollMs = pairingState !== null ? 1000 : DEVICES_POLL_MS;
 
   const loadDevices = useCallback(async () => {
     try {
@@ -68,25 +75,37 @@ export default function CompanionPhonesPanel({
   useEffect(() => {
     if (!isVisible) return;
     void loadDevices();
-    const timer = window.setInterval(() => void loadDevices(), DEVICES_POLL_MS);
+    const timer = window.setInterval(() => void loadDevices(), pollMs);
     return () => window.clearInterval(timer);
-  }, [isVisible, loadDevices]);
+  }, [isVisible, loadDevices, pollMs]);
 
-  // Close the QR dialog once a phone that was not paired before shows up.
   useEffect(() => {
-    if (!pairing || !devices) return;
-    const fresh = devices.find(
-      (d) => !pairedBeforeRef.current.has(d.device_id),
-    );
-    if (fresh) {
-      setPairing(null);
-      message.success(
-        t("companionPhone.pairedToast", "{{model}} 已配对", {
-          model: fresh.model || fresh.device_id,
-        }),
-      );
+    if (!isVisible) {
+      setPairingState(null);
+      return;
     }
-  }, [devices, pairing, t]);
+    if (pairingState !== "loading") return;
+    let active = true;
+    void companionApi.createPairing().then(
+      (data) => {
+        if (!active) return;
+        setNow(Math.floor(Date.now() / 1000));
+        setPairingState(data);
+      },
+      () => {
+        if (active) setPairingState("failed");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [isVisible, pairingState]);
+
+  useEffect(() => {
+    if (!claimedBy || !isVisible) return;
+    setLastPaired(claimedBy.name || claimedBy.model || claimedBy.device_id);
+    setPairingState("loading");
+  }, [claimedBy, isVisible]);
 
   useEffect(() => {
     if (!pairing) return;
@@ -105,20 +124,9 @@ export default function CompanionPhonesPanel({
     else if (current.name !== mirrorDevice.name) setMirrorDevice(current);
   }, [devices, mirrorDevice]);
 
-  const startPairing = async () => {
-    setPairingBusy(true);
-    try {
-      pairedBeforeRef.current = new Set(
-        (devices ?? []).map((d) => d.device_id),
-      );
-      const data = await companionApi.createPairing();
-      setNow(Math.floor(Date.now() / 1000));
-      setPairing(data);
-    } catch {
-      message.error(t("companionPhone.pairFailed", "生成配对二维码失败"));
-    } finally {
-      setPairingBusy(false);
-    }
+  const startPairing = () => {
+    setLastPaired("");
+    setPairingState("loading");
   };
 
   const refresh = () => {
@@ -171,6 +179,7 @@ export default function CompanionPhonesPanel({
   };
 
   const secondsLeft = pairing ? Math.max(0, pairing.expires_at - now) : 0;
+  const activeCode = secondsLeft > 0 && !claimedBy ? pairing : null;
 
   const downloadButton = (
     <Popover
@@ -214,7 +223,7 @@ export default function CompanionPhonesPanel({
               type="primary"
               icon={<QrCode size={14} />}
               loading={pairingBusy}
-              onClick={() => void startPairing()}
+              onClick={startPairing}
             >
               {t("companionPhone.addPhone", "扫码连接")}
             </Button>
@@ -270,7 +279,7 @@ export default function CompanionPhonesPanel({
               type="primary"
               icon={<QrCode size={14} />}
               loading={pairingBusy}
-              onClick={() => void startPairing()}
+              onClick={startPairing}
             >
               {t("companionPhone.addPhoneLong", "扫码连接手机")}
             </Button>
@@ -302,15 +311,15 @@ export default function CompanionPhonesPanel({
       )}
 
       <Modal
-        open={pairing !== null}
+        open={isVisible && pairingState !== null}
         title={t("companionPhone.pairTitle", "扫码添加手机")}
         footer={null}
-        onCancel={() => setPairing(null)}
+        onCancel={() => setPairingState(null)}
         destroyOnHidden
       >
-        {pairing ? (
+        {pairingState !== null ? (
           <div className={styles.pairBody}>
-            {!pairing.reachable_from_lan ? (
+            {pairing && !pairing.reachable_from_lan ? (
               <Alert
                 type="warning"
                 showIcon
@@ -324,40 +333,58 @@ export default function CompanionPhonesPanel({
                 )}
               />
             ) : null}
+            <div role="status">
+              {lastPaired && activeCode
+                ? t(
+                    "companionPhone.pairedNext",
+                    "{{model}} 已配对，可用下一台手机扫描新码。",
+                    { model: lastPaired },
+                  )
+                : null}
+            </div>
             <div className={styles.qr}>
-              {secondsLeft > 0 ? (
-                <QRCodeSVG value={pairing.url} size={220} />
+              {activeCode ? (
+                <QRCodeSVG value={activeCode.url} size={220} />
+              ) : pairingBusy ? (
+                <div className={styles.qrExpired}>
+                  <Spin />
+                </div>
               ) : (
                 <div className={styles.qrExpired}>
-                  <span>{t("companionPhone.expired", "二维码已过期")}</span>
+                  <span role={pairingState === "failed" ? "alert" : undefined}>
+                    {pairingState === "failed"
+                      ? t("companionPhone.pairFailed", "生成配对二维码失败")
+                      : t("companionPhone.expired", "二维码已过期")}
+                  </span>
                   <Button
                     size="small"
-                    loading={pairingBusy}
-                    onClick={() => void startPairing()}
+                    onClick={() => setPairingState("loading")}
                   >
                     {t("companionPhone.regenerate", "重新生成")}
                   </Button>
                 </div>
               )}
             </div>
-            {secondsLeft > 0 ? (
-              <Typography.Text type="secondary" className={styles.expiry}>
-                {t(
-                  "companionPhone.expiresIn",
-                  "{{minutes}}:{{seconds}} 后过期",
-                  {
-                    minutes: Math.floor(secondsLeft / 60),
-                    seconds: String(secondsLeft % 60).padStart(2, "0"),
-                  },
-                )}
-              </Typography.Text>
+            {activeCode ? (
+              <>
+                <Typography.Text type="secondary" className={styles.expiry}>
+                  {t(
+                    "companionPhone.expiresIn",
+                    "{{minutes}}:{{seconds}} 后过期",
+                    {
+                      minutes: Math.floor(secondsLeft / 60),
+                      seconds: String(secondsLeft % 60).padStart(2, "0"),
+                    },
+                  )}
+                </Typography.Text>
+                <Typography.Paragraph
+                  copyable={{ text: activeCode.url }}
+                  className={styles.pairUrl}
+                >
+                  {activeCode.url}
+                </Typography.Paragraph>
+              </>
             ) : null}
-            <Typography.Paragraph
-              copyable={{ text: pairing.url }}
-              className={styles.pairUrl}
-            >
-              {pairing.url}
-            </Typography.Paragraph>
             <ol className={styles.steps}>
               <li>
                 {t("companionPhone.step1", "在手机上安装并打开 Tabby App")}
@@ -371,7 +398,7 @@ export default function CompanionPhonesPanel({
               <li>
                 {t(
                   "companionPhone.step3",
-                  "在 App 中扫描此二维码，连接成功后这里会自动关闭",
+                  "每台手机使用一个二维码。连接成功后，等新码出现，再用下一台手机扫描。",
                 )}
               </li>
             </ol>

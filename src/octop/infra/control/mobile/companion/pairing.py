@@ -52,6 +52,11 @@ class PairedDevice:
     def claimed(self) -> bool:
         return self.device_id is not None
 
+    @property
+    def pairing_id(self) -> str:
+        """Public fingerprint used by the dashboard to recognize a claimed QR."""
+        return self.key_sha256[:32]
+
 
 def hash_key(key: str) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()

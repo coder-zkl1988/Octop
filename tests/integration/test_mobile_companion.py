@@ -86,6 +86,28 @@ async def test_pair_connect_and_list(env: Env) -> None:
     assert devices["devices"][0]["online"] is False
 
 
+async def test_successive_qrs_identify_two_independently_connected_phones(env: Env) -> None:
+    client, _srv, auth = env
+    app = client._octop_app  # type: ignore[attr-defined]
+    endpoint = "/api/mobile/companion/pairings"
+    first = (await client.post(endpoint, headers=auth)).json()
+    async with ws_connect(app, first["url"]) as phone_a:
+        await phone_a.send_json(auth_frame("phone-A"))
+        assert (await phone_a.receive_json())["type"] == "connected"
+
+        second = (await client.post(endpoint, headers=auth)).json()
+        async with ws_connect(app, second["url"]) as phone_b:
+            await phone_b.send_json(auth_frame("phone-B"))
+            assert (await phone_b.receive_json())["type"] == "connected"
+
+            devices = (await client.get("/api/mobile/companion/devices", headers=auth)).json()
+            assert first["pairing_id"] != second["pairing_id"]
+            assert {d["device_id"]: d["pairing_id"] for d in devices["devices"] if d["online"]} == {
+                "phone-A": first["pairing_id"],
+                "phone-B": second["pairing_id"],
+            }
+
+
 async def test_desktop_qr_pairs_over_lan_with_local_only_dashboard(
     env: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:

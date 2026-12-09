@@ -7,6 +7,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   fireEvent,
   render as rtlRender,
   screen,
@@ -58,6 +59,7 @@ const render = (ui: ReactElement) =>
 
 const DEVICE = {
   device_id: "24094RAD4C-abc",
+  pairing_id: "previous",
   name: "",
   model: "24094RAD4C",
   manufacturer: "Xiaomi",
@@ -83,6 +85,15 @@ const SETTINGS = {
   ready: false,
   candidates: [{ provider: "step", model: "step-3.7-flash", vision: true }],
 };
+
+function pairingCode(id: string) {
+  return {
+    pairing_id: id,
+    url: `ws://example.test/api/mobile/companion/ws?token=${id}-test`,
+    expires_at: Math.floor(Date.now() / 1000) + 600,
+    reachable_from_lan: true,
+  };
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -158,6 +169,7 @@ describe("<CompanionPhonesPanel />", () => {
   it("opens the pairing QR dialog and warns about loopback-only URLs", async () => {
     api.devices.mockResolvedValue({ devices: [] });
     api.createPairing.mockResolvedValue({
+      pairing_id: "first",
       url: "ws://127.0.0.1:18088/api/mobile/companion/ws?token=abc",
       expires_at: Math.floor(Date.now() / 1000) + 600,
       reachable_from_lan: false,
@@ -177,6 +189,93 @@ describe("<CompanionPhonesPanel />", () => {
     expect(
       screen.getByText("Tabby 只监听本机，手机无法通过 Wi-Fi 连接"),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the dialog open and replaces only the code the phone scanned", async () => {
+    const first = pairingCode("first");
+    const second = pairingCode("second");
+    const third = pairingCode("third");
+    api.createPairing
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(second)
+      .mockResolvedValueOnce(third);
+    api.devices.mockResolvedValue({ devices: [DEVICE] });
+    const other = { ...DEVICE, device_id: "other", pairing_id: "unrelated" };
+    const poll = () => act(() => vi.advanceTimersByTimeAsync(3000));
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<CompanionPhonesPanel />);
+      await screen.findByText(DEVICE.model);
+      fireEvent.click(screen.getByRole("button", { name: "扫码连接" }));
+      await screen.findByText(first.url);
+
+      // A different desktop's pairing must leave this QR available.
+      api.devices.mockResolvedValue({ devices: [DEVICE, other] });
+      await poll();
+      expect(screen.getByText(first.url)).toBeInTheDocument();
+      expect(api.createPairing).toHaveBeenCalledTimes(1);
+
+      // Even a previously listed phone can claim the displayed QR.
+      const paired = { ...DEVICE, pairing_id: first.pairing_id };
+      api.devices.mockResolvedValue({ devices: [paired, other] });
+      await poll();
+      expect(screen.queryByText(first.url)).not.toBeInTheDocument();
+      expect(screen.getByText(second.url)).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(DEVICE.model);
+
+      api.devices.mockResolvedValue({
+        devices: [
+          paired,
+          other,
+          { ...DEVICE, device_id: "next", pairing_id: second.pairing_id },
+        ],
+      });
+      await poll();
+      expect(screen.queryByText(second.url)).not.toBeInTheDocument();
+      expect(screen.getByText(third.url)).toBeInTheDocument();
+      expect(api.createPairing).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hides a claimed code when renewal fails and ignores a retry after dismissal", async () => {
+    const first = pairingCode("first");
+    let finishRetry!: (code: typeof first) => void;
+    const retry = new Promise<typeof first>((resolve) => {
+      finishRetry = resolve;
+    });
+    api.devices.mockResolvedValue({ devices: [] });
+    api.createPairing
+      .mockResolvedValueOnce(first)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockReturnValueOnce(retry);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<CompanionPhonesPanel />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "扫码连接手机" }),
+      );
+      await screen.findByText(first.url);
+      api.devices.mockResolvedValue({
+        devices: [{ ...DEVICE, pairing_id: first.pairing_id }],
+      });
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.getByText("生成配对二维码失败")).toBeInTheDocument();
+      expect(screen.queryByText(first.url)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "重新生成" }));
+      expect(api.createPairing).toHaveBeenCalledTimes(3);
+      fireEvent.click(screen.getByRole("button", { name: /close|关闭/i }));
+      await act(async () => {
+        finishRetry(pairingCode("late"));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(api.createPairing).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("points admins to the models page when no phone model is set", async () => {

@@ -84,6 +84,7 @@ class NeedsInteraction:
 class DeviceView:
     device_id: str
     user_id: int
+    pairing_id: str
     model: str
     online: bool
     name: str = ""
@@ -796,6 +797,7 @@ class CompanionHub:
                 DeviceView(
                     device_id=device_id,
                     user_id=record.user_id,
+                    pairing_id=record.pairing_id,
                     name=record.name,
                     model=info.model or record.model,
                     online=live is not None,

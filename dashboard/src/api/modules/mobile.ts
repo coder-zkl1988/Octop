@@ -135,6 +135,7 @@ export const mobileApi = {
 /** A phone paired through the companion app (phone dials Octop, no adb). */
 export interface CompanionDevice {
   device_id: string;
+  pairing_id: string;
   /** User-chosen display name; empty means use the model. */
   name: string;
   model: string;
@@ -155,6 +156,7 @@ export interface CompanionDevice {
 }
 
 export interface CompanionPairing {
+  pairing_id: string;
   url: string;
   expires_at: number;
   reachable_from_lan: boolean;

@@ -8733,7 +8733,7 @@
     "emptyResult": "模型未返回结果"
   },
   "companionPhone": {
-    "pairedToast": "{{model}} 已配对",
+    "pairedNext": "{{model}} 已配对，可用下一台手机扫描新码。",
     "pairFailed": "生成配对二维码失败",
     "stopped": "已停止任务",
     "stopFailed": "停止失败",
@@ -8759,7 +8759,7 @@
     "expiresIn": "{{minutes}}:{{seconds}} 后过期",
     "step1": "在手机上安装并打开 Tabby App",
     "step2": "按 App 提示开启无障碍服务，并保持手机解锁",
-    "step3": "在 App 中扫描此二维码，连接成功后这里会自动关闭",
+    "step3": "每台手机使用一个二维码。连接成功后，等新码出现，再用下一台手机扫描。",
     "status": {
       "idle": "空闲",
       "busy": "执行中",

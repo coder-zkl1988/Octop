@@ -262,6 +262,7 @@ async def companion_vlm_proxy(
 
 class CompanionDeviceItem(BaseModel):
     device_id: str = Field(description="Phone id reported by the app (MODEL-ANDROID_ID).")
+    pairing_id: str = Field(description="Public identifier of the pairing claimed by this phone.")
     name: str = Field(description="User-chosen display name (empty = use the model).")
     model: str
     manufacturer: str
@@ -295,6 +296,7 @@ class CompanionDevicesResponse(BaseModel):
 
 
 class CompanionPairingResponse(BaseModel):
+    pairing_id: str = Field(description="Matches the paired phone's pairing_id after it connects.")
     url: str = Field(description="WebSocket URL to encode in the pairing QR code.")
     expires_at: int = Field(description="Unix seconds after which an unscanned code expires.")
     reachable_from_lan: bool = Field(
@@ -365,7 +367,7 @@ class CompanionSettingsBody(BaseModel):
 
 
 def _device_item(view: DeviceView) -> CompanionDeviceItem:
-    return CompanionDeviceItem(**view.to_dict())
+    return CompanionDeviceItem(pairing_id=view.pairing_id, **view.to_dict())
 
 
 def _require_device(hub: CompanionHub, device_id: str, user: User) -> None:
@@ -443,6 +445,7 @@ async def create_companion_pairing(
         lan_ip=lan_ipv4(),
     )
     return CompanionPairingResponse(
+        pairing_id=record.pairing_id,
         url=address.ws_url,
         expires_at=record.created_at + PAIRING_TTL_S,
         reachable_from_lan=address.reachable_from_lan,

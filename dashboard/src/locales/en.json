@@ -8733,7 +8733,7 @@
     "emptyResult": "The model returned an empty result"
   },
   "companionPhone": {
-    "pairedToast": "{{model}} is paired",
+    "pairedNext": "{{model}} is paired. Scan the new code with the next phone.",
     "pairFailed": "Could not create a pairing code",
     "stopped": "Task stopped",
     "stopFailed": "Could not stop the task",
@@ -8759,7 +8759,7 @@
     "expiresIn": "Expires in {{minutes}}:{{seconds}}",
     "step1": "Install and open the Tabby app on the phone",
     "step2": "Turn on its accessibility service when asked, and keep the phone unlocked",
-    "step3": "Scan this code in the app; this dialog closes once the phone connects",
+    "step3": "Scan one code per phone. Once a phone connects, wait for the new code before scanning with the next phone.",
     "status": {
       "idle": "Idle",
       "busy": "Running",
