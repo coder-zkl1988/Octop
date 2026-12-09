@@ -24,9 +24,12 @@ PYPI_REPO  ?= pypi
 PYPI_TOKEN ?=
 
 # Prefer uv when available; fall back to plain commands (CI / pip install -e ".[dev]")
+# --frozen runs against uv.lock as committed. Without it, a user-level uv index
+# (e.g. a PyPI mirror in ~/.config/uv/uv.toml) makes every `make lint/test`
+# re-resolve and rewrite every URL in uv.lock. Change dependencies with `uv lock`.
 UV   := $(shell command -v uv 2>/dev/null)
-RUN  := $(if $(UV),uv run,)
-PYTHON := $(if $(UV),uv run python,python3)
+RUN  := $(if $(UV),uv run --frozen,)
+PYTHON := $(if $(UV),uv run --frozen python,python3)
 PIP  := $(if $(UV),uv pip,python3 -m pip)
 # Parallel workers for make test / make test-fast (override: make test PYTEST_JOBS=4)
 PYTEST_JOBS ?= auto
