@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "../hooks/useChat";
 import { COLLAPSE_THINKING_TEAM_KEY } from "../hooks/useCollapseThinking";

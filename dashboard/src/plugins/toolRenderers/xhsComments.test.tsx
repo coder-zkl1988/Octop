@@ -13,6 +13,8 @@ const source = readFileSync(
   ),
   "utf8",
 );
+// Fixtures are loose plugin JSON that tests read and mutate several levels deep.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 

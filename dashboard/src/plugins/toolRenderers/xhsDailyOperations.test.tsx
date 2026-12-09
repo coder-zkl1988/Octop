@@ -29,6 +29,8 @@ const plan = {
   interaction,
   segment: null,
 };
+// Fixtures are loose plugin JSON that tests read and mutate several levels deep.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type State = Record<string, any>;
 
 function fixture(features = ["xhs.ops"], readOnly = false) {

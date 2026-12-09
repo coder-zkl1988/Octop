@@ -1,3 +1,4 @@
+import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const enterprise: {
@@ -11,7 +12,7 @@ async function access(build: "0" | "1") {
   vi.resetModules();
   vi.stubEnv("VITE_ENTERPRISE_MODE", build);
   const { useMemorySharingAccess } = await import("./memorySharing");
-  return useMemorySharingAccess();
+  return renderHook(() => useMemorySharingAccess()).result.current;
 }
 
 describe("useMemorySharingAccess", () => {
