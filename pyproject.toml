@@ -27,7 +27,10 @@ dependencies = [
     "octop-gateway>=1.0.5",
     "cryptography>=41",
     "aiohttp>=3.10",
-    "httpx>=0.27",
+    # The socks extra (socksio): without it every httpx client — model
+    # providers, captcha, connectors — raises ImportError when the host sets a
+    # SOCKS proxy such as ALL_PROXY=socks5h://…, so agents fail to start.
+    "httpx[socks]>=0.27",
     "scalar-fastapi>=1.0",
     "edge-tts>=6.1",
     "segno>=1.6",
