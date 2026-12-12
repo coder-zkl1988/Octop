@@ -63,6 +63,7 @@ import type {
   QueuedChatItem,
 } from "../hooks/useChatMessageQueue";
 import type { HitlSessionPolicy } from "../utils/hitlSessionPolicy";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import styles from "../index.module.less";
 
 /** Imperative handle exposed via ref for programmatic text injection. */
@@ -152,6 +153,8 @@ interface ChatInputProps {
   managed?: boolean;
   /** Quiet controls sitting on the top edge of the composer. */
   leading?: ReactNode;
+  /** Render the peeking Tabby mascot on the composer's top-right edge (enterprise welcome). */
+  showPeekingMascot?: boolean;
 }
 
 const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
@@ -213,6 +216,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       contextUsedTokens = null,
       contextMaxTokens = 128_000,
       leading = null,
+      showPeekingMascot = false,
       decisionSaved = 0,
       managed = false,
     },
@@ -889,6 +893,15 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
           <div className={styles.composerLeading}>{leading}</div>
         ) : null}
         <div className={styles.inputWrapper}>
+          {showPeekingMascot && !isMobile ? (
+            <img
+              src="/octop-mascot-peek.webp"
+              alt=""
+              aria-hidden
+              draggable={false}
+              className={styles.composerPeekingMascot}
+            />
+          ) : null}
           {showDrop && (
             <div className={styles.dropOverlay} data-testid="chat-drop-overlay">
               {t("upload.dropHint", "Drop files or a folder to upload")}
@@ -934,6 +947,11 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
                   ? t(
                       "chat.steer.placeholder",
                       "Keep typing to queue a mid-turn steer…",
+                    )
+                  : isEnterpriseDesktopShell()
+                  ? t(
+                      "enterpriseShell.composer.placeholder",
+                      "今天帮你做些什么？@ 添加上下文，/ 调用技能与指令",
                     )
                   : t("chatWelcome.inputPlaceholder", "Message Tabby...")
               }

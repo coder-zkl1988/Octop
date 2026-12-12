@@ -2,6 +2,8 @@ import { Button } from "antd";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { OctopEmptyMascot } from "../../../components/EmptyState";
+import { useEnterpriseSettingsModal } from "../../../enterprise/SettingsModalContext";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import styles from "../index.module.less";
 
 interface ModelConfigEmptyProps {
@@ -13,6 +15,8 @@ export default function ModelConfigEmpty({
 }: ModelConfigEmptyProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { openSettings } = useEnterpriseSettingsModal();
+  const enterpriseShell = isEnterpriseDesktopShell();
 
   return (
     <div className={styles.noAgentsEmpty}>
@@ -32,7 +36,11 @@ export default function ModelConfigEmpty({
           <Button
             type="primary"
             size="large"
-            onClick={() => navigate("/admin/models")}
+            onClick={() =>
+              enterpriseShell
+                ? openSettings("models")
+                : navigate("/admin/models")
+            }
           >
             {t("modelConfig.configureButton")}
           </Button>

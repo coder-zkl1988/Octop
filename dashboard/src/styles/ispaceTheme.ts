@@ -16,6 +16,7 @@ const FONT_MONO = '"JetBrains Mono", "SF Mono", ui-monospace, monospace';
 const FOCUS_ORANGE = "#ee5c2a";
 const FOCUS_SHADOW = "0 0 0 2px rgba(238, 92, 42, 0.25)";
 const SWITCH_BLUE = "#007aff";
+const SWITCH_EMERALD = "#00a86b";
 
 const LIGHT = {
   accent: "#181715",
@@ -70,8 +71,19 @@ const DARK: typeof LIGHT = {
 export function ispaceAntdTheme(
   isDark: boolean,
   isMobile: boolean,
+  enterpriseShell = false,
 ): ThemeConfig {
-  const c = isDark ? DARK : LIGHT;
+  const base = isDark ? DARK : LIGHT;
+  const c =
+    enterpriseShell && !isDark
+      ? {
+          ...base,
+          canvas: "#ffffff",
+          surface2: "#f4f2ec",
+          surface3: "#e8e5dc",
+        }
+      : base;
+  const switchColor = enterpriseShell ? SWITCH_EMERALD : SWITCH_BLUE;
   const fieldTokens = {
     activeBorderColor: FOCUS_ORANGE,
     hoverBorderColor: c.borderHover,
@@ -138,7 +150,7 @@ export function ispaceAntdTheme(
         primaryShadow: "none",
         defaultShadow: "none",
       },
-      Switch: { colorPrimary: SWITCH_BLUE, colorPrimaryHover: SWITCH_BLUE },
+      Switch: { colorPrimary: switchColor, colorPrimaryHover: switchColor },
       Input: fieldTokens,
       InputNumber: fieldTokens,
       Select: { ...fieldTokens, optionSelectedBg: c.surface2 },

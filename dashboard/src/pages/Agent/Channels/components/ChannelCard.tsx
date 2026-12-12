@@ -2,6 +2,7 @@ import { Switch, Tooltip } from "antd";
 import { CheckCircle, Loader2, Plug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
+import { isEnterpriseDesktopShell } from "../../../../utils/enterpriseShell";
 import {
   CHANNEL_DESCRIPTIONS,
   CHANNEL_LABEL_KEYS,
@@ -132,17 +133,27 @@ export function ChannelCard({
         )}
         <span className={styles.cardTitle}>{label}</span>
         <div onClick={(e) => e.stopPropagation()}>
-          <Tooltip
-            title={!hasChannel ? t("channels.clickCardToEdit") : undefined}
-          >
-            <Switch
-              size="small"
-              checked={enabled}
-              loading={enableLoading}
-              disabled={!hasChannel && !enabled}
-              onChange={(checked) => onToggleEnabled(channelKey, checked)}
-            />
-          </Tooltip>
+          {isEnterpriseDesktopShell() && !hasChannel && !enabled ? (
+            <button
+              type="button"
+              className="ent-connect-pill"
+              onClick={onClick}
+            >
+              {t("enterpriseShell.settings.connectChannel", "连接")}
+            </button>
+          ) : (
+            <Tooltip
+              title={!hasChannel ? t("channels.clickCardToEdit") : undefined}
+            >
+              <Switch
+                size="small"
+                checked={enabled}
+                loading={enableLoading}
+                disabled={!hasChannel && !enabled}
+                onChange={(checked) => onToggleEnabled(channelKey, checked)}
+              />
+            </Tooltip>
+          )}
         </div>
       </div>
 

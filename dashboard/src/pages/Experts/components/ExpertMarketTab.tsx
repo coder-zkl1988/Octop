@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { Button, Drawer, Input, Result, Spin, Tag, Tooltip } from "antd";
+import { Button, Drawer, Input, Modal, Result, Spin, Tag, Tooltip } from "antd";
 import { message } from "@/utils/antdMessage";
 
 import {
@@ -8,10 +8,18 @@ import {
   CheckCircle,
   Download,
   Layers,
+  Lightbulb,
+  List,
+  MessageCircle,
   RefreshCw,
   Search,
+  X,
   Zap,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
+import { setPendingPrefillText } from "../../Chat/hooks/chatStore";
+import detailModalStyles from "../../../components/EnterpriseCapabilityHubBar/EnterpriseDetailModal.module.less";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
@@ -93,6 +101,8 @@ export default function ExpertMarketTab({
   onPublishedChanged,
 }: ExpertMarketTabProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const [items, setItems] = useState<MarketExpert[]>([]);
   const [scenes, setScenes] = useState<string[]>([]);
   const [activeScene, setActiveScene] = useState(MARKET_SCENE_FEATURED);
@@ -510,175 +520,333 @@ export default function ExpertMarketTab({
         </>
       )}
 
-      <Drawer
-        open={!!selected}
-        width={560}
-        destroyOnHidden
-        onClose={() => setSelected(null)}
-        title={selected ? labelOf(selected, lang) : ""}
-        footer={
-          selected ? (
-            <Button
-              type="primary"
-              size="large"
-              block
-              icon={<Download size={14} />}
-              onClick={() => openCreate(selected)}
-            >
-              {installedExpertIds.has(selected.id)
-                ? t("experts.createAgainFromMarket")
-                : t("experts.createFromMarket")}
-            </Button>
-          ) : null
-        }
-      >
-        {selected && (
-          <div className={styles.marketDrawerBody}>
-            <p className={styles.marketDrawerDesc}>
-              {descOf(selected, lang) || t("experts.noMarketDescription")}
-            </p>
-            <div>
-              <div className={styles.marketSectionTitle}>
-                {t("experts.marketQuickPrompts")}
-              </div>
-              {detailLoading ? (
-                <Spin size="small" />
-              ) : selected.quick_prompts &&
-                selected.quick_prompts.length > 0 ? (
-                <div className={styles.marketQuickPromptList}>
-                  {selected.quick_prompts.map((card, idx) => (
-                    <div
-                      key={`${promptText(card, lang, "title")}-${idx}`}
-                      className={styles.marketQuickPromptCard}
-                    >
-                      <div
-                        className={styles.marketQuickPromptIcon}
-                        style={{
-                          background: pastelIconBackground(card.color, idx),
-                        }}
-                      >
-                        {iconForName(card.icon_name || "zap", 16)}
-                      </div>
-                      <div>
-                        <div className={styles.marketQuickPromptTitle}>
-                          {promptText(card, lang, "title")}
-                        </div>
-                        <div className={styles.marketQuickPromptDesc}>
-                          {promptText(card, lang, "description")}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className={styles.marketWorkflowPreview}>
-                  {t("experts.marketQuickPromptsEmpty")}
-                </div>
-              )}
-            </div>
-            <div>
-              <div className={styles.marketSectionTitle}>
-                {t("experts.marketTaskExamples")}
-              </div>
-              {detailLoading ? (
-                <Spin size="small" />
-              ) : selectedTaskExamples.length > 0 ? (
-                <div className={styles.marketTaskExampleList}>
-                  {selectedTaskExamples.map((text, idx) => (
-                    <div
-                      key={`${text}-${idx}`}
-                      className={styles.marketTaskExampleItem}
-                      title={text}
-                    >
-                      {text}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className={styles.marketWorkflowEmpty}>
-                  {t("experts.marketTaskExamplesEmpty")}
-                </div>
-              )}
-            </div>
-            <div>
-              <div className={styles.marketSectionTitle}>
-                {t("experts.marketWorkflowPrompt")}
-              </div>
-              {detailLoading ? (
-                <div className={styles.marketWorkflowPreview}>
-                  <Spin size="small" />
-                </div>
-              ) : workflowDoc.body ||
-                workflowDoc.meta.version ||
-                workflowDoc.meta.children.length > 0 ? (
-                <div className={styles.marketWorkflowPanel}>
-                  {(workflowDoc.meta.displayName ||
-                    workflowDoc.meta.version ||
-                    workflowDoc.meta.packageType ||
-                    workflowDoc.meta.children.length > 0) && (
-                    <div className={styles.marketWorkflowMeta}>
-                      <div className={styles.marketWorkflowMetaTitle}>
-                        {t("experts.marketWorkflowMeta")}
-                      </div>
-                      <div className={styles.marketTagRow}>
-                        {workflowDoc.meta.displayName && (
-                          <Tag bordered={false}>
-                            {workflowDoc.meta.displayName}
-                          </Tag>
-                        )}
-                        {workflowDoc.meta.version && (
-                          <Tag bordered={false}>
-                            {t("experts.marketWorkflowVersion", {
-                              version: workflowDoc.meta.version,
-                            })}
-                          </Tag>
-                        )}
-                        {workflowDoc.meta.packageType && (
-                          <Tag bordered={false}>
-                            {workflowDoc.meta.packageType}
-                          </Tag>
-                        )}
-                      </div>
-                      {workflowDoc.meta.children.length > 0 && (
-                        <div className={styles.marketWorkflowChildren}>
-                          <div className={styles.marketWorkflowChildrenLabel}>
-                            {t("experts.marketWorkflowChildren")}
-                          </div>
-                          <div className={styles.marketSkillList}>
-                            {workflowDoc.meta.children.map((slug) => (
-                              <Tag key={slug}>{slug}</Tag>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {workflowDoc.body ? (
-                    <div className={styles.marketWorkflowPreview}>
-                      <Markdown
-                        content={workflowDoc.body}
-                        className={styles.marketWorkflowMarkdown}
+      {enterpriseShell ? (
+        <Modal
+          open={!!selected}
+          onCancel={() => setSelected(null)}
+          footer={null}
+          closable={false}
+          centered
+          width={520}
+          destroyOnHidden
+          rootClassName={detailModalStyles.modalWrap}
+        >
+          {selected && (
+            <div className={detailModalStyles.inner}>
+              <div className={detailModalStyles.topRow}>
+                <div className={detailModalStyles.identity}>
+                  <div className={detailModalStyles.avatarBox}>
+                    {selected.icon_url ? (
+                      <FadeInImg
+                        src={selected.icon_url}
+                        alt=""
+                        className={detailModalStyles.avatarImg}
                       />
+                    ) : (
+                      iconForName(selected.icon_name || "sparkles", 26)
+                    )}
+                  </div>
+                  <div className={detailModalStyles.titleCol}>
+                    <div className={detailModalStyles.titleLine}>
+                      <h3 className={detailModalStyles.title}>
+                        {labelOf(selected, lang)}
+                      </h3>
                     </div>
-                  ) : (
-                    <div className={styles.marketWorkflowPreview}>
-                      <span className={styles.marketWorkflowEmpty}>
-                        {t("experts.marketWorkflowEmpty")}
-                      </span>
-                    </div>
-                  )}
+                    <button
+                      type="button"
+                      className={detailModalStyles.ctaBtn}
+                      onClick={() => openCreate(selected)}
+                    >
+                      {installedExpertIds.has(selected.id)
+                        ? t("enterpriseShell.hub.summonAgain", "再次召唤")
+                        : t("enterpriseShell.hub.summon", "召唤")}
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <div className={styles.marketWorkflowPreview}>
-                  <span className={styles.marketWorkflowEmpty}>
-                    {t("experts.marketWorkflowEmpty")}
+                <button
+                  type="button"
+                  className={detailModalStyles.closeBtn}
+                  aria-label={t("common.close", "关闭")}
+                  onClick={() => setSelected(null)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <p className={detailModalStyles.desc}>
+                {descOf(selected, lang) || t("experts.noMarketDescription")}
+              </p>
+
+              {(selected.scene ||
+                selected.sub_scene ||
+                workflowDoc.meta.packageType) && (
+                <div className={detailModalStyles.tagRow}>
+                  {selected.scene ? (
+                    <span className={detailModalStyles.pillTag}>
+                      {sceneLabel(selected.scene, t)}
+                    </span>
+                  ) : null}
+                  {selected.sub_scene ? (
+                    <span className={detailModalStyles.pillTag}>
+                      {selected.sub_scene}
+                    </span>
+                  ) : null}
+                  {workflowDoc.meta.packageType ? (
+                    <span className={detailModalStyles.pillTag}>
+                      {workflowDoc.meta.packageType}
+                    </span>
+                  ) : null}
+                </div>
+              )}
+
+              <div className={detailModalStyles.metricsRow}>
+                <div className={detailModalStyles.metricItem}>
+                  <span className={detailModalStyles.metricVal}>
+                    {workflowDoc.meta.version
+                      ? `v${workflowDoc.meta.version}`
+                      : "v1.0.0"}
+                  </span>
+                  <span className={detailModalStyles.metricLabel}>
+                    {t("enterpriseShell.hub.version", "版本")}
                   </span>
                 </div>
-              )}
+                <div className={detailModalStyles.metricItem}>
+                  <span className={detailModalStyles.metricVal}>
+                    <Zap size={14} />
+                    {selected.skill_count ?? selected.skill_slugs?.length ?? 0}
+                  </span>
+                  <span className={detailModalStyles.metricLabel}>
+                    {t("enterpriseShell.hub.skillsCount", "包含技能")}
+                  </span>
+                </div>
+              </div>
+
+              {detailLoading ? (
+                <div style={{ textAlign: "center", padding: "12px 0" }}>
+                  <Spin size="small" />
+                </div>
+              ) : (selected.quick_prompts?.length ?? 0) > 0 ||
+                selectedTaskExamples.length > 0 ? (
+                <div className={detailModalStyles.section}>
+                  <span className={detailModalStyles.sectionTitle}>
+                    <Lightbulb size={14} />
+                    {t("enterpriseShell.hub.expertHelps", "专家帮你做")}
+                  </span>
+                  <div className={detailModalStyles.promptList}>
+                    {(selected.quick_prompts?.length
+                      ? selected.quick_prompts
+                          .slice(0, 3)
+                          .map(
+                            (c) =>
+                              promptText(c, lang, "description") ||
+                              promptText(c, lang, "title"),
+                          )
+                      : selectedTaskExamples.slice(0, 3)
+                    ).map((text, idx) => (
+                      <button
+                        key={`${text}-${idx}`}
+                        type="button"
+                        className={detailModalStyles.promptItem}
+                        onClick={() => {
+                          setPendingPrefillText(text);
+                          setSelected(null);
+                          navigate("/chat", { state: { prefillInput: text } });
+                        }}
+                      >
+                        <span>“{text}”</span>
+                        <MessageCircle
+                          size={15}
+                          className={detailModalStyles.promptItemIcon}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className={detailModalStyles.section}>
+                <span className={detailModalStyles.sectionTitle}>
+                  <List size={14} />
+                  {t("common.more", "更多")}
+                </span>
+                <div className={detailModalStyles.idBar}>
+                  ID: {selected.slug || selected.id}
+                </div>
+              </div>
             </div>
-          </div>
-        )}
-      </Drawer>
+          )}
+        </Modal>
+      ) : (
+        <Drawer
+          open={!!selected}
+          width={560}
+          destroyOnHidden
+          onClose={() => setSelected(null)}
+          title={selected ? labelOf(selected, lang) : ""}
+          footer={
+            selected ? (
+              <Button
+                type="primary"
+                size="large"
+                block
+                icon={<Download size={14} />}
+                onClick={() => openCreate(selected)}
+              >
+                {installedExpertIds.has(selected.id)
+                  ? t("experts.createAgainFromMarket")
+                  : t("experts.createFromMarket")}
+              </Button>
+            ) : null
+          }
+        >
+          {selected && (
+            <div className={styles.marketDrawerBody}>
+              <p className={styles.marketDrawerDesc}>
+                {descOf(selected, lang) || t("experts.noMarketDescription")}
+              </p>
+              <div>
+                <div className={styles.marketSectionTitle}>
+                  {t("experts.marketQuickPrompts")}
+                </div>
+                {detailLoading ? (
+                  <Spin size="small" />
+                ) : selected.quick_prompts &&
+                  selected.quick_prompts.length > 0 ? (
+                  <div className={styles.marketQuickPromptList}>
+                    {selected.quick_prompts.map((card, idx) => (
+                      <div
+                        key={`${promptText(card, lang, "title")}-${idx}`}
+                        className={styles.marketQuickPromptCard}
+                      >
+                        <div
+                          className={styles.marketQuickPromptIcon}
+                          style={{
+                            background: pastelIconBackground(card.color, idx),
+                          }}
+                        >
+                          {iconForName(card.icon_name || "zap", 16)}
+                        </div>
+                        <div>
+                          <div className={styles.marketQuickPromptTitle}>
+                            {promptText(card, lang, "title")}
+                          </div>
+                          <div className={styles.marketQuickPromptDesc}>
+                            {promptText(card, lang, "description")}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={styles.marketWorkflowPreview}>
+                    {t("experts.marketQuickPromptsEmpty")}
+                  </div>
+                )}
+              </div>
+              <div>
+                <div className={styles.marketSectionTitle}>
+                  {t("experts.marketTaskExamples")}
+                </div>
+                {detailLoading ? (
+                  <Spin size="small" />
+                ) : selectedTaskExamples.length > 0 ? (
+                  <div className={styles.marketTaskExampleList}>
+                    {selectedTaskExamples.map((text, idx) => (
+                      <div
+                        key={`${text}-${idx}`}
+                        className={styles.marketTaskExampleItem}
+                        title={text}
+                      >
+                        {text}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={styles.marketWorkflowEmpty}>
+                    {t("experts.marketTaskExamplesEmpty")}
+                  </div>
+                )}
+              </div>
+              <div>
+                <div className={styles.marketSectionTitle}>
+                  {t("experts.marketWorkflowPrompt")}
+                </div>
+                {detailLoading ? (
+                  <div className={styles.marketWorkflowPreview}>
+                    <Spin size="small" />
+                  </div>
+                ) : workflowDoc.body ||
+                  workflowDoc.meta.version ||
+                  workflowDoc.meta.children.length > 0 ? (
+                  <div className={styles.marketWorkflowPanel}>
+                    {(workflowDoc.meta.displayName ||
+                      workflowDoc.meta.version ||
+                      workflowDoc.meta.packageType ||
+                      workflowDoc.meta.children.length > 0) && (
+                      <div className={styles.marketWorkflowMeta}>
+                        <div className={styles.marketWorkflowMetaTitle}>
+                          {t("experts.marketWorkflowMeta")}
+                        </div>
+                        <div className={styles.marketTagRow}>
+                          {workflowDoc.meta.displayName && (
+                            <Tag bordered={false}>
+                              {workflowDoc.meta.displayName}
+                            </Tag>
+                          )}
+                          {workflowDoc.meta.version && (
+                            <Tag bordered={false}>
+                              {t("experts.marketWorkflowVersion", {
+                                version: workflowDoc.meta.version,
+                              })}
+                            </Tag>
+                          )}
+                          {workflowDoc.meta.packageType && (
+                            <Tag bordered={false}>
+                              {workflowDoc.meta.packageType}
+                            </Tag>
+                          )}
+                        </div>
+                        {workflowDoc.meta.children.length > 0 && (
+                          <div className={styles.marketWorkflowChildren}>
+                            <div className={styles.marketWorkflowChildrenLabel}>
+                              {t("experts.marketWorkflowChildren")}
+                            </div>
+                            <div className={styles.marketSkillList}>
+                              {workflowDoc.meta.children.map((slug) => (
+                                <Tag key={slug}>{slug}</Tag>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {workflowDoc.body ? (
+                      <div className={styles.marketWorkflowPreview}>
+                        <Markdown
+                          content={workflowDoc.body}
+                          className={styles.marketWorkflowMarkdown}
+                        />
+                      </div>
+                    ) : (
+                      <div className={styles.marketWorkflowPreview}>
+                        <span className={styles.marketWorkflowEmpty}>
+                          {t("experts.marketWorkflowEmpty")}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className={styles.marketWorkflowPreview}>
+                    <span className={styles.marketWorkflowEmpty}>
+                      {t("experts.marketWorkflowEmpty")}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </Drawer>
+      )}
     </div>
   );
 }

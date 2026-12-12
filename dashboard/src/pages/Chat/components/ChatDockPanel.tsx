@@ -17,9 +17,12 @@ import {
   FolderOpen,
   GitBranch,
   Globe,
+  LayoutGrid,
+  Monitor,
   Plus,
   Puzzle,
   RefreshCw,
+  Smartphone,
   Terminal,
   X,
 } from "lucide-react";
@@ -45,20 +48,34 @@ import GitHistoryPanelContent from "./GitHistoryPanelContent";
 import TurnDiffPanelContent from "./TurnDiffPanelContent";
 import KnowledgeCitationPanelContent from "./KnowledgeCitationPanelContent";
 import ChatDockToolUiContent from "./ChatDockToolUiContent";
+import ChatDockLauncherContent from "./ChatDockLauncherContent";
+import ChatDockPhoneContent from "./ChatDockPhoneContent";
 
 const TerminalPage = lazy(() => import("../../Control/Terminal"));
+const DesktopPanel = lazy(
+  () => import("../../Control/RemoteDesktop/DesktopPanel"),
+);
 
 export type ChatDockAddTabHandlers = {
   onOpenWorkspace?: () => void;
   onOpenBrowser?: () => void;
   onOpenTerminal?: () => void;
+  onOpenPhone?: () => void;
+  onOpenDesktop?: () => void;
   onOpenFiles?: () => void;
   onOpenGit?: () => void;
   workspaceDisabled?: boolean;
   workspaceDisabledHint?: string;
 };
 
-type AddTabKey = "workspace" | "files" | "browser" | "terminal" | "git";
+type AddTabKey =
+  | "workspace"
+  | "files"
+  | "browser"
+  | "terminal"
+  | "phone"
+  | "desktop"
+  | "git";
 
 interface ChatDockPanelProps {
   mode: PanelMode;
@@ -144,6 +161,22 @@ const DockAddTabButton: React.FC<{
         extra: check("terminal"),
       });
     }
+    if (addTab.onOpenPhone) {
+      next.push({
+        key: "phone",
+        label: t("enterpriseShell.dock.openPhone", "连接手机"),
+        icon: <Smartphone size={14} />,
+        extra: check("phone"),
+      });
+    }
+    if (addTab.onOpenDesktop) {
+      next.push({
+        key: "desktop",
+        label: t("enterpriseShell.dock.openDesktop", "远程桌面"),
+        icon: <Monitor size={14} />,
+        extra: check("desktop"),
+      });
+    }
     if (addTab.onOpenGit) {
       next.push({
         key: "git",
@@ -162,6 +195,8 @@ const DockAddTabButton: React.FC<{
         files: addTab.onOpenFiles,
         browser: addTab.onOpenBrowser,
         terminal: addTab.onOpenTerminal,
+        phone: addTab.onOpenPhone,
+        desktop: addTab.onOpenDesktop,
         git: addTab.onOpenGit,
       };
       openers[key as AddTabKey]?.();
@@ -238,6 +273,12 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
   const [terminalMounted, setTerminalMounted] = useState(
     openTabs.some((tab) => tab.kind === "terminal"),
   );
+  const [phoneMounted, setPhoneMounted] = useState(
+    openTabs.some((tab) => tab.kind === "phone"),
+  );
+  const [desktopMounted, setDesktopMounted] = useState(
+    openTabs.some((tab) => tab.kind === "desktop"),
+  );
   const [mountedFileTabs, setMountedFileTabs] = useState<
     Extract<DockTab, { kind: "file" }>[]
   >(() => openTabs.filter((tab) => tab.kind === "file"));
@@ -266,9 +307,13 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
     const hasWorkspace = openTabs.some((tab) => tab.kind === "workspace");
     const hasBrowser = openTabs.some((tab) => tab.kind === "browser");
     const hasTerminal = openTabs.some((tab) => tab.kind === "terminal");
+    const hasPhone = openTabs.some((tab) => tab.kind === "phone");
+    const hasDesktop = openTabs.some((tab) => tab.kind === "desktop");
     setWorkspaceMounted(hasWorkspace);
     setBrowserMounted(hasBrowser);
     setTerminalMounted(hasTerminal);
+    setPhoneMounted(hasPhone);
+    setDesktopMounted(hasDesktop);
     const openFileById = new Map(
       openTabs
         .filter(
@@ -403,6 +448,8 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
   const activeTab =
     openTabs.find((tab) => tab.id === activeTabId) ?? openTabs[0] ?? null;
   const terminalVisible = surfaceVisible && activeTab?.kind === "terminal";
+  const phoneVisible = surfaceVisible && activeTab?.kind === "phone";
+  const desktopVisible = surfaceVisible && activeTab?.kind === "desktop";
 
   const tabBar = (
     <div className={styles.dockTabBar}>
@@ -410,7 +457,12 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
         {openTabs.map((tab) => {
           const selected = tab.id === (activeTab?.id ?? null);
           const label =
-            tab.kind === "files" ? (
+            tab.kind === "launcher" ? (
+              <>
+                <LayoutGrid size={15} strokeWidth={2} aria-hidden />
+                <span>{t("enterpriseShell.dock.newTab", "新标签页")}</span>
+              </>
+            ) : tab.kind === "files" ? (
               <>
                 <FolderOpen size={16} strokeWidth={2} aria-hidden />
                 <span>{t("chat.dockFileList", "文件变更")}</span>
@@ -429,6 +481,16 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
               <>
                 <Terminal size={16} strokeWidth={2} aria-hidden />
                 <span>{t("chat.dockTerminalTitle", "终端")}</span>
+              </>
+            ) : tab.kind === "phone" ? (
+              <>
+                <Smartphone size={16} strokeWidth={2} aria-hidden />
+                <span>{t("nav.phone", "手机")}</span>
+              </>
+            ) : tab.kind === "desktop" ? (
+              <>
+                <Monitor size={16} strokeWidth={2} aria-hidden />
+                <span>{t("nav.remoteDesktop", "远程桌面")}</span>
               </>
             ) : tab.kind === "git" ? (
               <>
@@ -710,6 +772,18 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
           </div>
         )}
 
+        {openTabs.some((t) => t.kind === "launcher") && (
+          <div
+            className={styles.dockTabBody}
+            hidden={activeTab?.kind !== "launcher"}
+            style={{
+              display: activeTab?.kind === "launcher" ? "flex" : "none",
+            }}
+          >
+            <ChatDockLauncherContent addTab={addTab} />
+          </div>
+        )}
+
         {terminalMounted && (
           <div
             className={styles.dockTabBody}
@@ -724,6 +798,34 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
               }
             >
               <TerminalPage embedded isVisible={terminalVisible} />
+            </Suspense>
+          </div>
+        )}
+
+        {phoneMounted && (
+          <div
+            className={styles.dockTabBody}
+            style={{ display: phoneVisible ? "flex" : "none" }}
+            aria-hidden={!phoneVisible}
+          >
+            <ChatDockPhoneContent isVisible={phoneVisible} />
+          </div>
+        )}
+
+        {desktopMounted && (
+          <div
+            className={styles.dockTabBody}
+            style={{ display: desktopVisible ? "flex" : "none" }}
+            aria-hidden={!desktopVisible}
+          >
+            <Suspense
+              fallback={
+                <div className={styles.dockTerminalLoading}>
+                  <Spin size="small" />
+                </div>
+              }
+            >
+              <DesktopPanel embedded isVisible={desktopVisible} />
             </Suspense>
           </div>
         )}

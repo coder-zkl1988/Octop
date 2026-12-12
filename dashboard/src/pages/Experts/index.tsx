@@ -70,6 +70,7 @@ import {
 } from "../../utils/resourceAudience";
 import { ResourceAudienceFilter } from "../../components/ResourceAudienceFilter";
 import { apiErrorMessage } from "../../utils/apiError";
+import { isEnterpriseDesktopShell } from "../../utils/enterpriseShell";
 import { navAllowed } from "../../utils/permissions";
 import styles from "./index.module.less";
 
@@ -136,9 +137,13 @@ export default function ExpertsPage() {
   // Deep links may arrive as ?tab=. Apply once, then drop the param so the
   // address bar stays /experts while the user switches tabs.
   const [searchParams, setSearchParams] = useSearchParams();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const [activeTab, setActiveTab] = useState<TabKey>(() => {
     if (searchParams.get("create") === "team") return "teams";
-    return tabFromQuery(searchParams.get("tab")) ?? "my";
+    return (
+      tabFromQuery(searchParams.get("tab")) ??
+      (enterpriseShell ? "market" : "my")
+    );
   });
   const { viewMode, setViewMode, showCardView } = useCardTableView(
     loadViewMode(),
@@ -808,32 +813,113 @@ export default function ExpertsPage() {
       title={t("pageShell.experts.title")}
       subtitle={t("pageShell.experts.subtitle")}
     >
-      <Tabs
-        className={styles.shellTabs}
-        activeKey={activeTab}
-        onChange={(k) => setActiveTab(k as TabKey)}
-        items={[
-          {
-            key: "my",
-            label: (
-              <TabLabel icon={GraduationCap}>{t("experts.myExperts")}</TabLabel>
-            ),
-            children: myExpertsContent,
-          },
-          {
-            key: "teams",
-            label: <TabLabel icon={Users}>{t("experts.myTeams")}</TabLabel>,
-            children: teamsContent,
-          },
-          {
-            key: "market",
-            label: (
-              <TabLabel icon={Store}>{t("experts.expertMarket")}</TabLabel>
-            ),
-            children: marketContent,
-          },
-        ]}
-      />
+      {enterpriseShell ? (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            flex: 1,
+            minHeight: 0,
+          }}
+        >
+          <div className="ent-hub-subbar">
+            <div className="ent-hub-pills" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "market"}
+                className={cx(
+                  "ent-hub-pill",
+                  activeTab === "market" && "ent-hub-pill-active",
+                )}
+                onClick={() => setActiveTab("market")}
+              >
+                <Store size={14} />
+                <span>{t("experts.expertMarket", "专家市场")}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "my"}
+                className={cx(
+                  "ent-hub-pill",
+                  activeTab === "my" && "ent-hub-pill-active",
+                )}
+                onClick={() => setActiveTab("my")}
+              >
+                <GraduationCap size={14} />
+                <span>
+                  {t("experts.myExperts", "我的专家")} ({expertAgents.length})
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "teams"}
+                className={cx(
+                  "ent-hub-pill",
+                  activeTab === "teams" && "ent-hub-pill-active",
+                )}
+                onClick={() => setActiveTab("teams")}
+              >
+                <Users size={14} />
+                <span>
+                  {t("experts.myTeams", "专家团队")} ({teamAgents.length})
+                </span>
+              </button>
+            </div>
+            {activeTab === "market" && (
+              <div className="ent-hub-subbar-actions">
+                <button
+                  type="button"
+                  className={styles.toolbarBtnPrimary}
+                  disabled={defaultCreating}
+                  onClick={() => void openDefaultCreate()}
+                >
+                  <Plus size={14} />
+                  {t("experts.newExpert", "新建专家")}
+                </button>
+              </div>
+            )}
+          </div>
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+            {activeTab === "my"
+              ? myExpertsContent
+              : activeTab === "teams"
+              ? teamsContent
+              : marketContent}
+          </div>
+        </div>
+      ) : (
+        <Tabs
+          className={styles.shellTabs}
+          activeKey={activeTab}
+          onChange={(k) => setActiveTab(k as TabKey)}
+          items={[
+            {
+              key: "my",
+              label: (
+                <TabLabel icon={GraduationCap}>
+                  {t("experts.myExperts")}
+                </TabLabel>
+              ),
+              children: myExpertsContent,
+            },
+            {
+              key: "teams",
+              label: <TabLabel icon={Users}>{t("experts.myTeams")}</TabLabel>,
+              children: teamsContent,
+            },
+            {
+              key: "market",
+              label: (
+                <TabLabel icon={Store}>{t("experts.expertMarket")}</TabLabel>
+              ),
+              children: marketContent,
+            },
+          ]}
+        />
+      )}
 
       <EditAgentDrawer
         open={!!editAgent}

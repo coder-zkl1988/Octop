@@ -21,6 +21,7 @@ import InvitePage from "./pages/Invite";
 import SharePage from "./pages/Share";
 import DeviceRevokedPage from "./pages/Enterprise/DeviceRevoked";
 import { EnterpriseProvider } from "./enterprise/EnterpriseContext";
+import { EnterpriseSettingsModalProvider } from "./enterprise/SettingsModalContext";
 import RevokedGate, { DEVICE_REVOKED_PATH } from "./enterprise/RevokedGate";
 import EnterpriseStateGate from "./enterprise/EnterpriseStateGate";
 import AuthGuard from "./components/AuthGuard";
@@ -35,6 +36,7 @@ import { VoiceOutputProvider } from "./context/VoiceOutputContext";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { useUnauthorizedRedirect } from "./hooks/useUnauthorizedRedirect";
 import { ispaceAntdTheme } from "./styles/ispaceTheme";
+import { isEnterpriseDesktopShell } from "./utils/enterpriseShell";
 import "@fontsource-variable/manrope/wght.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
@@ -46,6 +48,7 @@ import "./styles/form-override.css";
 import "./styles/spin-override.css";
 import "./styles/ispace-tokens.css";
 import "./styles/ispace-skin.css";
+import "./styles/tabby-enterprise-shell.css";
 
 const GlobalStyle = createGlobalStyle`
 * {
@@ -59,6 +62,7 @@ function ThemedApp() {
   const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
   const desktopChrome = useDesktopChrome();
+  const enterpriseShell = isEnterpriseDesktopShell();
   // Make antd built-ins (Popconfirm OK/Cancel, Modal default footer, Empty,
   // Pagination, DatePicker, Table… ) follow the current UI language.
   // DatePicker month/weekday labels come from dayjs — keep it in sync too.
@@ -73,7 +77,18 @@ function ThemedApp() {
     document.title = t("app.pageTitle");
   }, [t]);
 
-  const themeConfig = ispaceAntdTheme(isDark, isMobile);
+  useEffect(() => {
+    if (enterpriseShell) {
+      document.documentElement.dataset.enterpriseShell = "tabby";
+    } else {
+      delete document.documentElement.dataset.enterpriseShell;
+    }
+    return () => {
+      delete document.documentElement.dataset.enterpriseShell;
+    };
+  }, [enterpriseShell]);
+
+  const themeConfig = ispaceAntdTheme(isDark, isMobile, enterpriseShell);
 
   return (
     <ConfigProvider
@@ -106,7 +121,9 @@ function ThemedApp() {
                       <AgentProvider>
                         <LayoutModeProvider>
                           <VoiceOutputProvider>
-                            <MainLayout />
+                            <EnterpriseSettingsModalProvider>
+                              <MainLayout />
+                            </EnterpriseSettingsModalProvider>
                           </VoiceOutputProvider>
                         </LayoutModeProvider>
                       </AgentProvider>

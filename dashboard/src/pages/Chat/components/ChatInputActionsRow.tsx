@@ -8,6 +8,8 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { useEnterpriseSettingsModal } from "../../../enterprise/SettingsModalContext";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import {
   Send,
   Square,
@@ -290,6 +292,8 @@ export default function ChatInputActionsRow({
   const modeChange = lockThreadSettings ? undefined : onConversationModeChange;
   const hitlChange = lockThreadSettings ? undefined : onHitlPolicyChange;
   const navigate = useNavigate();
+  const { openSettings } = useEnterpriseSettingsModal();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const remoteManaged = Boolean(agentId?.startsWith("bridge:"));
   const skillDisplayName = useSkillDisplayName();
   const actionsRowRef = useRef<HTMLDivElement | null>(null);
@@ -833,7 +837,11 @@ export default function ChatInputActionsRow({
                 return;
               }
               closePlusMenu();
-              navigate("/admin/models");
+              if (enterpriseShell) {
+                openSettings("models");
+              } else {
+                navigate("/admin/models");
+              }
             }}
           >
             {remoteManaged ? (

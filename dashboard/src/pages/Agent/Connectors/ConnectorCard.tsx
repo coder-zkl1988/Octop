@@ -1,9 +1,11 @@
 import { memo } from "react";
-import { Typography } from "antd";
+import { Tooltip, Typography } from "antd";
+import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
 
 import type { ConnectorCatalogEntry } from "../../../api/modules/connectors";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import { ConnectorLogo, connectorAccent } from "./connectorDefs";
 import styles from "./index.module.less";
 
@@ -17,8 +19,55 @@ export const ConnectorCard = memo(function ConnectorCard({
   onConfigure,
 }: ConnectorCardProps) {
   const { t } = useTranslation();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const accent = connectorAccent(entry);
   const disabled = entry.phase !== "available";
+
+  if (enterpriseShell) {
+    return (
+      <div
+        className={cx(
+          "ent-connector-card",
+          disabled && styles.typeCardDisabled,
+        )}
+        onClick={() => !disabled && onConfigure(entry, null)}
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        onKeyDown={(e) =>
+          e.key === "Enter" && !disabled && onConfigure(entry, null)
+        }
+      >
+        <div className="ent-connector-icon">
+          <ConnectorLogo kind={entry.kind} icon={entry.icon} size={36} />
+        </div>
+        <div className="ent-connector-body">
+          <div className="ent-connector-top">
+            <span className="ent-connector-name" title={entry.name}>
+              {entry.name}
+            </span>
+            {!disabled && (
+              <Tooltip title={t("connectors.clickToConnect", "连接")}>
+                <button
+                  type="button"
+                  className="ent-card-plus-btn"
+                  aria-label={t("connectors.clickToConnect", "连接")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onConfigure(entry, null);
+                  }}
+                >
+                  <Plus size={15} strokeWidth={2} />
+                </button>
+              </Tooltip>
+            )}
+          </div>
+          <div className="ent-connector-desc" title={entry.description}>
+            {entry.description}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

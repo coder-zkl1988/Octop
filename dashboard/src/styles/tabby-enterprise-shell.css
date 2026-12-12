@@ -1,0 +1,351 @@
+/* ===================================================================
+   Tabby Enterprise Desktop Shell — WorkBuddy-inspired minimalism
+   with Tabby brand identity:
+     - Warm cream sidebar (#f6f4ee)
+     - Pure white main canvas (#ffffff)
+     - Charcoal primary buttons (#181715)
+     - Restrained Tabby orange (#ee5c2a) focus/brand accents
+     - Clean emerald (#00a86b) toggles & connected states
+
+   Strictly scoped to html[data-enterprise-shell="tabby"] so self-hosted
+   Octop builds remain untouched.
+   =================================================================== */
+
+html[data-enterprise-shell="tabby"]:not([data-theme="dark"]) {
+  --surface-canvas: #ffffff;
+  --surface-sidebar: #f6f4ee;
+  --surface-sidebar-hover: #edeae2;
+  --surface-sidebar-active: #e6e2d8;
+  --surface-settings-canvas: #f7f6f2;
+  --surface-1: #ffffff;
+  --surface-2: #f4f2ec;
+  --surface-3: #e8e5dc;
+  --border-tabby: rgba(24, 23, 21, 0.08);
+  --border-subtle: rgba(24, 23, 21, 0.06);
+  --border: rgba(24, 23, 21, 0.1);
+  --border-hover: #d8d3c9;
+  --accent: #181715;
+  --accent-hover: #2c2a27;
+  --accent-fg: #ffffff;
+  --tabby-switch: #00a86b;
+  --tabby-switch-hover: #00925c;
+  --tabby-user-bubble: #f4f3ef;
+  --tabby-composer-tray: #f7f5f0;
+  --tabby-frosted-mask: rgba(246, 244, 238, 0.58);
+  --sidebar-width: 240px;
+
+  --fn-bg-primary: #ffffff;
+  --fn-bg-layout: #ffffff;
+  --fn-bg-page: #ffffff;
+  --fn-bg-toolbar: #ffffff;
+  --fn-bg-sidebar: #f6f4ee;
+  --fn-sidebar-bg: #f6f4ee;
+  --fn-sidebar-item-hover: #edeae2;
+  --fn-sidebar-item-active-bg: #e6e2d8;
+  --fn-sidebar-item-active-text: #181715;
+  --fn-sidebar-border: rgba(24, 23, 21, 0.07);
+}
+
+html[data-enterprise-shell="tabby"][data-theme="dark"] {
+  --surface-canvas: #181715;
+  --surface-sidebar: #201e1c;
+  --surface-sidebar-hover: #2b2825;
+  --surface-sidebar-active: #35312d;
+  --surface-settings-canvas: #1d1b19;
+  --tabby-switch: #12b76a;
+  --tabby-switch-hover: #0f9d5a;
+  --tabby-user-bubble: #282522;
+  --tabby-composer-tray: #22201d;
+  --tabby-frosted-mask: rgba(18, 17, 15, 0.68);
+  --sidebar-width: 240px;
+
+  --fn-bg-primary: #181715;
+  --fn-bg-layout: #181715;
+  --fn-bg-page: #181715;
+  --fn-bg-toolbar: #181715;
+  --fn-bg-sidebar: #201e1c;
+  --fn-sidebar-bg: #201e1c;
+  --fn-sidebar-item-hover: #2b2825;
+  --fn-sidebar-item-active-bg: #35312d;
+  --fn-sidebar-item-active-text: #f3f1ef;
+  --fn-sidebar-border: rgba(255, 255, 255, 0.07);
+}
+
+/* Pure white ground on enterprise shell pages */
+html[data-enterprise-shell="tabby"] body,
+html[data-enterprise-shell="tabby"] .octop-window-shell,
+html[data-enterprise-shell="tabby"] .page-container,
+html[data-enterprise-shell="tabby"] .page-content {
+  background: var(--surface-canvas);
+}
+
+/* Crisp charcoal primary buttons */
+html[data-enterprise-shell="tabby"]
+  .octop-btn-primary.octop-btn-primary:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  border-radius: 8px;
+}
+
+html[data-enterprise-shell="tabby"]
+  .octop-btn-primary.octop-btn-primary:not(:disabled):hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+/* Emerald checked switches (matches WorkBuddy tactile switch feel) */
+html[data-enterprise-shell="tabby"]
+  .octop-switch.octop-switch-checked.octop-switch-checked {
+  background: var(--tabby-switch);
+}
+
+html[data-enterprise-shell="tabby"]
+  .octop-switch.octop-switch-checked.octop-switch-checked:hover:not(
+    .octop-switch-disabled
+  ) {
+  background: var(--tabby-switch-hover);
+}
+
+/* Softer rounded modal / popover surfaces */
+html[data-enterprise-shell="tabby"] .octop-modal .octop-modal-content {
+  border-radius: 16px;
+}
+
+html[data-enterprise-shell="tabby"] .octop-popover .octop-popover-inner {
+  border-radius: 14px;
+}
+
+/* ---- WorkBuddy-inspired Markdown Tables ---- */
+
+/* Crisp bordered rounded Markdown tables in active chat */
+html[data-enterprise-shell="tabby"] .markdown-body table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
+  width: 100%;
+}
+
+html[data-enterprise-shell="tabby"] .markdown-body th {
+  background: var(--surface-settings-canvas, #f7f6f2);
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+html[data-enterprise-shell="tabby"] .markdown-body th,
+html[data-enterprise-shell="tabby"] .markdown-body td {
+  border-color: var(--border-subtle);
+  padding: 10px 14px;
+}
+
+/* ---- WorkBuddy-inspired Capability Hub (Experts / Skills / Connectors) ---- */
+
+html[data-enterprise-shell="tabby"] .ent-hub-host .ps-title-row {
+  display: none;
+}
+
+html[data-enterprise-shell="tabby"] .ent-hub-host .ps-subtitle {
+  display: none;
+}
+
+html[data-enterprise-shell="tabby"] .ent-hub-host .ps-header {
+  padding-top: 4px !important;
+  padding-bottom: 10px !important;
+}
+
+.ent-card-plus-btn {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: none;
+  background: var(--surface-2, #f4f2ec);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.ent-card-plus-btn:hover:not(:disabled) {
+  background: var(--accent, #181715);
+  color: var(--accent-fg, #ffffff);
+}
+
+.ent-connector-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+
+.ent-connector-card:hover {
+  border-color: var(--border-hover);
+  box-shadow: 0 4px 16px rgba(24, 23, 21, 0.05);
+  transform: translateY(-1px);
+}
+
+.ent-connector-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--surface-2);
+}
+
+.ent-connector-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ent-connector-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ent-connector-name {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--text-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ent-connector-desc {
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Uniform 3-column crisp white cards for SkillHub in enterprise mode */
+html[data-enterprise-shell="tabby"] .ent-skill-hub-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+
+@media (max-width: 1024px) {
+  html[data-enterprise-shell="tabby"] .ent-skill-hub-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 680px) {
+  html[data-enterprise-shell="tabby"] .ent-skill-hub-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+html[data-enterprise-shell="tabby"] .ent-skill-hub-card {
+  border-radius: 14px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--surface-1) !important;
+  padding: 16px 18px !important;
+  box-shadow: none !important;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease !important;
+}
+
+html[data-enterprise-shell="tabby"] .ent-skill-hub-card:hover {
+  border-color: var(--border-hover) !important;
+  box-shadow: 0 4px 16px rgba(24, 23, 21, 0.05) !important;
+  transform: translateY(-1px);
+}
+
+/* Shared sub-mode pill bar for Capability Hub pages (/experts, /skill-packages, /connectors) */
+.ent-hub-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.ent-hub-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-2, #f4f2ec);
+}
+
+.ent-hub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.ent-hub-pill:hover {
+  color: var(--text-heading);
+}
+
+.ent-hub-pill-active {
+  background: var(--surface-1, #ffffff);
+  color: var(--text-heading);
+  font-weight: 650;
+  box-shadow: 0 1px 3px rgba(24, 23, 21, 0.06);
+}
+
+.ent-hub-subbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ent-connect-pill {
+  height: 26px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 7px;
+  background: var(--accent, #181715);
+  color: var(--accent-fg, #ffffff);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ent-connect-pill:hover {
+  background: var(--accent-hover, #2c2a27);
+}

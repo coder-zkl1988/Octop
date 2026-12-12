@@ -128,6 +128,8 @@ import {
 import { setPendingAttachKnowledgeBaseId } from "../Chat/utils/pendingAttachKnowledgeBase";
 import skillStyles from "../Agent/Skills/index.module.less";
 import { KnowledgeBaseAvatar } from "./knowledgeIcons";
+import { isEnterpriseDesktopShell } from "../../utils/enterpriseShell";
+import EnterpriseLibraryView from "./EnterpriseLibraryView";
 import {
   buildKnowledgeFileTree,
   buildKnowledgeMoveTree,
@@ -293,6 +295,29 @@ function ReadinessRow({
 }
 
 export default function KnowledgeBasesPage() {
+  const enterpriseShell = isEnterpriseDesktopShell();
+  const [classicMode, setClassicMode] = useState(false);
+
+  if (enterpriseShell && !classicMode) {
+    return (
+      <EnterpriseLibraryView onSwitchToClassic={() => setClassicMode(true)} />
+    );
+  }
+
+  return (
+    <ClassicKnowledgeBasesPage
+      onBackToLibrary={
+        enterpriseShell ? () => setClassicMode(false) : undefined
+      }
+    />
+  );
+}
+
+function ClassicKnowledgeBasesPage({
+  onBackToLibrary,
+}: {
+  onBackToLibrary?: () => void;
+}) {
   const { t } = useTranslation();
   const { modal, message } = App.useApp();
   const navigate = useNavigate();
@@ -2332,11 +2357,18 @@ export default function KnowledgeBasesPage() {
       subtitle={t("knowledgeBases.subtitle")}
       fill
       actions={
-        canConfigureKb ? (
-          <Button icon={<Settings size={15} />} onClick={openSettings}>
-            {t("knowledgeBases.settingsTitle")}
-          </Button>
-        ) : undefined
+        <>
+          {onBackToLibrary ? (
+            <Button onClick={onBackToLibrary}>
+              {t("enterpriseShell.library.backToLibrary", "返回资料库视图")}
+            </Button>
+          ) : null}
+          {canConfigureKb ? (
+            <Button icon={<Settings size={15} />} onClick={openSettings}>
+              {t("knowledgeBases.settingsTitle")}
+            </Button>
+          ) : null}
+        </>
       }
     >
       {loading ? (

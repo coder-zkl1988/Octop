@@ -8893,5 +8893,220 @@
       "cloud": "Enterprise cloud",
       "forced": "Your enterprise keeps every expert's files in the enterprise cloud."
     }
+  },
+  "enterpriseShell": {
+    "nav": {
+      "newTask": "New task",
+      "library": "Library",
+      "capabilityHub": "Experts · Skills · Connectors"
+    },
+    "hub": {
+      "experts": "Experts",
+      "skills": "Skills",
+      "connectors": "Connectors",
+      "summon": "Summon",
+      "summonAgain": "Summon again",
+      "version": "Version",
+      "skillsCount": "Skills",
+      "installsCount": "Installs",
+      "downloadsCount": "Downloads",
+      "expertHelps": "How this expert helps",
+      "discoverSkills": "Discover"
+    },
+    "cron": {
+      "newBtn": "New",
+      "emptyTitle": "No scheduled tasks yet",
+      "tryTemplates": "Try these popular tasks",
+      "filterAll": "All",
+      "filterActive": "Active",
+      "filterPaused": "Paused",
+      "createTitle": "New scheduled task",
+      "namePlaceholder": "Enter task name",
+      "promptPlaceholder": "Describe what you want Tabby to run on a schedule…",
+      "defaultPerm": "Default permissions",
+      "fullAccess": "Allow full access",
+      "repeat": "Repeat:",
+      "repeatDaily": "Daily",
+      "repeatWeekdays": "Weekdays",
+      "repeatWeekly": "Every Monday",
+      "repeatHourly": "Hourly",
+      "repeatCustom": "Custom Cron",
+      "time": "Time:",
+      "threadMode": "Thread:",
+      "freshThread": "New thread",
+      "reuseThread": "Reuse thread",
+      "mobileNotifyHint": "How to get phone notifications?",
+      "advancedOptions": "Advanced",
+      "templates": {
+        "aiNews": {
+          "title": "Daily AI news digest",
+          "desc": "Track today's top AI developments with key takeaways and sources",
+          "prompt": "Summarize the top 5 AI & LLM developments today with key impact and source links."
+        },
+        "english": {
+          "title": "5 daily English words",
+          "desc": "Learn 5 practical workplace words with phonetics and examples",
+          "prompt": "Recommend 5 useful workplace English words with meanings, phonetics, examples, and a memory tip."
+        },
+        "weekly": {
+          "title": "Weekly status report",
+          "desc": "Compile weekly progress and blockers into a structured draft every Friday",
+          "prompt": "Summarize this week's accomplishments, next week's plan, and any blockers in a clear weekly report."
+        },
+        "meeting": {
+          "title": "Pre-meeting prep reminder",
+          "desc": "Review today's meeting agenda, goals, and open items each morning",
+          "prompt": "Help me organize today's key meeting agenda, prep materials, and decisions needed."
+        },
+        "why": {
+          "title": "Daily curiosity question",
+          "desc": "Explore one fascinating cross-disciplinary question every day",
+          "prompt": "Share one intriguing cross-disciplinary question and explain the core insight clearly and concisely."
+        },
+        "competitor": {
+          "title": "Industry & competitor watch",
+          "desc": "Monitor notable launches and updates across AI productivity tools",
+          "prompt": "Search this week's notable product releases and updates in AI productivity and enterprise software."
+        }
+      }
+    },
+    "library": {
+      "classicManage": "Switch to advanced manager (embeddings / graph / permissions)",
+      "backToLibrary": "Back to Library view",
+      "searchPlaceholder": "Search spaces or documents",
+      "newDoc": "New document",
+      "uploadFile": "Upload file",
+      "newSpace": "New space",
+      "myMaterials": "My library",
+      "teamSpaces": "Team spaces",
+      "createMySpace": "Create first space",
+      "createTeamSpace": "Create first team space",
+      "noDocs": "No documents yet",
+      "footerStats": "{{spaces}} spaces · {{docs}} documents",
+      "askWithTabby": "Ask Tabby with this library",
+      "askDocPrompt": "Using library document \"{{name}}\", help me analyze: ",
+      "welcomeTitle": "Work with Tabby in the Library",
+      "welcomeDesc": "Keep documents, playbooks, and session artifacts in your Library so Tabby can read, reference, and continue refining them across tasks.",
+      "editorPlaceholder": "Write in Markdown…",
+      "wordCount": "{{count}} chars",
+      "spaceNamePlaceholder": "Enter space name",
+      "docNamePlaceholder": "Enter document title (.md)",
+      "uploadDone": "Uploaded",
+      "uploadFailed": "Upload failed",
+      "unsavedTitle": "Discard unsaved changes?",
+      "unsavedDesc": "Your current edits have not been saved. Switching documents will discard them."
+    },
+    "sidebar": {
+      "recent": "Recent",
+      "groups": "Groups",
+      "noTasks": "No tasks yet",
+      "waiting": "Action needed",
+      "filterTasks": "Filter tasks"
+    },
+    "account": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "welcome": {
+      "heading": "Tabby, here to help",
+      "pills": {
+        "doc": "Draft doc",
+        "data": "Analyze data",
+        "ppt": "Make slides",
+        "research": "Deep research",
+        "summary": "Weekly report"
+      },
+      "prompts": {
+        "doc": "Help me draft a well-structured document about: ",
+        "data": "Analyze this data and summarize key findings with chart suggestions: ",
+        "ppt": "Plan and create a slide deck outline and page copy for: ",
+        "research": "Run in-depth research with cited sources on: ",
+        "summary": "Turn these updates into a concise executive weekly report: "
+      }
+    },
+    "composer": {
+      "placeholder": "What can I help you with today? @ to add context, / for skills & commands"
+    },
+    "chat": {
+      "remoteChannelTooltip": "Configure remote messaging channels for this expert"
+    },
+    "dock": {
+      "newTab": "New tab",
+      "openBrowser": "Open browser",
+      "openFolder": "Browse folder",
+      "openTerminal": "Open terminal",
+      "openPhone": "Connect phone",
+      "openDesktop": "Remote desktop"
+    },
+    "settings": {
+      "searchPlaceholder": "Search settings",
+      "noMatch": "No matching settings",
+      "selectExpert": "Select expert",
+      "targetExpert": "Target expert",
+      "styleAndPersona": "Persona & style",
+      "personalizationExpertHint": "Persona, style, and skill settings apply to the selected expert",
+      "memoryExpertHint": "Inspect and manage long-term memory for the selected expert",
+      "agentsExpertHint": "Manage subagents, tool permissions, and plugins for the selected expert",
+      "channelsExpertTitle": "Expert for remote channels",
+      "channelsExpertHint": "Connect WeChat, Feishu, DingTalk, Slack, and more to command the selected expert remotely",
+      "connectChannel": "Connect",
+      "groups": {
+        "settings": "Settings",
+        "features": "Features",
+        "security": "Data & security"
+      },
+      "sections": {
+        "general": "General",
+        "account": "Account & quota",
+        "shortcuts": "Shortcuts",
+        "personalization": "Personalization",
+        "memory": "Memory",
+        "agents": "Agents",
+        "models": "Models",
+        "channels": "Remote channels",
+        "devices": "Devices",
+        "chatStream": "Chat stream",
+        "data": "Data management",
+        "security": "Security",
+        "about": "About & updates"
+      },
+      "general": {
+        "basicGroup": "General",
+        "desktopGroup": "Desktop runtime",
+        "appearanceDesc": "Choose Light, Dark, or match your system appearance",
+        "preventSleep": "Prevent sleep while running",
+        "preventSleepDesc": "Keep this computer awake while Tabby runs tasks",
+        "launchAtLogin": "Launch at login",
+        "launchAtLoginDesc": "Automatically start Tabby when you sign in",
+        "keepBackground": "Keep running in background",
+        "keepBackgroundDesc": "Minimize to tray so remote channels and schedules stay online"
+      },
+      "chatStream": {
+        "group": "Basics",
+        "processStyle": "Process display",
+        "processStyleDesc": "Choose whether thinking and tool steps expand or collapse by default",
+        "compact": "Compact (collapsed)",
+        "detailed": "Detailed (expanded)",
+        "collapseTeam": "Collapse team steps by default",
+        "collapseTeamDesc": "Keep multi-agent intermediate steps folded to highlight outcomes"
+      },
+      "shortcuts": {
+        "openSettings": "Open settings",
+        "toggleNav": "Toggle sidebar",
+        "sendMessage": "Send message",
+        "newLine": "Insert newline",
+        "slashTrigger": "Skills & commands",
+        "mentionTrigger": "Add context / files"
+      },
+      "agentsTabs": {
+        "subagents": "Subagents",
+        "tools": "Tools",
+        "plugins": "Plugins"
+      },
+      "devicesTabs": {
+        "cloud": "Cloud hosts"
+      }
+    }
   }
 }
