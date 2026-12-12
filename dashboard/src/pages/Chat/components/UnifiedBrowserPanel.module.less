@@ -1,0 +1,394 @@
+.root {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-canvas, #ffffff);
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-canvas, #ffffff);
+  flex-shrink: 0;
+}
+
+.modeSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-2, #f4f2ec);
+  flex-shrink: 0;
+}
+
+.modeBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+
+  &:hover {
+    color: var(--text-heading);
+  }
+}
+
+.modeBtnActive {
+  background: var(--surface-1, #ffffff);
+  color: var(--text-heading);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 23, 21, 0.06);
+}
+
+.navBtns,
+.rightBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--surface-2, #f4f2ec);
+    color: var(--text-heading);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.addressForm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.addressInput {
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--surface-2, #f4f2ec);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  outline: none;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+
+  &::placeholder {
+    color: var(--text-placeholder);
+  }
+
+  &:focus {
+    background: var(--surface-1, #ffffff);
+    border-color: var(--border-hover);
+  }
+}
+
+.inspectBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 7px;
+  background: var(--surface-2, #f4f2ec);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--surface-3, #e8e5dc);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.inspectBtnActive {
+  background: #ee5c2a;
+  color: #ffffff;
+
+  &:hover:not(:disabled) {
+    background: #d94f20;
+    color: #ffffff;
+  }
+}
+
+.cloudHint {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pane {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.inspectBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  background: color-mix(in srgb, #ee5c2a 10%, var(--surface-canvas, #ffffff));
+  border-bottom: 1px solid color-mix(in srgb, #ee5c2a 22%, transparent);
+  color: var(--text-heading);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.inspectExitBtn {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: #ee5c2a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #d94f20;
+  }
+}
+
+.errorBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: color-mix(in srgb, #ef4444 9%, var(--surface-canvas, #ffffff));
+  border-bottom: 1px solid color-mix(in srgb, #ef4444 20%, transparent);
+  color: var(--color-error, #dc2626);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.errorText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.retryBtn {
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--color-error, #dc2626) 14%, transparent);
+  color: var(--color-error, #dc2626);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dismissErrorBtn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-error, #dc2626);
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(
+      in srgb,
+      var(--color-error, #dc2626) 14%,
+      transparent
+    );
+  }
+}
+
+.nativeViewport {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-canvas, #ffffff);
+}
+
+.landing {
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.landingIcon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--surface-2, #f4f2ec);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.landingTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text-heading);
+}
+
+.landingDesc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.landingForm {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.landingInput {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-1, #ffffff);
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+
+  &:focus {
+    border-color: var(--border-hover);
+  }
+}
+
+.landingGoBtn {
+  height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 9px;
+  background: var(--accent, #181715);
+  color: var(--accent-fg, #ffffff);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover, #2c2a27);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.quickPills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.quickPill {
+  height: 28px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 999px;
+  background: var(--surface-2, #f4f2ec);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+
+  &:hover {
+    background: var(--surface-3, #e8e5dc);
+    color: var(--text-heading);
+  }
+}
+
+.overlayPaused {
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+}

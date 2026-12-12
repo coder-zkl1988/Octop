@@ -70,6 +70,7 @@ import styles from "../index.module.less";
 export interface ChatInputHandle {
   setPrefillText: (text: string) => void;
   setPrefillComposer: (text: string, attachments?: ChatAttachment[]) => void;
+  appendPickedElement: (snippet: string, files?: File[]) => void;
   focusComposer: () => void;
 }
 
@@ -303,6 +304,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       dragOver,
       fileInputRef,
       folderInputRef,
+      processFiles,
       handleFileSelect,
       handleFolderSelect,
       handleFileChange,
@@ -357,6 +359,24 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
             }
           }, 50);
         },
+        appendPickedElement: (snippet: string, files?: File[]) => {
+          userHasEditedRef.current = true;
+          ignoreInitialTextRef.current = null;
+          setText((prev) => {
+            const base = prev.trimEnd();
+            return base ? `${base}\n\n${snippet}` : snippet;
+          });
+          if (files && files.length > 0) {
+            void processFiles(files);
+          }
+          setTimeout(() => {
+            const el = textareaRef.current;
+            if (el) {
+              el.focus();
+              el.setSelectionRange(el.value.length, el.value.length);
+            }
+          }, 50);
+        },
         focusComposer: () => {
           const el = textareaRef.current;
           if (!el) return;
@@ -364,7 +384,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
           el.setSelectionRange(el.value.length, el.value.length);
         },
       }),
-      [clearAttachments, restoreAttachments],
+      [clearAttachments, processFiles, restoreAttachments],
     );
 
     // When the parent passes a non-empty initialText after mount (e.g. navigated

@@ -71,8 +71,73 @@ export interface DesktopSessionBridge {
   revoke(accessToken: string): Promise<boolean>;
 }
 
+export interface DesktopEmbeddedBrowserBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface DesktopEmbeddedBrowserState {
+  url: string;
+  title: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  isLoading: boolean;
+  inspecting: boolean;
+  visible: boolean;
+  error: string | null;
+}
+
+export interface DesktopEmbeddedBrowserFrameworkInfo {
+  kind: "react" | "vue";
+  componentName?: string;
+  sourceFile?: string;
+  sourceLine?: number;
+}
+
+export interface DesktopEmbeddedBrowserPickedElement {
+  pageUrl: string;
+  pageTitle: string;
+  tagName: string;
+  id: string | null;
+  className: string | null;
+  selector: string;
+  domPath: string;
+  text: string;
+  outerHtml: string;
+  rect: { x: number; y: number; width: number; height: number };
+  styles: Record<string, string>;
+  framework?: DesktopEmbeddedBrowserFrameworkInfo | null;
+  screenshotDataUrl?: string | null;
+}
+
+export interface DesktopEmbeddedBrowserBridge {
+  show(opts: {
+    bounds: DesktopEmbeddedBrowserBounds;
+    url?: string;
+  }): Promise<DesktopEmbeddedBrowserState>;
+  hide(): void;
+  setBounds(bounds: DesktopEmbeddedBrowserBounds): void;
+  navigate(url: string): Promise<DesktopEmbeddedBrowserState>;
+  back(): Promise<DesktopEmbeddedBrowserState>;
+  forward(): Promise<DesktopEmbeddedBrowserState>;
+  reload(): Promise<DesktopEmbeddedBrowserState>;
+  stop(): Promise<DesktopEmbeddedBrowserState>;
+  openExternal(): Promise<void>;
+  openDevTools(): Promise<void>;
+  setInspectMode(enabled: boolean): Promise<DesktopEmbeddedBrowserState>;
+  getState(): Promise<DesktopEmbeddedBrowserState>;
+  destroy(): Promise<void>;
+  onState(callback: (state: DesktopEmbeddedBrowserState) => void): () => void;
+  onElementPicked(
+    callback: (element: DesktopEmbeddedBrowserPickedElement) => void,
+  ): () => void;
+}
+
 export interface OctopDesktopBridge {
   session?: DesktopSessionBridge;
+  embeddedBrowser?: DesktopEmbeddedBrowserBridge;
   /**
    * Where to dial WebSockets (§5.2). Absent on an older shell, and null when the
    * relay could not bind — both mean "derive the address from the page origin".
@@ -149,4 +214,8 @@ export function isLinuxDesktopShell(
 
 export function getDesktopBridge(): OctopDesktopBridge | null {
   return isDesktopShell() ? window.octopDesktop! : null;
+}
+
+export function getEmbeddedBrowserBridge(): DesktopEmbeddedBrowserBridge | null {
+  return getDesktopBridge()?.embeddedBrowser ?? null;
 }

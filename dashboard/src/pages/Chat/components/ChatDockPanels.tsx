@@ -2,9 +2,11 @@ import cx from "classnames";
 
 import type { PanelMode } from "../../../components/BrowserWorkspace";
 import type { DisplayEnvironment } from "../../../api/types/browser";
+import type { DesktopEmbeddedBrowserPickedElement } from "../../../utils/desktopBridge";
 import type { DockTab, DockTabId } from "../hooks/useChatDockPanel";
 import styles from "../index.module.less";
 import ChatDockPanel, { type ChatDockAddTabHandlers } from "./ChatDockPanel";
+import type { BrowserEngineMode } from "./UnifiedBrowserPanel";
 
 interface ChatDockPanelsProps {
   isMobile: boolean;
@@ -22,6 +24,11 @@ interface ChatDockPanelsProps {
   onOpenFile: (path: string, agentId?: string | null) => void;
   onOpenGitHistory?: () => void;
   browserEnvironment: DisplayEnvironment;
+  browserEngineMode?: BrowserEngineMode;
+  onBrowserEngineModeChange?: (mode: BrowserEngineMode) => void;
+  onBrowserElementPicked?: (
+    element: DesktopEmbeddedBrowserPickedElement,
+  ) => void;
   bridgeConnectionId?: string | null;
   threadId?: string | null;
   isStreamingTurn?: boolean;
@@ -60,6 +67,9 @@ export default function ChatDockPanels({
   onOpenFile,
   onOpenGitHistory,
   browserEnvironment,
+  browserEngineMode,
+  onBrowserEngineModeChange,
+  onBrowserElementPicked,
   bridgeConnectionId = null,
   threadId = null,
   isStreamingTurn = false,
@@ -100,6 +110,9 @@ export default function ChatDockPanels({
       onOpenFile={onOpenFile}
       onOpenGitHistory={onOpenGitHistory}
       browserEnvironment={browserEnvironment}
+      browserEngineMode={browserEngineMode}
+      onBrowserEngineModeChange={onBrowserEngineModeChange}
+      onBrowserElementPicked={onBrowserElementPicked}
       bridgeConnectionId={bridgeConnectionId}
       threadId={threadId}
       isStreamingTurn={isStreamingTurn}

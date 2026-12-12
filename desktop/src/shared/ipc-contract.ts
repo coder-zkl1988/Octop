@@ -57,6 +57,47 @@ export interface WindowChromeTheme {
   scheme?: "system" | "light" | "dark";
 }
 
+export interface EmbeddedBrowserBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface EmbeddedBrowserState {
+  url: string;
+  title: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  isLoading: boolean;
+  inspecting: boolean;
+  visible: boolean;
+  error: string | null;
+}
+
+export interface EmbeddedBrowserElementFrameworkInfo {
+  kind: "react" | "vue";
+  componentName?: string;
+  sourceFile?: string;
+  sourceLine?: number;
+}
+
+export interface EmbeddedBrowserPickedElement {
+  pageUrl: string;
+  pageTitle: string;
+  tagName: string;
+  id: string | null;
+  className: string | null;
+  selector: string;
+  domPath: string;
+  text: string;
+  outerHtml: string;
+  rect: { x: number; y: number; width: number; height: number };
+  styles: Record<string, string>;
+  framework?: EmbeddedBrowserElementFrameworkInfo | null;
+  screenshotDataUrl?: string | null;
+}
+
 export const IPC_CHANNELS = {
   getPlatformInfo: "octop:get-platform-info",
   openDirectoryPicker: "octop:open-directory-picker",
@@ -81,4 +122,19 @@ export const IPC_CHANNELS = {
   sessionRegister: "octop:session:register",
   sessionRenew: "octop:session:renew",
   sessionRevoke: "octop:session:revoke",
+  embeddedBrowserShow: "octop:embedded-browser:show",
+  embeddedBrowserHide: "octop:embedded-browser:hide",
+  embeddedBrowserSetBounds: "octop:embedded-browser:set-bounds",
+  embeddedBrowserNavigate: "octop:embedded-browser:navigate",
+  embeddedBrowserBack: "octop:embedded-browser:back",
+  embeddedBrowserForward: "octop:embedded-browser:forward",
+  embeddedBrowserReload: "octop:embedded-browser:reload",
+  embeddedBrowserStop: "octop:embedded-browser:stop",
+  embeddedBrowserOpenExternal: "octop:embedded-browser:open-external",
+  embeddedBrowserOpenDevTools: "octop:embedded-browser:open-devtools",
+  embeddedBrowserSetInspectMode: "octop:embedded-browser:set-inspect-mode",
+  embeddedBrowserGetState: "octop:embedded-browser:get-state",
+  embeddedBrowserDestroy: "octop:embedded-browser:destroy",
+  embeddedBrowserState: "octop:embedded-browser:state",
+  embeddedBrowserElementPicked: "octop:embedded-browser:element-picked",
 } as const;

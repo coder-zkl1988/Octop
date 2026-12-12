@@ -23,6 +23,8 @@ import { pathToFileURL } from "node:url";
 import {
   IPC_CHANNELS,
   type ClientSettings,
+  type EmbeddedBrowserBounds,
+  type EmbeddedBrowserState,
   type IssuedSession,
   type PlatformInfo,
   type UpdateCheckResult,
@@ -82,6 +84,7 @@ import {
 } from "./windows/app-menu";
 import { createEarlyWindow } from "./windows/early-window";
 import { createMainWindow, installDashboardGuards } from "./windows/main-window";
+import { EmbeddedBrowserManager } from "./windows/embedded-browser";
 import type { EarlyWindow } from "./windows/early-window";
 import { isWindowOnScreen, presentWindows, shouldKeepWindowOnClose } from "./windows/present";
 import {
@@ -120,6 +123,7 @@ interface PortableManifestFile {
 }
 
 let supervisor: SidecarSupervisor | null = null;
+const embeddedBrowser = new EmbeddedBrowserManager();
 let settingsStore: ClientSettingsStore;
 let applySystemSettings: SystemSettingsApplier = () => {};
 // §7 accounts: renews the Dashboard session without a password. Registered by
@@ -538,6 +542,81 @@ function registerIpcHandlers(): void {
     if (parsed.scheme && settingsStore.load().themeBackground !== parsed.scheme) {
       settingsStore.save({ themeBackground: parsed.scheme });
     }
+  });
+
+  // Native embedded browser (WebContentsView) in the chat right dock.
+  const emptyEmbeddedState = (): EmbeddedBrowserState => ({
+    url: "",
+    title: "",
+    canGoBack: false,
+    canGoForward: false,
+    isLoading: false,
+    inspecting: false,
+    visible: false,
+    error: null,
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.embeddedBrowserShow,
+    (event, opts: { bounds?: EmbeddedBrowserBounds; url?: string } | undefined) => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (!win) return emptyEmbeddedState();
+      return embeddedBrowser.show(
+        win,
+        opts?.bounds ?? { x: 0, y: 0, width: 0, height: 0 },
+        typeof opts?.url === "string" ? opts.url : undefined,
+      );
+    },
+  );
+  ipcMain.on(IPC_CHANNELS.embeddedBrowserHide, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) embeddedBrowser.hide(win);
+  });
+  ipcMain.on(IPC_CHANNELS.embeddedBrowserSetBounds, (event, bounds: EmbeddedBrowserBounds) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) embeddedBrowser.setBounds(win, bounds);
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserNavigate, (event, url: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || typeof url !== "string") return emptyEmbeddedState();
+    return embeddedBrowser.navigate(win, url);
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserBack, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return win ? embeddedBrowser.back(win) : emptyEmbeddedState();
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserForward, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return win ? embeddedBrowser.forward(win) : emptyEmbeddedState();
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserReload, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return win ? embeddedBrowser.reload(win) : emptyEmbeddedState();
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserStop, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return win ? embeddedBrowser.stop(win) : emptyEmbeddedState();
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserOpenExternal, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) embeddedBrowser.openExternal(win);
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserOpenDevTools, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) embeddedBrowser.openDevTools(win);
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserSetInspectMode, (event, enabled: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) return emptyEmbeddedState();
+    return embeddedBrowser.setInspectMode(win, Boolean(enabled));
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserGetState, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return win ? embeddedBrowser.getState(win) : emptyEmbeddedState();
+  });
+  ipcMain.handle(IPC_CHANNELS.embeddedBrowserDestroy, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) embeddedBrowser.destroy(win);
   });
 }
 
@@ -1106,6 +1185,7 @@ app.on("activate", () => {
 
 app.on("before-quit", (event) => {
   if (quitting) return;
+  embeddedBrowser.destroyAll();
   destroySystemTray();
   const sidecar = supervisor;
   const relay = wsRelay;

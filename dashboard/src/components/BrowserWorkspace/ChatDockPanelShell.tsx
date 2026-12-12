@@ -189,6 +189,7 @@ const ChatDockPanelShell: React.FC<ChatDockPanelShellProps> = ({
     setIsPopupDragging(false);
     setIsPopupResizing(false);
     setPopupFullscreen(false);
+    panelRef.current?.removeAttribute("data-dock-dragging");
     if (prev === "popup") {
       clearWhenLeavingPopup(panelRef.current, styleRef.current);
     }
@@ -265,6 +266,7 @@ const ChatDockPanelShell: React.FC<ChatDockPanelShellProps> = ({
       };
       pendingPosRef.current = origin;
       setIsPopupDragging(true);
+      panel.setAttribute("data-dock-dragging", "1");
 
       beginPointerDragSession({
         pointerId: e.pointerId,
@@ -295,6 +297,7 @@ const ChatDockPanelShell: React.FC<ChatDockPanelShellProps> = ({
           popupDragRef.current = null;
           suppressMaskCloseRef.current = true;
           setIsPopupDragging(false);
+          panelRef.current?.removeAttribute("data-dock-dragging");
           if (finalPos) setPopupPos(finalPos);
           window.setTimeout(() => {
             suppressMaskCloseRef.current = false;

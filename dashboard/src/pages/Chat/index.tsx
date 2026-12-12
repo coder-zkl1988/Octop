@@ -91,6 +91,10 @@ import {
 } from "../../context/AgentContext";
 import { useLayoutMode } from "../../context/LayoutModeContext";
 import { isEnterpriseDesktopShell } from "../../utils/enterpriseShell";
+import {
+  getEmbeddedBrowserBridge,
+  type DesktopEmbeddedBrowserPickedElement,
+} from "../../utils/desktopBridge";
 import { useBrowserSessionState } from "../../hooks/useBrowserSessionState";
 import { prefetchVoiceConfig } from "../../hooks/useVoiceConfig";
 import {
@@ -102,6 +106,11 @@ import { isRemoteShadowAgent } from "../../utils/remoteExpert";
 import { isTeamAgent, teamMemberChatOption } from "../../utils/teamAgent";
 import ChatDockPanels from "./components/ChatDockPanels";
 import type { ChatDockAddTabHandlers } from "./components/ChatDockPanel";
+import type { BrowserEngineMode } from "./components/UnifiedBrowserPanel";
+import {
+  dataUrlToPngFile,
+  formatPickedElementPrompt,
+} from "./utils/formatPickedElement";
 import { ChatFilePreviewProvider } from "./ChatFilePreviewContext";
 import { ChatAgentProfileProvider } from "./ChatAgentProfileContext";
 import {
@@ -489,10 +498,21 @@ function ChatPageInner() {
   } = useChatDockPanel(isMobile, resolvedAgentId);
 
   const chromeCheckInFlightRef = useRef(false);
+  const hasEmbeddedBrowser = Boolean(getEmbeddedBrowserBridge());
   const bridgeConnectionId =
     activeAgent?.bridge && activeAgent.bridge_connection_id
       ? activeAgent.bridge_connection_id
       : null;
+  const [browserEngineMode, setBrowserEngineMode] = useState<BrowserEngineMode>(
+    () => (hasEmbeddedBrowser && !bridgeConnectionId ? "local" : "cloud"),
+  );
+
+  // Bridge remote experts run Chrome on the remote peer — switch to cloud view automatically.
+  useEffect(() => {
+    if (bridgeConnectionId) {
+      setBrowserEngineMode("cloud");
+    }
+  }, [bridgeConnectionId]);
   const ensureChromeThen = useCallback(
     async (then: () => void) => {
       // A live session means Chrome is already running — skip the probe.
@@ -553,12 +573,95 @@ function ChatPageInner() {
   );
 
   const handleToggleBrowserPanel = useCallback(() => {
-    void ensureChromeThen(toggleBrowserPanel);
-  }, [ensureChromeThen, toggleBrowserPanel]);
+    if (browserSessionId) {
+      // Active AI browser session: if the dock is already open on the local
+      // browser, switch to Cloud instead of toggling the dock closed.
+      if (
+        dockOpen &&
+        activeTabId === "browser" &&
+        browserEngineMode === "local"
+      ) {
+        void ensureChromeThen(() => setBrowserEngineMode("cloud"));
+        return;
+      }
+      void ensureChromeThen(() => {
+        setBrowserEngineMode("cloud");
+        toggleBrowserPanel();
+      });
+      return;
+    }
+    if (!hasEmbeddedBrowser || bridgeConnectionId) {
+      void ensureChromeThen(() => {
+        setBrowserEngineMode("cloud");
+        toggleBrowserPanel();
+      });
+      return;
+    }
+    toggleBrowserPanel();
+  }, [
+    activeTabId,
+    bridgeConnectionId,
+    browserEngineMode,
+    browserSessionId,
+    dockOpen,
+    ensureChromeThen,
+    hasEmbeddedBrowser,
+    toggleBrowserPanel,
+  ]);
 
   const handleOpenBrowserTab = useCallback(() => {
-    void ensureChromeThen(openBrowserTab);
+    if (hasEmbeddedBrowser && !bridgeConnectionId) {
+      openBrowserTab();
+      return;
+    }
+    void ensureChromeThen(() => {
+      setBrowserEngineMode("cloud");
+      openBrowserTab();
+    });
+  }, [
+    bridgeConnectionId,
+    ensureChromeThen,
+    hasEmbeddedBrowser,
+    openBrowserTab,
+  ]);
+
+  const handleOpenCloudBrowserTab = useCallback(() => {
+    void ensureChromeThen(() => {
+      setBrowserEngineMode("cloud");
+      openBrowserTab();
+    });
   }, [ensureChromeThen, openBrowserTab]);
+
+  const handleBrowserEngineModeChange = useCallback(
+    (next: BrowserEngineMode) => {
+      if (next === "local") {
+        setBrowserEngineMode("local");
+        return;
+      }
+      void ensureChromeThen(() => setBrowserEngineMode("cloud"));
+    },
+    [ensureChromeThen],
+  );
+
+  const handleBrowserElementPicked = useCallback(
+    (element: DesktopEmbeddedBrowserPickedElement) => {
+      const snippet = formatPickedElementPrompt(element, t);
+      const screenshotFile = element.screenshotDataUrl
+        ? dataUrlToPngFile(element.screenshotDataUrl)
+        : null;
+      chatInputRef.current?.appendPickedElement(
+        snippet,
+        screenshotFile ? [screenshotFile] : undefined,
+      );
+      antMessage.success(
+        t(
+          "enterpriseShell.browser.pickedToast",
+          "已将元素标注与截图填入输入框",
+        ),
+      );
+    },
+    [t],
+  );
 
   const dockAddTab = useMemo((): ChatDockAddTabHandlers => {
     const handlers: ChatDockAddTabHandlers = {
@@ -1835,7 +1938,7 @@ function ChatPageInner() {
                       onHitlDecision={handleHitlDecision}
                       onTurnRailVisibilityChange={setTurnRailVisible}
                       onOpenBrowser={
-                        hasBrowserTool ? openBrowserTab : undefined
+                        hasBrowserTool ? handleOpenCloudBrowserTab : undefined
                       }
                       onEditFile={sharedExpertViewer ? undefined : openFileList}
                     />
@@ -2222,6 +2325,9 @@ function ChatPageInner() {
             onOpenFile={openFileAt}
             onOpenGitHistory={openGitHistoryTab}
             browserEnvironment={browserEnvironment}
+            browserEngineMode={browserEngineMode}
+            onBrowserEngineModeChange={handleBrowserEngineModeChange}
+            onBrowserElementPicked={handleBrowserElementPicked}
             bridgeConnectionId={bridgeConnectionId}
             threadId={activeThreadId}
             isStreamingTurn={isStreaming}

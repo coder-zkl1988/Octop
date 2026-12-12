@@ -28,15 +28,17 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
-import BrowserWorkspace, {
-  type PanelMode,
-} from "../../../components/BrowserWorkspace";
+import type { PanelMode } from "../../../components/BrowserWorkspace";
 import ChatDockPanelShell, {
   CHAT_DOCK_POPUP_MENU_Z,
 } from "../../../components/BrowserWorkspace/ChatDockPanelShell";
 import type { DisplayEnvironment } from "../../../api/types/browser";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { resolveBrowserProfile } from "../../../utils/browserProfile";
+import {
+  getEmbeddedBrowserBridge,
+  type DesktopEmbeddedBrowserPickedElement,
+} from "../../../utils/desktopBridge";
 import type { DockTab, DockTabId } from "../hooks/useChatDockPanel";
 import { dockFileBasename } from "../utils/dockFilePath";
 import styles from "../index.module.less";
@@ -50,6 +52,9 @@ import KnowledgeCitationPanelContent from "./KnowledgeCitationPanelContent";
 import ChatDockToolUiContent from "./ChatDockToolUiContent";
 import ChatDockLauncherContent from "./ChatDockLauncherContent";
 import ChatDockPhoneContent from "./ChatDockPhoneContent";
+import UnifiedBrowserPanel, {
+  type BrowserEngineMode,
+} from "./UnifiedBrowserPanel";
 
 const TerminalPage = lazy(() => import("../../Control/Terminal"));
 const DesktopPanel = lazy(
@@ -95,6 +100,12 @@ interface ChatDockPanelProps {
   /** Open the commit graph tab from the git panel tools card. */
   onOpenGitHistory?: () => void;
   browserEnvironment?: DisplayEnvironment;
+  /** Active browser tab engine in Electron desktop: native local vs cloud/AI streaming. */
+  browserEngineMode?: BrowserEngineMode;
+  onBrowserEngineModeChange?: (mode: BrowserEngineMode) => void;
+  onBrowserElementPicked?: (
+    element: DesktopEmbeddedBrowserPickedElement,
+  ) => void;
   /** When set, Chat dock browser talks to the peer harness via Bridge. */
   bridgeConnectionId?: string | null;
   threadId?: string | null;
@@ -158,7 +169,9 @@ const DockAddTabButton: React.FC<{
     if (addTab.onOpenBrowser) {
       next.push({
         key: "browser",
-        label: t("chat.remoteBrowserTitle", "远程浏览器"),
+        label: getEmbeddedBrowserBridge()
+          ? t("enterpriseShell.browser.tabTitle", "浏览器")
+          : t("chat.remoteBrowserTitle", "远程浏览器"),
         icon: <Globe size={14} />,
         extra: check("browser"),
       });
@@ -266,6 +279,9 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
   onOpenFile,
   onOpenGitHistory,
   browserEnvironment = "desktop",
+  browserEngineMode = "cloud",
+  onBrowserEngineModeChange,
+  onBrowserElementPicked,
   bridgeConnectionId = null,
   threadId = null,
   isStreamingTurn = false,
@@ -458,6 +474,7 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
     : resolveBrowserProfile(currentUser?.id);
   const activeTab =
     openTabs.find((tab) => tab.id === activeTabId) ?? openTabs[0] ?? null;
+  const browserVisible = surfaceVisible && activeTab?.kind === "browser";
   const terminalVisible = surfaceVisible && activeTab?.kind === "terminal";
   const phoneVisible = surfaceVisible && activeTab?.kind === "phone";
   const desktopVisible = surfaceVisible && activeTab?.kind === "desktop";
@@ -486,7 +503,11 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
             ) : tab.kind === "browser" ? (
               <>
                 <Globe size={16} strokeWidth={2} aria-hidden />
-                <span>{t("chat.remoteBrowserTitle", "远程浏览器")}</span>
+                <span>
+                  {getEmbeddedBrowserBridge()
+                    ? t("enterpriseShell.browser.tabTitle", "浏览器")
+                    : t("chat.remoteBrowserTitle", "远程浏览器")}
+                </span>
               </>
             ) : tab.kind === "terminal" ? (
               <>
@@ -772,13 +793,15 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
               display: activeTab?.kind === "browser" ? "flex" : "none",
             }}
           >
-            <BrowserWorkspace
+            <UnifiedBrowserPanel
+              engineMode={browserEngineMode}
+              onEngineModeChange={onBrowserEngineModeChange ?? (() => {})}
+              visible={browserVisible}
               sessionId={sessionId}
               environment={browserEnvironment}
               bridgeConnectionId={bridgeConnectionId}
-              hideHeaderRefresh
-              style={{ flex: 1, minHeight: 0 }}
               onRefreshReady={handleBrowserRefreshReady}
+              onElementPicked={onBrowserElementPicked}
             />
           </div>
         )}

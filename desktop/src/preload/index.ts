@@ -2,6 +2,9 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import {
   IPC_CHANNELS,
   type ClientSettings,
+  type EmbeddedBrowserBounds,
+  type EmbeddedBrowserPickedElement,
+  type EmbeddedBrowserState,
   type IssuedSession,
   type PlatformInfo,
   type UpdateCheckResult,
@@ -128,6 +131,53 @@ const bridge = {
     },
     revoke(accessToken: string): Promise<boolean> {
       return ipcRenderer.invoke(IPC_CHANNELS.sessionRevoke, accessToken);
+    },
+  },
+  embeddedBrowser: {
+    show(opts: { bounds: EmbeddedBrowserBounds; url?: string }): Promise<EmbeddedBrowserState> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserShow, opts);
+    },
+    hide(): void {
+      ipcRenderer.send(IPC_CHANNELS.embeddedBrowserHide);
+    },
+    setBounds(bounds: EmbeddedBrowserBounds): void {
+      ipcRenderer.send(IPC_CHANNELS.embeddedBrowserSetBounds, bounds);
+    },
+    navigate(url: string): Promise<EmbeddedBrowserState> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserNavigate, url);
+    },
+    back(): Promise<EmbeddedBrowserState> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserBack);
+    },
+    forward(): Promise<EmbeddedBrowserState> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserForward);
+    },
+    reload(): Promise<EmbeddedBrowserState> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserReload);
+    },
+    stop(): Promise<EmbeddedBrowserState> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserStop);
+    },
+    openExternal(): Promise<void> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserOpenExternal);
+    },
+    openDevTools(): Promise<void> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserOpenDevTools);
+    },
+    setInspectMode(enabled: boolean): Promise<EmbeddedBrowserState> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserSetInspectMode, enabled);
+    },
+    getState(): Promise<EmbeddedBrowserState> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserGetState);
+    },
+    destroy(): Promise<void> {
+      return ipcRenderer.invoke(IPC_CHANNELS.embeddedBrowserDestroy);
+    },
+    onState(callback: (state: EmbeddedBrowserState) => void): () => void {
+      return subscribe(IPC_CHANNELS.embeddedBrowserState, callback);
+    },
+    onElementPicked(callback: (element: EmbeddedBrowserPickedElement) => void): () => void {
+      return subscribe(IPC_CHANNELS.embeddedBrowserElementPicked, callback);
     },
   },
 } as const;
