@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -15,6 +16,7 @@ import {
   Input,
   List,
   Segmented,
+  Select,
   Spin,
   Switch,
   Tag,
@@ -78,6 +80,10 @@ import {
   SkillImportModal,
   type ZipImportSummary,
 } from "../Agent/Skills/components/SkillImportModal";
+import { useAgent } from "../../context/AgentContext";
+import { isEnterpriseDesktopShell } from "../../utils/enterpriseShell";
+import { ownedSoloExperts } from "../../utils/sharedExpert";
+import type { SkillInstallTarget } from "../Agent/Skills/components/skillInstallTarget";
 import SkillHubTab from "../Agent/Skills/components/SkillHubTab";
 import skillStyles from "../Agent/Skills/index.module.less";
 import type { ParsedZipSkill } from "../Agent/Skills/components/parseSkillZip";
@@ -151,6 +157,11 @@ function formatPackageCreator(
 export default function SkillPackagesPage() {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  const enterpriseShell = isEnterpriseDesktopShell();
+  const { agents, activeAgentId } = useAgent();
+  const soloExperts = useMemo(() => ownedSoloExperts(agents), [agents]);
+  const [entMode, setEntMode] = useState<"discover" | "packages">("discover");
+  const [entTargetKey, setEntTargetKey] = useState<string>("");
   const { viewMode, setViewMode, showCardView } = useCardTableView("card");
   const [packages, setPackages] = useState<SkillPackage[]>([]);
   const [selected, setSelected] = useState<SkillPackageDetail | null>(null);
@@ -659,13 +670,136 @@ export default function SkillPackagesPage() {
   const showListPanel = showListPane && (isMobile || !listPanelCollapsed);
   const showEmptyGuide = !loading && packages.length === 0;
 
+  const writablePackages = useMemo(
+    () => packages.filter((pkg) => canMutatePackage(pkg, user)),
+    [packages, user],
+  );
+  const entTargetOptions = useMemo(() => {
+    const opts: Array<{ value: string; label: string }> = [];
+    for (const agent of soloExperts) {
+      opts.push({
+        value: `agent:${agent.agent_id}`,
+        label: `${t("enterpriseShell.hub.experts", "专家")}：${
+          agent.name || agent.agent_id
+        }`,
+      });
+    }
+    for (const pkg of writablePackages) {
+      opts.push({
+        value: `package:${pkg.id}`,
+        label: `${t("skillPackages.title", "技能包")}：${pkg.name}`,
+      });
+    }
+    return opts;
+  }, [soloExperts, writablePackages, t]);
+
+  const effectiveEntTargetKey = useMemo(() => {
+    if (
+      entTargetKey &&
+      entTargetOptions.some((o) => o.value === entTargetKey)
+    ) {
+      return entTargetKey;
+    }
+    const activeOwned = soloExperts.find((a) => a.agent_id === activeAgentId);
+    if (activeOwned) return `agent:${activeOwned.agent_id}`;
+    return entTargetOptions[0]?.value ?? "";
+  }, [activeAgentId, entTargetKey, entTargetOptions, soloExperts]);
+
+  const entInstallTarget = useMemo<SkillInstallTarget>(() => {
+    if (effectiveEntTargetKey.startsWith("agent:")) {
+      return {
+        type: "agent",
+        agentId: effectiveEntTargetKey.slice("agent:".length),
+      };
+    }
+    if (effectiveEntTargetKey.startsWith("package:")) {
+      return {
+        type: "package",
+        packageId: effectiveEntTargetKey.slice("package:".length),
+      };
+    }
+    return { type: "browse" };
+  }, [effectiveEntTargetKey]);
+
   return (
     <PageShell
       title={t("skillPackages.title")}
       subtitle={isMobile ? undefined : t("skillPackages.subtitle")}
       fill
     >
-      {loading && packages.length === 0 ? (
+      {enterpriseShell && (
+        <div className="ent-hub-subbar">
+          <div className="ent-hub-pills" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={entMode === "discover"}
+              className={cx(
+                "ent-hub-pill",
+                entMode === "discover" && "ent-hub-pill-active",
+              )}
+              onClick={() => setEntMode("discover")}
+            >
+              <Store size={14} />
+              <span>
+                {t("enterpriseShell.hub.discoverSkills", "精选与发现")}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={entMode === "packages"}
+              className={cx(
+                "ent-hub-pill",
+                entMode === "packages" && "ent-hub-pill-active",
+              )}
+              onClick={() => setEntMode("packages")}
+            >
+              <LayoutGrid size={14} />
+              <span>
+                {t("skillPackages.title", "技能包")} ({packages.length})
+              </span>
+            </button>
+          </div>
+          <div className="ent-hub-subbar-actions">
+            {entMode === "discover" && entTargetOptions.length > 0 && (
+              <Select
+                size="middle"
+                popupMatchSelectWidth={false}
+                style={{ minWidth: 190 }}
+                value={effectiveEntTargetKey}
+                onChange={setEntTargetKey}
+                options={entTargetOptions}
+              />
+            )}
+            <Button
+              type="primary"
+              icon={<Plus size={14} />}
+              onClick={openCreatePackage}
+            >
+              {t("skillPackages.createPackage", "新建技能包")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {enterpriseShell && entMode === "discover" ? (
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: "auto",
+            paddingBottom: 20,
+          }}
+        >
+          <SkillHubTab
+            target={entInstallTarget}
+            onInstalled={() => {
+              if (selected) void refreshSelected();
+              void loadPackages({ silent: true });
+            }}
+          />
+        </div>
+      ) : loading && packages.length === 0 ? (
         <div className={styles.emptyLayout}>
           <div className={styles.centered}>
             <Spin />

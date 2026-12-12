@@ -1,15 +1,19 @@
 // dashboard/src/pages/Agent/Skills/components/SkillHubDetailDrawer.tsx
 import type { ReactNode } from "react";
-import { Drawer, Button, Tag, Empty } from "antd";
+import { Drawer, Button, Tag, Empty, Modal } from "antd";
 import {
   CircleCheck,
   Download,
   LayoutGrid,
+  List,
   RefreshCw,
   Star,
+  X,
   Zap,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { isEnterpriseDesktopShell } from "../../../../utils/enterpriseShell";
+import detailModalStyles from "../../../../components/EnterpriseCapabilityHubBar/EnterpriseDetailModal.module.less";
 
 export interface SkillHubSkill {
   slug: string;
@@ -117,6 +121,7 @@ export function SkillHubDetailDrawer({
   isInstalled,
 }: SkillHubDetailDrawerProps) {
   const { t } = useTranslation();
+  const enterpriseShell = isEnterpriseDesktopShell();
 
   if (!skill) return null;
 
@@ -125,6 +130,135 @@ export function SkillHubDetailDrawer({
     typeof skill.downloads === "number" ||
     typeof skill.installs === "number" ||
     typeof skill.stars === "number";
+
+  if (enterpriseShell) {
+    return (
+      <Modal
+        open={open}
+        onCancel={onClose}
+        footer={null}
+        closable={false}
+        centered
+        width={500}
+        destroyOnHidden
+        rootClassName={detailModalStyles.modalWrap}
+      >
+        <div className={detailModalStyles.inner}>
+          <div className={detailModalStyles.topRow}>
+            <div className={detailModalStyles.identity}>
+              <div className={detailModalStyles.avatarBox}>
+                {skill.iconUrl ? (
+                  <img
+                    src={skill.iconUrl}
+                    alt=""
+                    className={detailModalStyles.avatarImg}
+                  />
+                ) : (
+                  <Zap size={24} fill="currentColor" />
+                )}
+              </div>
+              <div className={detailModalStyles.titleCol}>
+                <div className={detailModalStyles.titleLine}>
+                  <h3 className={detailModalStyles.title}>{skill.name}</h3>
+                  {skill.verified && (
+                    <CircleCheck
+                      size={15}
+                      style={{
+                        color: "var(--tabby-switch, #00a86b)",
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className={detailModalStyles.ctaBtn}
+                  disabled={installing}
+                  onClick={() => onInstall(skill)}
+                >
+                  {installing
+                    ? t("common.loading", "安装中…")
+                    : isInstalled
+                    ? t("skills.reinstall", "重新安装")
+                    : t("skills.install", "安装")}
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              className={detailModalStyles.closeBtn}
+              aria-label={t("common.close", "关闭")}
+              onClick={onClose}
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <p className={detailModalStyles.desc}>
+            {desc || t("skills.noDescription")}
+          </p>
+
+          {(skill.category || requiresApiKey(skill)) && (
+            <div className={detailModalStyles.tagRow}>
+              {skill.category ? (
+                <span className={detailModalStyles.pillTag}>
+                  {skill.category}
+                </span>
+              ) : null}
+              {requiresApiKey(skill) ? (
+                <span className={detailModalStyles.pillTag}>
+                  {t("skills.requiresApiKey")}
+                </span>
+              ) : null}
+            </div>
+          )}
+
+          <div className={detailModalStyles.metricsRow}>
+            <div className={detailModalStyles.metricItem}>
+              <span className={detailModalStyles.metricVal}>
+                {skill.version
+                  ? `v${skill.version.replace(/^v/, "")}`
+                  : "v1.0.0"}
+              </span>
+              <span className={detailModalStyles.metricLabel}>
+                {t("enterpriseShell.hub.version", "版本")}
+              </span>
+            </div>
+            {hasStats && (
+              <>
+                <div className={detailModalStyles.metricItem}>
+                  <span className={detailModalStyles.metricVal}>
+                    <Zap size={14} />
+                    {fmt(skill.installs ?? skill.stars)}
+                  </span>
+                  <span className={detailModalStyles.metricLabel}>
+                    {t("enterpriseShell.hub.installsCount", "安装量")}
+                  </span>
+                </div>
+                <div className={detailModalStyles.metricItem}>
+                  <span className={detailModalStyles.metricVal}>
+                    <Download size={14} />
+                    {fmt(skill.downloads)}
+                  </span>
+                  <span className={detailModalStyles.metricLabel}>
+                    {t("enterpriseShell.hub.downloadsCount", "下载量")}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className={detailModalStyles.section}>
+            <span className={detailModalStyles.sectionTitle}>
+              <List size={14} />
+              {t("common.more", "更多")}
+            </span>
+            <div className={detailModalStyles.idBar}>ID: {skill.slug}</div>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Drawer

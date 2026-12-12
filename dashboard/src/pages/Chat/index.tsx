@@ -22,6 +22,8 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { useHitlEnabled } from "../../hooks/useHitlEnabled";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { useEnterprise } from "../../enterprise/EnterpriseContext";
+import { useEnterpriseSettingsModal } from "../../enterprise/SettingsModalContext";
+import { useServerCapabilities } from "../../hooks/useServerCapabilities";
 import { navAllowed, userCan } from "../../utils/permissions";
 import { useChat } from "./hooks/useChat";
 import { useSessions, fetchAndSyncSessionArtifacts } from "./hooks/useSessions";
@@ -79,6 +81,7 @@ import {
   projectChatAgentOption,
 } from "../../context/AgentContext";
 import { useLayoutMode } from "../../context/LayoutModeContext";
+import { isEnterpriseDesktopShell } from "../../utils/enterpriseShell";
 import { useBrowserSessionState } from "../../hooks/useBrowserSessionState";
 import { prefetchVoiceConfig } from "../../hooks/useVoiceConfig";
 import {
@@ -145,9 +148,15 @@ function ChatPageInner() {
   const isMobile = useIsMobile();
   const user = useCurrentUser();
   const { syncState } = useEnterprise();
+  const { openSettings } = useEnterpriseSettingsModal();
+  const { mobileEnabled, companionEnabled } = useServerCapabilities();
   const { layoutMode } = useLayoutMode();
-  const isMinimalLayout = layoutMode === "minimal";
+  const enterpriseShell = isEnterpriseDesktopShell();
+  const isMinimalLayout = enterpriseShell || layoutMode === "minimal";
   const canTerminal = userCan(user, "terminal");
+  const canPhone =
+    (mobileEnabled || companionEnabled) && userCan(user, "mobile");
+  const canDesktop = userCan(user, "desktop");
   const canConfigureModels = navAllowed(user, "models");
   const chatHistoryRail = useChatHistoryRail();
   const [shareTarget, setShareTarget] = useState<{
@@ -451,6 +460,8 @@ function ChatPageInner() {
     openWorkspaceTab,
     openBrowserTab,
     openTerminalTab,
+    openPhoneTab,
+    openDesktopTab,
     openGitTab,
     openGitHistoryTab,
     openTurnDiffTab,
@@ -544,14 +555,25 @@ function ChatPageInner() {
     if (canTerminal) {
       handlers.onOpenTerminal = openTerminalTab;
     }
+    if (enterpriseShell && canPhone) {
+      handlers.onOpenPhone = openPhoneTab;
+    }
+    if (enterpriseShell && canDesktop) {
+      handlers.onOpenDesktop = openDesktopTab;
+    }
     handlers.onOpenGit = openGitTab;
     return handlers;
   }, [
     agentChatReady,
+    canDesktop,
+    canPhone,
     canTerminal,
+    enterpriseShell,
     handleOpenBrowserTab,
+    openDesktopTab,
     openFileList,
     openGitTab,
+    openPhoneTab,
     openTerminalTab,
     openWorkspaceTab,
     sharedExpertViewer,
@@ -1462,7 +1484,7 @@ function ChatPageInner() {
   const sidePanelToggle = !sharedExpertViewer ? (
     <ChatSidePanelToggle
       open={dockOpen}
-      disabled={!agentChatReady}
+      disabled={!enterpriseShell && !agentChatReady}
       disabledHint={t("workspace.requiresRunning")}
       onToggle={toggleSidePanel}
     />
@@ -1512,6 +1534,10 @@ function ChatPageInner() {
             className={cx(
               styles.chatMain,
               turnRailVisible && styles.chatMainWithTurnRail,
+              enterpriseShell &&
+                showWelcome &&
+                !isMobile &&
+                styles.chatMainWelcomeCentered,
             )}
           >
             {/* Mobile toolbar — session list + optional title + agent profile */}
@@ -1647,6 +1673,19 @@ function ChatPageInner() {
                   isTeam={isTeamChat}
                   agent={activeAgent}
                   sideSlot={sidePanelToggle}
+                  onOpenProfile={
+                    enterpriseShell && resolvedAgentId && !sharedExpertViewer
+                      ? () => setAgentProfileOpen(true)
+                      : undefined
+                  }
+                  onOpenTrajectory={
+                    enterpriseShell &&
+                    trajectoryEnabled &&
+                    activeThreadId &&
+                    agentChatReady
+                      ? () => setTrajectoryDrawerOpen(true)
+                      : undefined
+                  }
                 />
               ) : (
                 /* Empty chat: same row, same bounds — the composer must not
@@ -1757,36 +1796,71 @@ function ChatPageInner() {
             </div>
 
             {!isMobile &&
+              (!enterpriseShell || Boolean(browserSessionId)) &&
               !dockOpen &&
               !agentProfileOpen &&
               !trajectoryDrawerOpen && (
                 <div className={styles.chatFloatActions}>
                   {/* PWA install first when available — same column as browser / experts. */}
-                  <PwaInstallPrompt appearance="chatFloat" />
-                  {resolvedAgentId && !sharedExpertViewer && (
-                    <>
-                      <Tooltip
-                        title={profileOpenLabel}
-                        mouseEnterDelay={0.35}
-                        placement="left"
-                      >
-                        <span className={styles.chatFloatBtnWrap}>
-                          <button
-                            type="button"
-                            className={styles.agentProfileBtn}
-                            onClick={() => setAgentProfileOpen(true)}
-                            aria-label={profileOpenLabel}
+                  {!enterpriseShell && (
+                    <PwaInstallPrompt appearance="chatFloat" />
+                  )}
+                  {!enterpriseShell &&
+                    resolvedAgentId &&
+                    !sharedExpertViewer && (
+                      <>
+                        <Tooltip
+                          title={profileOpenLabel}
+                          mouseEnterDelay={0.35}
+                          placement="left"
+                        >
+                          <span className={styles.chatFloatBtnWrap}>
+                            <button
+                              type="button"
+                              className={styles.agentProfileBtn}
+                              onClick={() => setAgentProfileOpen(true)}
+                              aria-label={profileOpenLabel}
+                            >
+                              <ProfileIcon size={20} strokeWidth={2.1} />
+                            </button>
+                          </span>
+                        </Tooltip>
+                        <Tooltip
+                          title={
+                            agentChatReady
+                              ? t("chat.openWorkspace", "工作区")
+                              : t("workspace.requiresRunning")
+                          }
+                          mouseEnterDelay={0.35}
+                          placement="left"
+                        >
+                          <span
+                            className={cx(
+                              styles.chatFloatBtnWrap,
+                              styles.chatFloatHideNarrow,
+                            )}
                           >
-                            <ProfileIcon size={20} strokeWidth={2.1} />
-                          </button>
-                        </span>
-                      </Tooltip>
+                            <button
+                              type="button"
+                              className={styles.chatFloatBtn}
+                              disabled={!agentChatReady}
+                              onClick={toggleWorkspacePanel}
+                              aria-label={t("chat.openWorkspace", "工作区")}
+                            >
+                              <FolderOpen size={20} strokeWidth={2.1} />
+                            </button>
+                          </span>
+                        </Tooltip>
+                      </>
+                    )}
+                  {!enterpriseShell &&
+                    !sharedExpertViewer &&
+                    panelFilePaths.length > 0 && (
                       <Tooltip
-                        title={
-                          agentChatReady
-                            ? t("chat.openWorkspace", "工作区")
-                            : t("workspace.requiresRunning")
-                        }
+                        title={t("chat.modifiedFiles", {
+                          count: panelFilePaths.length,
+                          defaultValue: "已修改文件（{{count}}）",
+                        })}
                         mouseEnterDelay={0.35}
                         placement="left"
                       >
@@ -1799,53 +1873,25 @@ function ChatPageInner() {
                           <button
                             type="button"
                             className={styles.chatFloatBtn}
-                            disabled={!agentChatReady}
-                            onClick={toggleWorkspacePanel}
-                            aria-label={t("chat.openWorkspace", "工作区")}
+                            onClick={() => openFileList()}
+                            aria-label={t("chat.modifiedFiles", {
+                              count: panelFilePaths.length,
+                              defaultValue: "已修改文件（{{count}}）",
+                            })}
                           >
-                            <FolderOpen size={20} strokeWidth={2.1} />
+                            <FilePen size={20} strokeWidth={2.1} />
                           </button>
+                          {panelFilePaths.length > 1 && (
+                            <span className={styles.chatFloatBadge}>
+                              {panelFilePaths.length > 99
+                                ? "99+"
+                                : panelFilePaths.length}
+                            </span>
+                          )}
                         </span>
                       </Tooltip>
-                    </>
-                  )}
-                  {!sharedExpertViewer && panelFilePaths.length > 0 && (
-                    <Tooltip
-                      title={t("chat.modifiedFiles", {
-                        count: panelFilePaths.length,
-                        defaultValue: "已修改文件（{{count}}）",
-                      })}
-                      mouseEnterDelay={0.35}
-                      placement="left"
-                    >
-                      <span
-                        className={cx(
-                          styles.chatFloatBtnWrap,
-                          styles.chatFloatHideNarrow,
-                        )}
-                      >
-                        <button
-                          type="button"
-                          className={styles.chatFloatBtn}
-                          onClick={() => openFileList()}
-                          aria-label={t("chat.modifiedFiles", {
-                            count: panelFilePaths.length,
-                            defaultValue: "已修改文件（{{count}}）",
-                          })}
-                        >
-                          <FilePen size={20} strokeWidth={2.1} />
-                        </button>
-                        {panelFilePaths.length > 1 && (
-                          <span className={styles.chatFloatBadge}>
-                            {panelFilePaths.length > 99
-                              ? "99+"
-                              : panelFilePaths.length}
-                          </span>
-                        )}
-                      </span>
-                    </Tooltip>
-                  )}
-                  {canTerminal && (
+                    )}
+                  {!enterpriseShell && canTerminal && (
                     <Tooltip
                       title={t("chat.openTerminal", "打开终端")}
                       mouseEnterDelay={0.35}
@@ -1868,7 +1914,7 @@ function ChatPageInner() {
                       </span>
                     </Tooltip>
                   )}
-                  {trajectoryEnabled && (
+                  {!enterpriseShell && trajectoryEnabled && (
                     <Tooltip
                       title={
                         !agentChatReady
@@ -2005,7 +2051,11 @@ function ChatPageInner() {
                         <Button
                           type="primary"
                           size="small"
-                          onClick={() => navigate("/admin/models")}
+                          onClick={() =>
+                            enterpriseShell
+                              ? openSettings("models")
+                              : navigate("/admin/models")
+                          }
                         >
                           {t("modelConfig.configureButton")}
                         </Button>
@@ -2098,6 +2148,12 @@ function ChatPageInner() {
               contextUsedTokens={contextUsedTokens}
               contextMaxTokens={contextMaxTokens}
               decisionSaved={decisionSaved}
+              showPeekingMascot={
+                enterpriseShell &&
+                showWelcome &&
+                !isStreaming &&
+                liveSpeakers.length === 0
+              }
             />
           </div>
 

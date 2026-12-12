@@ -103,7 +103,7 @@ export default function LocalSettingsPage() {
   );
 }
 
-function WorkspacePanel() {
+export function WorkspacePanel() {
   const { t } = useTranslation();
   const { snapshot } = useEnterprise();
   const [data, setData] = useState<LocalWorkspaceFolders | null>(null);
@@ -342,7 +342,7 @@ const APPROVAL_LABEL = {
   auto: "localSettings.approval.auto",
 } as const;
 
-function ApprovalPanel() {
+export function ApprovalPanel() {
   const { t } = useTranslation();
   const { snapshot } = useEnterprise();
   const policy = snapshot?.policy;
@@ -367,7 +367,7 @@ function ApprovalPanel() {
   );
 }
 
-function PasskeysPanel() {
+export function PasskeysPanel() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (

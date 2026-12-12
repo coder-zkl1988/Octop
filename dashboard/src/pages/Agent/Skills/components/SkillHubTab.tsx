@@ -1,9 +1,18 @@
 // dashboard/src/pages/Agent/Skills/components/SkillHubTab.tsx
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { Button, Input, Spin, Tag, Segmented } from "antd";
+import { Button, Input, Spin, Tag, Segmented, Tooltip } from "antd";
 import { message } from "@/utils/antdMessage";
 
-import { CircleCheck, Download, Link, RefreshCw, Zap } from "lucide-react";
+import {
+  Check,
+  CircleCheck,
+  Download,
+  Link,
+  Plus,
+  RefreshCw,
+  Zap,
+} from "lucide-react";
+import { isEnterpriseDesktopShell } from "../../../../utils/enterpriseShell";
 import { useTranslation } from "react-i18next";
 import { request } from "../../../../api/request";
 import { apiErrorMessage } from "../../../../utils/apiError";
@@ -107,6 +116,7 @@ export default function SkillHubTab({
   pickedSlugs,
 }: SkillHubTabProps) {
   const { t } = useTranslation();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const [hubSkills, setHubSkills] = useState<SkillHubSkill[]>([]);
   const [rankings, setRankings] = useState<Record<string, SkillHubSkill[]>>(
     () => loadRankingsCache() ?? {},
@@ -422,11 +432,21 @@ export default function SkillHubTab({
           {t("skills.rankingsEmpty")}
         </div>
       ) : (
-        <div className={styles.hubGrid}>
+        <div
+          className={
+            enterpriseShell
+              ? `${styles.hubGrid} ent-skill-hub-grid`
+              : styles.hubGrid
+          }
+        >
           {displaySkills.map((skill) => (
             <div
               key={skill.slug}
-              className={styles.hubCard}
+              className={
+                enterpriseShell
+                  ? `${styles.hubCard} ent-skill-hub-card`
+                  : styles.hubCard
+              }
               onClick={() => handleCardClick(skill)}
             >
               <div className={styles.hubCardHeader}>
@@ -462,6 +482,36 @@ export default function SkillHubTab({
                     {t("skills.requiresApiKey")}
                   </Tag>
                 )}
+                {enterpriseShell && (
+                  <Tooltip
+                    title={
+                      onPick
+                        ? isInstalled(skill.slug)
+                          ? t("experts.skillAlreadySelected")
+                          : t("experts.pickSkill")
+                        : isInstalled(skill.slug)
+                        ? t("skills.reinstall")
+                        : t("skills.install")
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="ent-card-plus-btn"
+                      disabled={installingSlug === skill.slug}
+                      aria-label={t("skills.install")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleInstall(skill);
+                      }}
+                    >
+                      {isInstalled(skill.slug) ? (
+                        <Check size={14} strokeWidth={2.2} />
+                      ) : (
+                        <Plus size={15} strokeWidth={2} />
+                      )}
+                    </button>
+                  </Tooltip>
+                )}
               </div>
               <div className={styles.hubCardDesc}>
                 {skillDesc(skill) || t("skills.noDescription")}
@@ -472,30 +522,32 @@ export default function SkillHubTab({
                     <Download size={14} /> {skill.downloads.toLocaleString()}
                   </span>
                 )}
-                <Button
-                  size="small"
-                  type={isInstalled(skill.slug) ? "default" : "primary"}
-                  icon={
-                    isInstalled(skill.slug) ? (
-                      <RefreshCw size={14} />
-                    ) : (
-                      <Download size={14} />
-                    )
-                  }
-                  loading={installingSlug === skill.slug}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void handleInstall(skill);
-                  }}
-                >
-                  {onPick
-                    ? isInstalled(skill.slug)
-                      ? t("experts.skillAlreadySelected")
-                      : t("experts.pickSkill")
-                    : isInstalled(skill.slug)
-                    ? t("skills.reinstall")
-                    : t("skills.install")}
-                </Button>
+                {!enterpriseShell && (
+                  <Button
+                    size="small"
+                    type={isInstalled(skill.slug) ? "default" : "primary"}
+                    icon={
+                      isInstalled(skill.slug) ? (
+                        <RefreshCw size={14} />
+                      ) : (
+                        <Download size={14} />
+                      )
+                    }
+                    loading={installingSlug === skill.slug}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleInstall(skill);
+                    }}
+                  >
+                    {onPick
+                      ? isInstalled(skill.slug)
+                        ? t("experts.skillAlreadySelected")
+                        : t("experts.pickSkill")
+                      : isInstalled(skill.slug)
+                      ? t("skills.reinstall")
+                      : t("skills.install")}
+                  </Button>
+                )}
               </div>
             </div>
           ))}

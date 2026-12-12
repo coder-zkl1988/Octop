@@ -32,6 +32,7 @@ import { TextAssistBar } from "../../../components/TextAssistBar";
 import type { ResourceVisibilityMode } from "../../../api/modules/userGroups";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useIsMobile } from "../../../hooks/useIsMobile";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import {
   CONNECTOR_TAB_PERMISSIONS,
   userCan,
@@ -2362,8 +2363,11 @@ const CONNECTOR_TABS: TabBarItem<ConnectorTab>[] = [
 
 export default function ConnectorsPage() {
   const { t } = useTranslation();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<ConnectorTab>("enabled");
+  const [activeTab, setActiveTab] = useState<ConnectorTab>(() =>
+    enterpriseShell ? "builtin" : "enabled",
+  );
   const [activeCategory, setActiveCategory] = useState(CONNECTOR_CATEGORY_ALL);
   const [drawerEntry, setDrawerEntry] = useState<ConnectorCatalogEntry | null>(
     null,
@@ -2534,11 +2538,66 @@ export default function ConnectorsPage() {
       title={t("pageShell.connectors.title")}
       subtitle={t("pageShell.connectors.subtitle")}
       tabBar={
-        <TabBar
-          tabs={visibleConnectorTabs}
-          activeKey={resolvedConnectorTab}
-          onChange={setActiveTab}
-        />
+        enterpriseShell ? (
+          <div className="ent-hub-subbar" style={{ marginBottom: 4 }}>
+            <div className="ent-hub-pills" role="tablist">
+              {visibleConnectorTabs
+                .slice()
+                .reverse()
+                .map((tab) => {
+                  const active = resolvedConnectorTab === tab.key;
+                  const count =
+                    tab.key === "enabled" ? instances.length : catalog.length;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={
+                        active
+                          ? "ent-hub-pill ent-hub-pill-active"
+                          : "ent-hub-pill"
+                      }
+                      onClick={() => setActiveTab(tab.key)}
+                    >
+                      {tab.key === "builtin" ? (
+                        <Blocks size={14} />
+                      ) : (
+                        <Link2 size={14} />
+                      )}
+                      <span>
+                        {t(tab.labelKey)} ({count})
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+            <div className="ent-hub-subbar-actions">
+              {canAddCustom ? (
+                <Button
+                  type="primary"
+                  icon={<Plus size={14} />}
+                  onClick={() =>
+                    setCustomDrawer({
+                      open: true,
+                      serverName: null,
+                      avatarUrl: null,
+                    })
+                  }
+                >
+                  {t("connectors.addCustom", "添加自定义连接器")}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <TabBar
+            tabs={visibleConnectorTabs}
+            activeKey={resolvedConnectorTab}
+            onChange={setActiveTab}
+          />
+        )
       }
     >
       {resolvedConnectorTab === "enabled" ? (

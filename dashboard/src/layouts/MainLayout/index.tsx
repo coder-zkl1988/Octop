@@ -36,6 +36,17 @@ import { useLayoutMode } from "../../context/LayoutModeContext";
 import { useDashboardPushToast } from "../../hooks/useDashboardPushToast";
 import { useRailShortcuts } from "../../hooks/useRailShortcuts";
 import { DESKTOP_CHROME_HEIGHT } from "../../utils/desktopChrome";
+import {
+  isEnterpriseCapabilityHubPath,
+  isEnterpriseDesktopShell,
+} from "../../utils/enterpriseShell";
+import {
+  settingsSectionForLegacyPath,
+  settingsSubTabForLegacyPath,
+  useEnterpriseSettingsModal,
+} from "../../enterprise/SettingsModalContext";
+import EnterpriseCapabilityHubBar from "../../components/EnterpriseCapabilityHubBar";
+import EnterpriseSettingsModal from "../../components/EnterpriseSettingsModal";
 
 const Chat = lazy(() => import("../../pages/Chat"));
 const WorkbenchPage = lazy(() => import("../../pages/Control/Workbench"));
@@ -63,12 +74,29 @@ export default function MainLayout() {
   const selectedKey = resolveSelectedKey(currentPath);
   const isMobile = useIsMobile();
   const { layoutMode } = useLayoutMode();
+  const enterpriseShell = isEnterpriseDesktopShell();
+  const { openSettings } = useEnterpriseSettingsModal();
   useDashboardPushToast();
   useKeyboardOffset();
-  const isMinimalLayout = layoutMode === "minimal";
+
+  // Redirect legacy settings routes into the unified EnterpriseSettingsModal
+  // so internal navigate("/bridge") / deep-links never strand the user on an
+  // un-highlighted standalone page.
+  useEffect(() => {
+    if (!enterpriseShell) return;
+    const mapped = settingsSectionForLegacyPath(currentPath, location.search);
+    if (!mapped) return;
+    const sub = settingsSubTabForLegacyPath(currentPath, location.search);
+    openSettings(mapped, sub ?? undefined);
+    navigate("/chat", { replace: true });
+  }, [enterpriseShell, currentPath, location.search, navigate, openSettings]);
+  const isMinimalLayout = enterpriseShell || layoutMode === "minimal";
   const isFullscreen =
     FULLSCREEN_PATHS.has(currentPath) ||
     [...FULLSCREEN_PATHS].some((p) => currentPath.startsWith(p + "/")) ||
+    (enterpriseShell &&
+      (currentPath === "/knowledge-bases" ||
+        currentPath.startsWith("/knowledge-bases/"))) ||
     (isMobile && MOBILE_FULLSCREEN_PATHS.has(currentPath));
   const onWorkbench = isWorkbenchPath(currentPath);
   // Web and desktop share one top row, not a native spacer + a page header.
@@ -301,7 +329,7 @@ export default function MainLayout() {
                 onNavFold={handleNavRailToggle}
                 isMobile={isMobile}
               />
-              {!isMobile && (
+              {!isMobile && !enterpriseShell && (
                 <RailEdgeControl
                   expanded={!collapsed}
                   onToggle={handleNavRailToggle}
@@ -390,6 +418,11 @@ export default function MainLayout() {
                   <PwaUpdatePrompt />
                   <PwaAutoPrompt />
                   <LanPairingPrompt />
+                  {enterpriseShell && <EnterpriseSettingsModal />}
+                  {enterpriseShell &&
+                    isEnterpriseCapabilityHubPath(currentPath) && (
+                      <EnterpriseCapabilityHubBar />
+                    )}
 
                   {workbenchMounted && (
                     <div
@@ -433,7 +466,16 @@ export default function MainLayout() {
                         {routes}
                       </div>
                     ) : (
-                      <div className="page-content">{routes}</div>
+                      <div
+                        className={
+                          enterpriseShell &&
+                          isEnterpriseCapabilityHubPath(currentPath)
+                            ? "page-content ent-hub-host"
+                            : "page-content"
+                        }
+                      >
+                        {routes}
+                      </div>
                     )}
                   </div>
                 </Content>

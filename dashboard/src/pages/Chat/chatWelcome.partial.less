@@ -14,6 +14,124 @@
   z-index: 2;
 }
 
+/* ---- Tabby Enterprise Desktop Welcome (WorkBuddy-inspired) ---- */
+
+.chatMainWelcomeCentered {
+  position: relative;
+  justify-content: center;
+
+  .chatTitleBarEmpty {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 4;
+  }
+
+  .chatContent {
+    flex: 0 1 auto !important;
+    min-height: auto;
+    overflow: visible;
+  }
+}
+
+.entWelcome {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px 44px;
+  position: relative;
+  z-index: 2;
+
+  @media (max-width: 767px) {
+    padding: 0 16px 18px;
+  }
+}
+
+.entWelcomeInner {
+  width: 100%;
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.entWelcomeHeading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.entWelcomeTitle {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: var(--text-heading);
+}
+
+.entWelcomeExpertPill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.entScenarioPills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 740px;
+}
+
+.entScenarioPill {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.12s ease;
+
+  &:hover {
+    background: var(--surface-3);
+    border-color: var(--border-hover);
+    transform: translateY(-1px);
+  }
+}
+
+.composerPeekingMascot {
+  position: absolute;
+  right: 18px;
+  bottom: calc(100% - 14px);
+  width: 76px;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.08));
+}
+
 @keyframes promptCardIn {
   from {
     opacity: 0;

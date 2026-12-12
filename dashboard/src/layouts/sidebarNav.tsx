@@ -22,11 +22,15 @@ import {
   PanelsTopLeft,
   Smartphone,
   AppWindow,
+  CirclePlus,
+  BookOpen,
+  Blocks,
 } from "lucide-react";
 import type { OctopUser } from "../api/modules/auth";
 import { navAllowed, userCan } from "../utils/permissions";
 
 export const EXPANDED_WIDTH = 220;
+export const ENTERPRISE_EXPANDED_WIDTH = 240;
 export const COLLAPSED_WIDTH = 56;
 
 const iconSize = 16;
@@ -391,4 +395,60 @@ export function buildNavSections(
     }
   }
   return sections;
+}
+
+/**
+ * WorkBuddy-inspired 5-item primary navigation for Tabby enterprise desktop
+ * (`VITE_ENTERPRISE_MODE=1`). Settings & device/channel configs move into the
+ * unified Settings modal; browser/phone/remote-desktop move into the right dock.
+ */
+export function buildEnterpriseShellNavItems(
+  user: OctopUser | null,
+): NavItem[] {
+  const items: NavItem[] = [
+    {
+      key: "new-task",
+      path: "/chat",
+      icon: <CirclePlus size={iconSize} strokeWidth={iconStroke} />,
+      labelKey: "enterpriseShell.nav.newTask",
+    },
+  ];
+  if (navAllowed(user, "tasks")) {
+    items.push({
+      key: "tasks",
+      path: "/tasks",
+      icon: <Timer size={iconSize} strokeWidth={iconStroke} />,
+      labelKey: "nav.tasks",
+    });
+  }
+  if (navAllowed(user, "knowledge-bases")) {
+    items.push({
+      key: "knowledge-bases",
+      path: "/knowledge-bases",
+      icon: <BookOpen size={iconSize} strokeWidth={iconStroke} />,
+      labelKey: "enterpriseShell.nav.library",
+    });
+  }
+  const hubPath = navAllowed(user, "experts")
+    ? "/experts"
+    : navAllowed(user, "skill-packages")
+    ? "/skill-packages"
+    : navAllowed(user, "connectors")
+    ? "/connectors"
+    : null;
+  if (hubPath) {
+    items.push({
+      key: "capability-hub",
+      path: hubPath,
+      icon: <Blocks size={iconSize} strokeWidth={iconStroke} />,
+      labelKey: "enterpriseShell.nav.capabilityHub",
+    });
+  }
+  items.push({
+    key: "apps",
+    path: "/apps",
+    icon: <AppWindow size={iconSize} strokeWidth={iconStroke} />,
+    labelKey: "nav.apps",
+  });
+  return items;
 }

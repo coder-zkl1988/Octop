@@ -4,9 +4,21 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import AvatarDropdown from "../components/AvatarDropdown";
 import AppVersionBadge from "../components/AppVersionBadge";
-import { ArrowRightLeft, ChevronDown, X } from "lucide-react";
+import { Tooltip } from "antd";
+import {
+  ArrowRightLeft,
+  ChevronDown,
+  ListFilter,
+  MonitorSmartphone,
+  PanelLeft,
+  Search,
+  Settings,
+  X,
+} from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
+import { useAgent } from "../context/AgentContext";
 import { useLayoutMode } from "../context/LayoutModeContext";
+import { useEnterpriseSettingsModal } from "../enterprise/SettingsModalContext";
 import { useUserRole } from "../hooks/useUserRole";
 import { useCurrentUser, useSetCurrentUser } from "../hooks/useCurrentUser";
 import { useUpdateStatus } from "../hooks/useUpdateStatus";
@@ -27,12 +39,20 @@ import { preferencesApi } from "../api/modules/preferences";
 import { publicUrl } from "../utils/publicUrl";
 import {
   COLLAPSED_WIDTH,
+  ENTERPRISE_EXPANDED_WIDTH,
   EXPANDED_WIDTH,
+  buildEnterpriseShellNavItems,
   buildNavSections,
   navSectionLabel,
   type NavItem,
   type NavSection,
 } from "./sidebarNav";
+import {
+  ENTERPRISE_CAPABILITY_HUB_KEYS,
+  SIDEBAR_FILTER_TOGGLE_EVENT,
+  SIDEBAR_SEARCH_TOGGLE_EVENT,
+  isEnterpriseDesktopShell,
+} from "../utils/enterpriseShell";
 import { sectionsFromLayout, type SidebarNavLayout } from "./sidebarNavLayout";
 import SidebarNavCustomizer from "./SidebarNavCustomizer";
 import {
@@ -397,19 +417,25 @@ export default function Sidebar({
   onNavFold,
   isMobile,
 }: SidebarProps) {
-  void onNavFold;
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
   const { isDark } = useTheme();
+  const { activeAgentId } = useAgent();
+  const { openSettings } = useEnterpriseSettingsModal();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const role = useUserRole();
   const user = useCurrentUser();
   const setUser = useSetCurrentUser();
   const { hasUpdate } = useUpdateStatus();
   const { mobileEnabled, companionEnabled } = useServerCapabilities();
   const { layoutMode, minimalPane, setMinimalPane } = useLayoutMode();
-  const isMinimal = layoutMode === "minimal";
+  const isMinimal = !enterpriseShell && layoutMode === "minimal";
   const onChatPath = isChatPath(location.pathname);
+  const enterpriseNavItems = useMemo(
+    () => (enterpriseShell ? buildEnterpriseShellNavItems(user) : []),
+    [enterpriseShell, user],
+  );
   const catalog = useMemo(
     // The phone tabs share the remote-desktop entry: adb or companion app.
     () =>
@@ -490,6 +516,27 @@ export default function Sidebar({
     }
     navigate(path);
     if (isMobile) onToggle();
+  };
+
+  const handleEnterpriseNavClick = (item: NavItem) => {
+    if (item.key === "new-task") {
+      const target = activeAgentId ? `/chat/${activeAgentId}` : "/chat";
+      navigate(target, { state: { newChat: true } });
+      if (isMobile) onToggle();
+      return;
+    }
+    navigate(item.path);
+    if (isMobile) onToggle();
+  };
+
+  const isEnterpriseItemActive = (item: NavItem): boolean => {
+    if (item.key === "new-task") {
+      return onChatPath && !/^\/chat\/[^/]+\/[^/]+/.test(location.pathname);
+    }
+    if (item.key === "capability-hub") {
+      return ENTERPRISE_CAPABILITY_HUB_KEYS.has(selectedKey);
+    }
+    return selectedKey === item.key;
   };
 
   const handleToggleChatRail = useCallback(() => {
@@ -697,7 +744,139 @@ export default function Sidebar({
     </div>
   );
 
-  const navScrollBody = isMinimal ? minimalNavBody : classicNavBody;
+  const enterpriseNavBody = (
+    <div className={styles.minimalNavBody}>
+      {isRailCollapsed ? (
+        <div style={{ padding: "4px 0", flexShrink: 0 }}>
+          <SidebarCollapsedIconNav
+            items={enterpriseNavItems}
+            selectedKey={
+              ENTERPRISE_CAPABILITY_HUB_KEYS.has(selectedKey)
+                ? "capability-hub"
+                : selectedKey === "chat" &&
+                  !/^\/chat\/[^/]+\/[^/]+/.test(location.pathname)
+                ? "new-task"
+                : selectedKey
+            }
+            onNavigate={(path) => {
+              const found = enterpriseNavItems.find((i) => i.path === path);
+              if (found) handleEnterpriseNavClick(found);
+              else handleNavigate(path);
+            }}
+            role={role}
+            hasUpdate={hasUpdate}
+            t={t}
+          />
+        </div>
+      ) : (
+        <>
+          <nav
+            className={styles.entPrimaryNav}
+            aria-label={t("nav.primary", "主导航")}
+          >
+            {enterpriseNavItems.map((item) => {
+              const active = isEnterpriseItemActive(item);
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`${styles.entNavBtn} ${
+                    item.key === "new-task" ? styles.entNavBtnNewTask : ""
+                  } ${active ? styles.entNavBtnActive : ""}`}
+                  onMouseEnter={() => prefetchRoute(item.path)}
+                  onClick={() => handleEnterpriseNavClick(item)}
+                >
+                  {item.icon}
+                  <span
+                    style={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {t(item.labelKey)}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+          <div className={styles.entNavDivider} />
+        </>
+      )}
+      <div
+        id={CHAT_HISTORY_RAIL_ID}
+        className={styles.minimalRecordsPane}
+        hidden={isRailCollapsed}
+      >
+        {!onChatPath ? <MinimalRecordsHost /> : null}
+      </div>
+    </div>
+  );
+
+  const navScrollBody = enterpriseShell
+    ? enterpriseNavBody
+    : isMinimal
+    ? minimalNavBody
+    : classicNavBody;
+
+  const enterpriseUserFooter = (
+    <div
+      className={`${styles.entFooterBar} ${
+        isRailCollapsed ? styles.entFooterBarCollapsed : ""
+      }`}
+    >
+      <div className={styles.entFooterUserSlot}>
+        <AvatarDropdown
+          user={user}
+          onUserChange={setUser}
+          placement="sidebar"
+          variant="enterprise"
+          compact={isRailCollapsed}
+          onBeforeOpenSettings={isMobile && !collapsed ? onToggle : undefined}
+        />
+      </div>
+      {!isRailCollapsed ? (
+        <div className={styles.entFooterActions}>
+          <Tooltip
+            title={t("enterpriseShell.settings.sections.devices", "设备连接")}
+          >
+            <button
+              type="button"
+              className={styles.entIconBtn}
+              aria-label={t(
+                "enterpriseShell.settings.sections.devices",
+                "设备连接",
+              )}
+              onClick={() => openSettings("devices")}
+            >
+              <MonitorSmartphone size={15} strokeWidth={1.8} />
+            </button>
+          </Tooltip>
+          <Tooltip title={`${t("account.settings", "设置")} (⌘,)`}>
+            <button
+              type="button"
+              className={styles.entIconBtn}
+              aria-label={t("account.settings", "设置")}
+              onClick={() => openSettings("general")}
+            >
+              <Settings size={15} strokeWidth={1.8} />
+            </button>
+          </Tooltip>
+        </div>
+      ) : (
+        <Tooltip title={t("account.settings", "设置")} placement="right">
+          <button
+            type="button"
+            className={styles.entIconBtn}
+            aria-label={t("account.settings", "设置")}
+            onClick={() => openSettings("general")}
+          >
+            <Settings size={16} strokeWidth={1.8} />
+          </button>
+        </Tooltip>
+      )}
+    </div>
+  );
 
   // Mobile: fixed overlay drawer
   if (isMobile) {
@@ -773,7 +952,9 @@ export default function Sidebar({
           style={{
             flex: 1,
             overflow:
-              isMinimal && minimalPane === "records" ? "hidden" : "auto",
+              enterpriseShell || (isMinimal && minimalPane === "records")
+                ? "hidden"
+                : "auto",
             minHeight: 0,
             display: "flex",
             flexDirection: "column",
@@ -788,22 +969,28 @@ export default function Sidebar({
           }}
         >
           <SidebarEnterpriseStatus onNavigate={handleNavigate} />
-          {userFooter}
-          {customizer}
+          {enterpriseShell ? enterpriseUserFooter : userFooter}
+          {!enterpriseShell && customizer}
         </div>
       </div>
     );
   }
+
+  const expandedWidth = enterpriseShell
+    ? ENTERPRISE_EXPANDED_WIDTH
+    : EXPANDED_WIDTH;
 
   // Desktop: custom sidebar with icon-only collapsed mode.
   // Right border is drawn by MainLayout's RailEdgeControl.
   return (
     <div
       style={{
-        width: isRailCollapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH,
-        minWidth: isRailCollapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH,
+        width: isRailCollapsed ? COLLAPSED_WIDTH : expandedWidth,
+        minWidth: isRailCollapsed ? COLLAPSED_WIDTH : expandedWidth,
         background: "var(--fn-sidebar-bg)",
-        borderRight: "none",
+        borderRight: enterpriseShell
+          ? "1px solid var(--fn-sidebar-border)"
+          : "none",
         transition:
           "width 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
         overflow: "hidden",
@@ -814,27 +1001,108 @@ export default function Sidebar({
         minHeight: 0,
       }}
     >
-      <div
-        className={styles.sidebarBrand}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          minWidth: 0,
-          padding: isRailCollapsed ? "32px 0" : "40px 14px 6px 20px",
-          justifyContent: isRailCollapsed ? "center" : "flex-start",
-          flexShrink: 0,
-        }}
-      >
-        {brandInner}
-      </div>
-      {!isRailCollapsed && <SidebarTenantChip />}
+      {enterpriseShell ? (
+        <>
+          <div
+            className={`${styles.entTopBar} ${
+              isRailCollapsed ? styles.entTopBarCollapsed : ""
+            }`}
+          >
+            <Tooltip
+              title={
+                isRailCollapsed
+                  ? t("layout.expandNav", "展开导航栏")
+                  : t("layout.collapseNav", "收起导航栏")
+              }
+            >
+              <button
+                type="button"
+                className={styles.entIconBtn}
+                aria-label={
+                  isRailCollapsed
+                    ? t("layout.expandNav", "展开导航栏")
+                    : t("layout.collapseNav", "收起导航栏")
+                }
+                onClick={() => (onNavFold ?? onToggle)()}
+              >
+                <PanelLeft size={15} strokeWidth={1.8} />
+              </button>
+            </Tooltip>
+            {!isRailCollapsed && (
+              <>
+                <Tooltip title={t("chat.searchSessions", "搜索任务")}>
+                  <button
+                    type="button"
+                    className={styles.entIconBtn}
+                    aria-label={t("chat.searchSessions", "搜索任务")}
+                    onClick={() =>
+                      window.dispatchEvent(
+                        new Event(SIDEBAR_SEARCH_TOGGLE_EVENT),
+                      )
+                    }
+                  >
+                    <Search size={15} strokeWidth={1.8} />
+                  </button>
+                </Tooltip>
+                <Tooltip
+                  title={t("enterpriseShell.sidebar.filterTasks", "筛选任务")}
+                >
+                  <button
+                    type="button"
+                    className={styles.entIconBtn}
+                    aria-label={t(
+                      "enterpriseShell.sidebar.filterTasks",
+                      "筛选任务",
+                    )}
+                    onClick={() =>
+                      window.dispatchEvent(
+                        new Event(SIDEBAR_FILTER_TOGGLE_EVENT),
+                      )
+                    }
+                  >
+                    <ListFilter size={15} strokeWidth={1.8} />
+                  </button>
+                </Tooltip>
+              </>
+            )}
+          </div>
+          <div
+            className={`${styles.entBrandRow} ${
+              isRailCollapsed ? styles.entBrandRowCollapsed : ""
+            }`}
+          >
+            {brandInner}
+          </div>
+          {!isRailCollapsed && <SidebarTenantChip />}
+        </>
+      ) : (
+        <>
+          <div
+            className={styles.sidebarBrand}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              minWidth: 0,
+              padding: isRailCollapsed ? "32px 0" : "40px 14px 6px 20px",
+              justifyContent: isRailCollapsed ? "center" : "flex-start",
+              flexShrink: 0,
+            }}
+          >
+            {brandInner}
+          </div>
+          {!isRailCollapsed && <SidebarTenantChip />}
+        </>
+      )}
 
       <div
         style={{
           flex: 1,
           minHeight: 0,
-          overflowY: isMinimal && minimalPane === "records" ? "hidden" : "auto",
+          overflowY:
+            enterpriseShell || (isMinimal && minimalPane === "records")
+              ? "hidden"
+              : "auto",
           overflowX: "hidden",
           display: "flex",
           flexDirection: "column",
@@ -846,8 +1114,8 @@ export default function Sidebar({
       {!isRailCollapsed && (
         <SidebarEnterpriseStatus onNavigate={handleNavigate} />
       )}
-      {userFooter}
-      {customizer}
+      {enterpriseShell ? enterpriseUserFooter : userFooter}
+      {!enterpriseShell && customizer}
     </div>
   );
 }

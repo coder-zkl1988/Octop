@@ -6,6 +6,7 @@ import {
   ChevronRight,
   GitFork,
   Link2,
+  Loader2,
   MoreHorizontal,
   Pencil,
   Pin,
@@ -16,6 +17,12 @@ import {
 } from "lucide-react";
 import cx from "classnames";
 import type { OctopAgent } from "../../../context/AgentContext";
+import { relativeTimeLabel } from "../../../enterprise/relativeTime";
+import {
+  SIDEBAR_FILTER_TOGGLE_EVENT,
+  SIDEBAR_SEARCH_TOGGLE_EVENT,
+  isEnterpriseDesktopShell,
+} from "../../../utils/enterpriseShell";
 import { octopThreadsApi } from "../../../api/modules/octopThreads";
 import {
   confirmDeleteConversation,
@@ -373,6 +380,32 @@ export default function MinimalAgentSessionNav({
   activeForkDisabledHint,
 }: MinimalAgentSessionNavProps) {
   const { t } = useTranslation();
+  const enterpriseShell = isEnterpriseDesktopShell();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!enterpriseShell) return;
+    const onToggleSearch = () => {
+      setSearchOpen((prev) => {
+        const next = !prev;
+        if (next) {
+          requestAnimationFrame(() => searchInputRef.current?.focus());
+        } else {
+          setSearchQuery("");
+        }
+        return next;
+      });
+    };
+    const onToggleFilter = () => setFilterOpen((prev) => !prev);
+    window.addEventListener(SIDEBAR_SEARCH_TOGGLE_EVENT, onToggleSearch);
+    window.addEventListener(SIDEBAR_FILTER_TOGGLE_EVENT, onToggleFilter);
+    return () => {
+      window.removeEventListener(SIDEBAR_SEARCH_TOGGLE_EVENT, onToggleSearch);
+      window.removeEventListener(SIDEBAR_FILTER_TOGGLE_EVENT, onToggleFilter);
+    };
+  }, [enterpriseShell]);
   const [byAgent, setByAgent] = useState<Record<string, Session[]>>({});
   const [hasMoreByAgent, setHasMoreByAgent] = useState<Record<string, boolean>>(
     {},
@@ -728,38 +761,141 @@ export default function MinimalAgentSessionNav({
     [patchLocal, t],
   );
 
+  const recentEnterpriseSessions = useMemo(() => {
+    if (!enterpriseShell) return [];
+    const seen = new Set<string>();
+    const combined: Array<{ agent: OctopAgent; session: Session; ts: number }> =
+      [];
+    for (const agent of visibleAgents) {
+      const live =
+        agent.agent_id === activeAgentId && activeSessions.length > 0
+          ? activeSessions
+          : null;
+      const list = live ?? byAgent[agent.agent_id] ?? [];
+      for (const session of list) {
+        if (!session.hasActivity) continue;
+        const key = `${agent.agent_id}:${session.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const ts = session.updatedAt ? Date.parse(session.updatedAt) : 0;
+        combined.push({
+          agent,
+          session,
+          ts: Number.isNaN(ts) ? 0 : ts,
+        });
+      }
+    }
+    combined.sort((a, b) => b.ts - a.ts);
+    return combined.slice(0, 8);
+  }, [enterpriseShell, visibleAgents, activeAgentId, activeSessions, byAgent]);
+
   return (
-    <div className={cx(styles.sessionList, styles.minimalAgentNav)}>
+    <div
+      className={cx(
+        styles.sessionList,
+        styles.minimalAgentNav,
+        enterpriseShell && styles.entSessionNav,
+      )}
+    >
       <ChatEditExpertDrawer
         agent={editAgent}
         onClose={() => setEditAgent(null)}
       />
-      <div className={styles.sessionSearchWrap}>
-        <Search
-          size={14}
-          className={styles.sessionSearchIcon}
-          strokeWidth={2}
-        />
-        <input
-          type="search"
-          className={styles.sessionSearchInput}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={t("chat.searchSessions", "搜索会话")}
-          aria-label={t("chat.searchSessions", "搜索会话")}
-        />
-      </div>
-      <div className={styles.sessionScopeRow}>
-        <ChatNavScopeTabs value={navScope} onChange={setNavScope} />
-      </div>
-      <div className={styles.sessionCreateRow}>
-        <ChatNavCreateButton
-          scope={navScope}
-          onCreate={() => navCreate.open(navScope)}
-        />
-        <ExpertSortMenu mode={sortMode} onChange={setSortMode} />
-      </div>
+      {(!enterpriseShell || searchOpen || searching) && (
+        <div className={styles.sessionSearchWrap}>
+          <Search
+            size={14}
+            className={styles.sessionSearchIcon}
+            strokeWidth={2}
+          />
+          <input
+            ref={searchInputRef}
+            type="search"
+            className={styles.sessionSearchInput}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t("chat.searchSessions", "搜索会话")}
+            aria-label={t("chat.searchSessions", "搜索会话")}
+          />
+        </div>
+      )}
+      {(!enterpriseShell || filterOpen) && (
+        <>
+          <div className={styles.sessionScopeRow}>
+            <ChatNavScopeTabs value={navScope} onChange={setNavScope} />
+          </div>
+          <div className={styles.sessionCreateRow}>
+            <ChatNavCreateButton
+              scope={navScope}
+              onCreate={() => navCreate.open(navScope)}
+            />
+            <ExpertSortMenu mode={sortMode} onChange={setSortMode} />
+          </div>
+        </>
+      )}
       {navCreate.drawers}
+      {enterpriseShell && !searching && (
+        <div className={styles.entRecentSection}>
+          <div className={styles.entSectionLabel}>
+            {t("enterpriseShell.sidebar.recent", "最近")}
+          </div>
+          {recentEnterpriseSessions.length === 0 ? (
+            <div className={styles.entRecentEmpty}>
+              {t("enterpriseShell.sidebar.noTasks", "暂无任务")}
+            </div>
+          ) : (
+            <div className={styles.entRecentList}>
+              {recentEnterpriseSessions.map(({ agent, session }) => {
+                const isActive =
+                  session.id === activeId && agent.agent_id === activeAgentId;
+                const workStatus = resolveSessionWorkStatus(
+                  session,
+                  liveWorkingIds,
+                );
+                return (
+                  <button
+                    key={`recent:${agent.agent_id}:${session.id}`}
+                    type="button"
+                    className={cx(
+                      styles.entRecentRow,
+                      isActive && styles.entRecentRowActive,
+                    )}
+                    onClick={() => onSelect(session.id, agent.agent_id)}
+                  >
+                    <span className={styles.entRecentTitle}>
+                      {session.name}
+                    </span>
+                    <span className={styles.entRecentMeta}>
+                      {workStatus === "waiting" ? (
+                        <span className={styles.entWaitingPill}>
+                          {t("enterpriseShell.sidebar.waiting", "待确认")}
+                          <span className={styles.entWaitingDot} aria-hidden />
+                        </span>
+                      ) : workStatus === "working" ? (
+                        <Loader2
+                          size={12}
+                          strokeWidth={2.2}
+                          className={styles.entWorkingSpinner}
+                          aria-label={t("chat.sessionWorking")}
+                        />
+                      ) : session.updatedAt ? (
+                        <span className={styles.entRecentTime}>
+                          {relativeTimeLabel(t, session.updatedAt)}
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {visibleAgents.length > 0 && (
+            <div className={styles.entSectionLabel}>
+              {t("enterpriseShell.sidebar.groups", "分组")}
+            </div>
+          )}
+        </div>
+      )}
       {visibleAgents.length === 0 &&
       (searching || loading || hiddenAgents.length === 0) ? (
         searching ? (

@@ -343,3 +343,65 @@
     display: inline;
   }
 }
+
+/* ── Tabby Enterprise Desktop (WorkBuddy-inspired clean chat canvas) ── */
+:global(html[data-enterprise-shell="tabby"]) {
+  .inputWrapper {
+    border-radius: 18px;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 12px rgba(24, 23, 21, 0.045);
+    overflow: visible;
+    position: relative;
+  }
+
+  .inputWrapper:focus-within {
+    border-color: rgba(238, 92, 42, 0.45);
+    box-shadow:
+      0 0 0 3px rgba(238, 92, 42, 0.1),
+      0 6px 20px rgba(24, 23, 21, 0.06);
+  }
+
+  .sendBtn {
+    border-radius: 999px;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-fg);
+
+    &:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+  }
+
+  .userText {
+    background: var(--tabby-user-bubble, #f4f3ef);
+    color: var(--text-heading);
+    border: none;
+    border-radius: 14px;
+    padding: 11px 16px;
+    font-size: 13.5px;
+    line-height: 1.65;
+    box-shadow: none;
+  }
+
+  .assistantText {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 4px 0;
+    font-size: 13.5px;
+    line-height: 1.7;
+    box-shadow: none;
+  }
+
+  .chatTitleBar {
+    background: var(--surface-canvas);
+    border-bottom: none;
+  }
+
+  .dockTabBar {
+    background: var(--surface-canvas);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+}

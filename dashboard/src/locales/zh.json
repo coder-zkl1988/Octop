@@ -8897,5 +8897,220 @@
       "cloud": "企业云端",
       "forced": "企业要求所有专家的文件都存到企业云端。"
     }
+  },
+  "enterpriseShell": {
+    "nav": {
+      "newTask": "新建任务",
+      "library": "资料库",
+      "capabilityHub": "专家·技能·连接器"
+    },
+    "hub": {
+      "experts": "专家",
+      "skills": "技能",
+      "connectors": "连接器",
+      "summon": "召唤",
+      "summonAgain": "再次召唤",
+      "version": "版本",
+      "skillsCount": "包含技能",
+      "installsCount": "安装量",
+      "downloadsCount": "下载量",
+      "expertHelps": "专家帮你做",
+      "discoverSkills": "精选与发现"
+    },
+    "cron": {
+      "newBtn": "新建",
+      "emptyTitle": "暂无定时任务",
+      "tryTemplates": "试试这些常用任务",
+      "filterAll": "全部",
+      "filterActive": "进行中",
+      "filterPaused": "已暂停",
+      "createTitle": "新建定时任务",
+      "namePlaceholder": "输入任务名称",
+      "promptPlaceholder": "添加提示词，描述你希望 Tabby 定时帮你完成的任务…",
+      "defaultPerm": "默认权限",
+      "fullAccess": "允许完全访问",
+      "repeat": "重复：",
+      "repeatDaily": "每天",
+      "repeatWeekdays": "工作日",
+      "repeatWeekly": "每周一",
+      "repeatHourly": "每小时",
+      "repeatCustom": "自定义 Cron",
+      "time": "时间：",
+      "threadMode": "会话：",
+      "freshThread": "每次新建",
+      "reuseThread": "沿用对话",
+      "mobileNotifyHint": "如何获取手机通知？",
+      "advancedOptions": "高级配置",
+      "templates": {
+        "aiNews": {
+          "title": "每日 AI 新闻推送",
+          "desc": "关注当天 AI 领域重要动态，汇总关键进展与来源链接",
+          "prompt": "每天早上整理当天 AI 与大模型领域最重要的 5 条动态，提炼核心影响并附来源。"
+        },
+        "english": {
+          "title": "每日 5 个英语单词",
+          "desc": "每天推荐 5 个职场高频实用词汇，含音标与例句",
+          "prompt": "每天推荐 5 个实用职场英语单词，输出词义、音标、例句和一条记忆小提示。"
+        },
+        "weekly": {
+          "title": "每周工作周报",
+          "desc": "每周五汇总本周进展与待办，生成结构化周报草稿",
+          "prompt": "汇总本周工作记录与产出，按「本周完成 / 下周计划 / 风险阻塞」整理一份清晰周报。"
+        },
+        "meeting": {
+          "title": "会议前准备提醒",
+          "desc": "在工作日早间帮你梳理当日议程、目标与待确认项",
+          "prompt": "帮我梳理今天的重点会议议程、需要提前准备的材料和关键决策点。"
+        },
+        "why": {
+          "title": "每日一个为什么",
+          "desc": "每天抛出一个跨学科趣味问题，先提问再深度解答",
+          "prompt": "每天分享一个有趣且有深度的跨学科冷知识问题，用通俗精炼的语言讲清楚背后原理。"
+        },
+        "competitor": {
+          "title": "行业竞品动态追踪",
+          "desc": "定期关注重点行业与竞品更新，提炼变化要点",
+          "prompt": "检索本周 AI 效率工具与企业软件领域的新产品发布与功能更新，整理对比简报。"
+        }
+      }
+    },
+    "library": {
+      "classicManage": "切换高级管理视图（向量 / 图谱 / 权限）",
+      "backToLibrary": "返回资料库视图",
+      "searchPlaceholder": "搜索资料或文档",
+      "newDoc": "新建文档",
+      "uploadFile": "上传文档",
+      "newSpace": "新建资料库",
+      "myMaterials": "我的资料",
+      "teamSpaces": "团队空间",
+      "createMySpace": "创建第一个资料库",
+      "createTeamSpace": "创建第一个空间",
+      "noDocs": "暂无文档",
+      "footerStats": "共 {{spaces}} 个空间 · {{docs}} 份文档",
+      "askWithTabby": "结合此资料向 Tabby 提问",
+      "askDocPrompt": "请结合资料库文档「{{name}}」帮我分析：",
+      "welcomeTitle": "在资料库中与 Tabby 一起工作",
+      "welcomeDesc": "将常用文档、业务规范与对话产物沉淀到资料库，Tabby 在任意任务中都可以直接阅读、引用并持续完善。",
+      "editorPlaceholder": "开始使用 Markdown 撰写内容…",
+      "wordCount": "{{count}} 字",
+      "spaceNamePlaceholder": "输入资料库名称",
+      "docNamePlaceholder": "输入文档标题（.md）",
+      "uploadDone": "上传成功",
+      "uploadFailed": "上传失败",
+      "unsavedTitle": "放弃未保存的修改？",
+      "unsavedDesc": "当前文档有尚未保存的编辑内容，切换文档将丢失这些更改。"
+    },
+    "sidebar": {
+      "recent": "最近",
+      "groups": "分组",
+      "noTasks": "暂无任务",
+      "waiting": "待确认",
+      "filterTasks": "筛选任务"
+    },
+    "account": {
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统"
+    },
+    "welcome": {
+      "heading": "Tabby，我帮你",
+      "pills": {
+        "doc": "创作文档",
+        "data": "分析数据",
+        "ppt": "制作 PPT",
+        "research": "深度研究",
+        "summary": "总结汇报"
+      },
+      "prompts": {
+        "doc": "帮我起草一份结构清晰的文档：",
+        "data": "帮我分析这份数据并输出关键结论与可视化建议：",
+        "ppt": "帮我规划并制作一份演示文稿大纲与页面内容：",
+        "research": "帮我围绕以下主题做一次带来源引用的深度调研：",
+        "summary": "帮我将以下进展整理成一份面向管理层的简洁周报："
+      }
+    },
+    "composer": {
+      "placeholder": "今天帮你做些什么？@ 添加上下文，/ 调用技能与指令"
+    },
+    "chat": {
+      "remoteChannelTooltip": "配置当前专家的远程消息通道"
+    },
+    "dock": {
+      "newTab": "新标签页",
+      "openBrowser": "打开浏览器",
+      "openFolder": "查看文件夹",
+      "openTerminal": "打开终端",
+      "openPhone": "连接手机",
+      "openDesktop": "远程桌面"
+    },
+    "settings": {
+      "searchPlaceholder": "搜索设置项",
+      "noMatch": "没有匹配的设置项",
+      "selectExpert": "选择专家",
+      "targetExpert": "当前配置专家",
+      "styleAndPersona": "人格与风格",
+      "personalizationExpertHint": "个性化风格与技能配置将应用到所选专家",
+      "memoryExpertHint": "查看并管理所选专家的长期记忆与记忆偏好",
+      "agentsExpertHint": "管理所选专家的子智能体、工具权限与插件能力",
+      "channelsExpertTitle": "绑定远程通道的专家",
+      "channelsExpertHint": "连接微信、飞书、钉钉、Slack 等消息通道，远程指挥所选专家执行任务",
+      "connectChannel": "连接",
+      "groups": {
+        "settings": "设置",
+        "features": "功能",
+        "security": "数据与安全"
+      },
+      "sections": {
+        "general": "通用",
+        "account": "账号与额度",
+        "shortcuts": "快捷键",
+        "personalization": "个性化",
+        "memory": "记忆与进化",
+        "agents": "智能体",
+        "models": "模型",
+        "channels": "远程通道",
+        "devices": "设备连接",
+        "chatStream": "对话流",
+        "data": "数据管理",
+        "security": "安全中心",
+        "about": "关于与更新"
+      },
+      "general": {
+        "basicGroup": "常规",
+        "desktopGroup": "桌面端运行",
+        "appearanceDesc": "选择浅色、深色或跟随系统外观",
+        "preventSleep": "运行时防止系统休眠",
+        "preventSleepDesc": "在 Tabby 执行任务时保持电脑唤醒状态",
+        "launchAtLogin": "开机自动启动",
+        "launchAtLoginDesc": "开启后 Tabby 会在登录电脑时自动启动",
+        "keepBackground": "关闭窗口后继续在后台运行",
+        "keepBackgroundDesc": "最小化到托盘保持远程通道与定时任务在线"
+      },
+      "chatStream": {
+        "group": "基础设置",
+        "processStyle": "对话过程展示方式",
+        "processStyleDesc": "控制单聊任务运行过程中思考与工具调用的默认展开方式",
+        "compact": "简洁（默认折叠）",
+        "detailed": "详细（实时展开）",
+        "collapseTeam": "专家团默认折叠过程",
+        "collapseTeamDesc": "多智能体协作时自动折叠中间思考步骤，突出最终结论"
+      },
+      "shortcuts": {
+        "openSettings": "打开设置",
+        "toggleNav": "展开 / 收起导航栏",
+        "sendMessage": "发送消息",
+        "newLine": "输入框换行",
+        "slashTrigger": "调用技能与指令",
+        "mentionTrigger": "添加上下文 / 文件"
+      },
+      "agentsTabs": {
+        "subagents": "子智能体",
+        "tools": "工具",
+        "plugins": "插件"
+      },
+      "devicesTabs": {
+        "cloud": "云主机"
+      }
+    }
   }
 }

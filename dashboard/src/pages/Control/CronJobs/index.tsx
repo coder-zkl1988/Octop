@@ -16,6 +16,7 @@ import {
 } from "./components";
 import { ALL_EXPERTS, jobAgentId } from "./useCronJobs";
 import type { CronJobFormValues } from "./useCronJobs";
+import { extractPromptFromJob } from "./cronDisplay";
 import { useCardTableView } from "../../../hooks/useCardTableView";
 import { showConfirmModal } from "../../../utils/confirmModal";
 import { OctopEmptyMascot } from "../../../components/EmptyState";
@@ -25,6 +26,12 @@ import { useAgent } from "../../../context/AgentContext";
 import { ownedExperts, ownedSoloExperts } from "../../../utils/sharedExpert";
 import { taskExampleColumns } from "./taskExamples";
 import { useTaskExamples } from "./useTaskExamples";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
+import { EnterpriseCronView } from "./components/EnterpriseCronView";
+import {
+  EnterpriseCronJobModal,
+  type CronTemplatePreset,
+} from "./components/EnterpriseCronJobModal";
 import styles from "./index.module.less";
 
 type CronJob = CronJobSpecOutput;
@@ -118,7 +125,11 @@ function CronJobsPage() {
     refetchJobs,
   } = useCronJobs(scope);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [enterpriseModalOpen, setEnterpriseModalOpen] = useState(false);
+  const [templatePreset, setTemplatePreset] =
+    useState<CronTemplatePreset | null>(null);
   const [editingJob, setEditingJob] = useState<CronJobFormValues | null>(null);
+  const enterpriseShell = isEnterpriseDesktopShell();
   const [form] = Form.useForm<CronJobFormValues>();
   const [refreshing, setRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<
@@ -170,9 +181,21 @@ function CronJobsPage() {
 
   const handleCreate = () => {
     setEditingJob(null);
+    setTemplatePreset(null);
     setDrawerAgentId(defaultTarget);
     form.resetFields();
-    setDrawerOpen(true);
+    if (enterpriseShell) {
+      setEnterpriseModalOpen(true);
+    } else {
+      setDrawerOpen(true);
+    }
+  };
+
+  const handleCreateFromTemplate = (preset: CronTemplatePreset) => {
+    setEditingJob(null);
+    setTemplatePreset(preset);
+    setDrawerAgentId(defaultTarget);
+    setEnterpriseModalOpen(true);
   };
 
   const handleSuggestionClick = (text: string) => {
@@ -182,8 +205,13 @@ function CronJobsPage() {
 
   const handleEdit = (job: CronJob) => {
     setEditingJob(jobToFormValues(job, cronTimezone));
+    setTemplatePreset(null);
     setDrawerAgentId(jobAgentId(job) ?? (isAll ? null : scope));
-    setDrawerOpen(true);
+    if (enterpriseShell) {
+      setEnterpriseModalOpen(true);
+    } else {
+      setDrawerOpen(true);
+    }
   };
 
   const handleDelete = (jobId: string) => {
@@ -249,7 +277,9 @@ function CronJobsPage() {
     }
     if (success) {
       setDrawerOpen(false);
+      setEnterpriseModalOpen(false);
       setEditingJob(null);
+      setTemplatePreset(null);
     }
   };
 
@@ -283,9 +313,13 @@ function CronJobsPage() {
       if (statusFilter === "enabled" && !job.enabled) return false;
       if (statusFilter === "disabled" && job.enabled) return false;
       if (!needle) return true;
-      return (job.name || job.id).toLowerCase().includes(needle);
+      if ((job.name || job.id).toLowerCase().includes(needle)) return true;
+      return (
+        enterpriseShell &&
+        extractPromptFromJob(job).toLowerCase().includes(needle)
+      );
     });
-  }, [jobs, query, statusFilter]);
+  }, [enterpriseShell, jobs, query, statusFilter]);
   const failedNotes = jobs.flatMap((job) => {
     const meta = (job.meta as Record<string, unknown> | undefined) ?? {};
     const error = meta.octop_last_error;
@@ -344,6 +378,83 @@ function CronJobsPage() {
   const showEmpty = !loading && !listStale && jobs.length === 0;
   const showBodySpinner = loading || (contentBusy && !showList && !showEmpty);
   const showToolbar = showList;
+
+  if (enterpriseShell) {
+    return (
+      <>
+        <EnterpriseCronView
+          jobs={jobs}
+          visibleJobs={visibleJobs}
+          loading={showBodySpinner}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          query={query}
+          onQueryChange={setQuery}
+          scope={scope}
+          onScopeChange={setScope}
+          allScopeValue={ALL_EXPERTS}
+          expertOptions={expertOptions}
+          expertNameOf={(job) => {
+            const id = jobAgentId(job) ?? (isAll ? null : scope);
+            return agents.find((item) => item.agent_id === id)?.name ?? null;
+          }}
+          onCreateBlank={handleCreate}
+          onCreateFromTemplate={handleCreateFromTemplate}
+          onToggleEnabled={handleToggleEnabled}
+          onExecuteNow={handleExecuteNow}
+          onEdit={handleEdit}
+          onDetail={handleDetail}
+          onDelete={handleDelete}
+        />
+
+        <EnterpriseCronJobModal
+          open={enterpriseModalOpen}
+          editingJob={editingJob}
+          templatePreset={templatePreset}
+          agentId={drawerAgentId}
+          expertOptions={expertOptions}
+          onAgentChange={setDrawerAgentId}
+          cronTimezone={cronTimezone}
+          onClose={() => {
+            setEnterpriseModalOpen(false);
+            setEditingJob(null);
+            setTemplatePreset(null);
+          }}
+          onSubmit={handleSubmit}
+          onOpenAdvanced={() => {
+            setEnterpriseModalOpen(false);
+            setDrawerOpen(true);
+          }}
+        />
+
+        <JobDrawer
+          open={drawerOpen}
+          editingJob={editingJob}
+          activeAgentId={drawerAgentId}
+          expertPicker={drawerExpertPicker}
+          cronTimezone={cronTimezone}
+          form={form}
+          onClose={handleDrawerClose}
+          onSubmit={handleSubmit}
+        />
+
+        <JobDetailDrawer
+          open={detailDrawerOpen}
+          job={detailJob}
+          timeZone={cronTimezone}
+          onClose={handleDetailClose}
+        />
+
+        <ExecuteNowModal
+          open={executingJob !== null}
+          job={executingJob}
+          loading={executing}
+          onCancel={handleExecuteNowCancel}
+          onConfirm={handleExecuteNowConfirm}
+        />
+      </>
+    );
+  }
 
   return (
     <PageShell

@@ -320,3 +320,148 @@
   line-height: 1;
   pointer-events: none;
 }
+
+/* ---- Tabby Enterprise Desktop Shell (WorkBuddy-inspired) ---- */
+
+.entTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 10px 10px 0 76px;
+  min-height: 36px;
+  flex-shrink: 0;
+  -webkit-app-region: drag;
+}
+
+.entTopBarCollapsed {
+  justify-content: center;
+  padding: 36px 0 4px;
+}
+
+.entIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  transition:
+    background var(--fn-transition-fast),
+    color var(--fn-transition-fast);
+
+  &:hover {
+    background: var(--fn-sidebar-item-hover);
+    color: var(--text-heading);
+  }
+}
+
+.entBrandRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 10px 16px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.entBrandRowCollapsed {
+  justify-content: center;
+  padding: 6px 0 10px;
+}
+
+.entPrimaryNav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 10px 8px;
+  flex-shrink: 0;
+}
+
+.entNavBtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--fn-transition-fast),
+    color var(--fn-transition-fast);
+
+  svg {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+  }
+
+  &:hover {
+    background: var(--fn-sidebar-item-hover);
+  }
+}
+
+.entNavBtnNewTask {
+  background: rgba(24, 23, 21, 0.045);
+  font-weight: 500;
+
+  &:hover {
+    background: var(--fn-sidebar-item-hover);
+  }
+}
+
+.entNavBtnActive,
+.entNavBtnActive:hover {
+  background: var(--fn-sidebar-item-active-bg);
+  color: var(--fn-sidebar-item-active-text);
+  font-weight: 600;
+
+  svg {
+    color: var(--fn-sidebar-item-active-text);
+  }
+}
+
+.entNavDivider {
+  height: 1px;
+  margin: 4px 14px 6px;
+  background: var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.entFooterBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px 10px;
+  flex-shrink: 0;
+}
+
+.entFooterBarCollapsed {
+  flex-direction: column;
+  padding: 8px 0 12px;
+  gap: 6px;
+}
+
+.entFooterUserSlot {
+  flex: 1;
+  min-width: 0;
+}
+
+.entFooterActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}

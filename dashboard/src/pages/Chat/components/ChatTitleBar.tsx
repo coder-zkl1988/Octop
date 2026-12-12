@@ -4,6 +4,7 @@ import { Dropdown, Switch } from "antd";
 import type { MenuProps } from "antd";
 import { useTranslation } from "react-i18next";
 import {
+  Activity,
   MoreVertical,
   PanelRightClose,
   PanelRightOpen,
@@ -14,7 +15,11 @@ import {
   GitFork,
   Link2,
   Share2,
+  UserRound,
+  Waypoints,
 } from "lucide-react";
+import { useEnterpriseSettingsModal } from "../../../enterprise/SettingsModalContext";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import { confirmDeleteConversation } from "../utils/deleteConversation";
 import type { Session } from "../hooks/useSessions";
 import SessionChannelIcon from "./SessionChannelIcon";
@@ -54,6 +59,10 @@ interface ChatTitleBarProps {
   } | null;
   /** Top-right control, usually the side-panel toggle. */
   sideSlot?: ReactNode;
+  /** Optional profile drawer opener (used in enterprise mode where float rail is hidden). */
+  onOpenProfile?: () => void;
+  /** Optional trajectory drawer opener (used in enterprise mode where float rail is hidden). */
+  onOpenTrajectory?: () => void;
 }
 
 export function ChatSidePanelToggle({
@@ -68,6 +77,7 @@ export function ChatSidePanelToggle({
   onToggle: () => void;
 }) {
   const { t } = useTranslation();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const label = open
     ? t("chat.closeSidePanel", "收起侧栏")
     : t("chat.openSidePanel", "展开侧栏");
@@ -79,20 +89,24 @@ export function ChatSidePanelToggle({
     >
       <button
         type="button"
-        className={styles.chatSideToggle}
+        className={
+          enterpriseShell ? styles.chatTitleToolBtn : styles.chatSideToggle
+        }
         onClick={onToggle}
         disabled={disabled}
         aria-label={label}
         aria-expanded={open}
       >
         {open ? (
-          <PanelRightClose size={14} strokeWidth={1.8} aria-hidden />
+          <PanelRightClose size={16} strokeWidth={1.8} aria-hidden />
         ) : (
-          <PanelRightOpen size={14} strokeWidth={1.8} aria-hidden />
+          <PanelRightOpen size={16} strokeWidth={1.8} aria-hidden />
         )}
-        <span className={styles.chatSideToggleLabel}>
-          {t("chat.workspacePanel", "工作区")}
-        </span>
+        {!enterpriseShell && (
+          <span className={styles.chatSideToggleLabel}>
+            {t("chat.workspacePanel", "工作区")}
+          </span>
+        )}
       </button>
     </span>
   );
@@ -112,8 +126,12 @@ export default function ChatTitleBar({
   isTeam = false,
   agent = null,
   sideSlot = null,
+  onOpenProfile,
+  onOpenTrajectory,
 }: ChatTitleBarProps) {
   const { t } = useTranslation();
+  const { openSettings } = useEnterpriseSettingsModal();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const [collapseThinking, setCollapseThinking] = useCollapseThinking(isTeam);
   const [isEditing, setIsEditing] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -160,6 +178,30 @@ export default function ChatTitleBar({
         ),
         onClick: () => setCollapseThinking(!collapseThinking),
       },
+      ...(enterpriseShell && (onOpenProfile || onOpenTrajectory)
+        ? [
+            ...(onOpenProfile
+              ? [
+                  {
+                    key: "agent-profile",
+                    label: t("chat.openExpertProfile", "专家资料"),
+                    icon: <UserRound size={14} />,
+                    onClick: () => onOpenProfile(),
+                  },
+                ]
+              : []),
+            ...(onOpenTrajectory
+              ? [
+                  {
+                    key: "trajectory",
+                    label: t("chat.openTrajectory", "运行轨迹"),
+                    icon: <Activity size={14} />,
+                    onClick: () => onOpenTrajectory(),
+                  },
+                ]
+              : []),
+          ]
+        : []),
       { type: "divider" },
       ...(canShare
         ? [
@@ -232,6 +274,9 @@ export default function ChatTitleBar({
       session.contributed,
       forkDisabled,
       forkDisabledHint,
+      enterpriseShell,
+      onOpenProfile,
+      onOpenTrajectory,
       t,
     ],
   );
@@ -273,7 +318,21 @@ export default function ChatTitleBar({
               <TeamChatBadge show={isTeam} />
               <RemoteExpertHint agent={agent} />
               {!isTeam && agent?.name ? (
-                <span className={styles.chatTitleExpert} title={agent.name}>
+                <span
+                  className={styles.chatTitleExpert}
+                  title={agent.name}
+                  role={onOpenProfile ? "button" : undefined}
+                  tabIndex={onOpenProfile ? 0 : undefined}
+                  style={onOpenProfile ? { cursor: "pointer" } : undefined}
+                  onClick={onOpenProfile}
+                  onKeyDown={
+                    onOpenProfile
+                      ? (e) => {
+                          if (e.key === "Enter") onOpenProfile();
+                        }
+                      : undefined
+                  }
+                >
                   <ExpertAgentAvatar
                     iconName={agent.icon_name}
                     iconUrl={agent.icon_url}
@@ -321,6 +380,23 @@ export default function ChatTitleBar({
         </div>
       </div>
       <div className={styles.chatTitleTools}>
+        {enterpriseShell && !isTeam ? (
+          <button
+            type="button"
+            className={styles.chatTitleToolBtn}
+            onClick={() => openSettings("channels")}
+            aria-label={t(
+              "enterpriseShell.settings.sections.channels",
+              "远程通道",
+            )}
+            title={t(
+              "enterpriseShell.chat.remoteChannelTooltip",
+              "配置当前专家的远程消息通道",
+            )}
+          >
+            <Waypoints size={15} strokeWidth={1.8} aria-hidden />
+          </button>
+        ) : null}
         {canShare ? (
           <button
             type="button"

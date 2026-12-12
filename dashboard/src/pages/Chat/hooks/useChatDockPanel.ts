@@ -11,6 +11,7 @@ import type { KnowledgeCitation } from "../../../utils/parseKnowledgeCitations";
 import { dockKnowledgeTabId } from "../utils/dockKnowledgeTabId";
 import { dockToolUiTabId } from "../utils/dockToolUiTabId";
 import { usePanelResize, type PanelSizes } from "./usePanelResize";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 
 const PANEL_MODE_KEY = "octop:chat-dock:mode";
 const PANEL_SIZE_KEY = "octop:chat-dock:size";
@@ -21,10 +22,13 @@ const LEGACY_FILE_SIZE_KEY = "octop:file-panel:size";
 const LEGACY_BROWSER_SIZE_KEY = "octop:browser-panel:size";
 
 export type DockTab =
+  | { id: "launcher"; kind: "launcher" }
   | { id: "files"; kind: "files" }
   | { id: "workspace"; kind: "workspace" }
   | { id: "browser"; kind: "browser" }
   | { id: "terminal"; kind: "terminal" }
+  | { id: "phone"; kind: "phone" }
+  | { id: "desktop"; kind: "desktop" }
   | { id: string; kind: "file"; path: string; agentId?: string }
   | { id: "git"; kind: "git"; focusPath?: string; focusSeq?: number }
   | { id: "gitHistory"; kind: "gitHistory" }
@@ -215,10 +219,20 @@ export function useChatDockPanel(isMobile: boolean, agentId?: string | null) {
     [agentId, openDock, openFileList],
   );
 
+  const openLauncherTab = useCallback(() => {
+    setOpenTabs((prev) => {
+      if (prev.some((t) => t.id === "launcher")) return prev;
+      return [...prev, { id: "launcher", kind: "launcher" as const }];
+    });
+    setActiveTabId("launcher");
+    openDock();
+  }, [openDock]);
+
   const openWorkspaceTab = useCallback(() => {
     setOpenTabs((prev) => {
-      if (prev.some((t) => t.id === "workspace")) return prev;
-      return [...prev, { id: "workspace", kind: "workspace" }];
+      const cleaned = prev.filter((t) => t.id !== "launcher");
+      if (cleaned.some((t) => t.id === "workspace")) return cleaned;
+      return [...cleaned, { id: "workspace", kind: "workspace" }];
     });
     setActiveTabId("workspace");
     openDock();
@@ -226,8 +240,9 @@ export function useChatDockPanel(isMobile: boolean, agentId?: string | null) {
 
   const openBrowserTab = useCallback(() => {
     setOpenTabs((prev) => {
-      if (prev.some((t) => t.id === "browser")) return prev;
-      return [...prev, { id: "browser", kind: "browser" }];
+      const cleaned = prev.filter((t) => t.id !== "launcher");
+      if (cleaned.some((t) => t.id === "browser")) return cleaned;
+      return [...cleaned, { id: "browser", kind: "browser" }];
     });
     setActiveTabId("browser");
     openDock();
@@ -235,10 +250,31 @@ export function useChatDockPanel(isMobile: boolean, agentId?: string | null) {
 
   const openTerminalTab = useCallback(() => {
     setOpenTabs((prev) => {
-      if (prev.some((t) => t.id === "terminal")) return prev;
-      return [...prev, { id: "terminal", kind: "terminal" }];
+      const cleaned = prev.filter((t) => t.id !== "launcher");
+      if (cleaned.some((t) => t.id === "terminal")) return cleaned;
+      return [...cleaned, { id: "terminal", kind: "terminal" }];
     });
     setActiveTabId("terminal");
+    openDock();
+  }, [openDock]);
+
+  const openPhoneTab = useCallback(() => {
+    setOpenTabs((prev) => {
+      const cleaned = prev.filter((t) => t.id !== "launcher");
+      if (cleaned.some((t) => t.id === "phone")) return cleaned;
+      return [...cleaned, { id: "phone", kind: "phone" as const }];
+    });
+    setActiveTabId("phone");
+    openDock();
+  }, [openDock]);
+
+  const openDesktopTab = useCallback(() => {
+    setOpenTabs((prev) => {
+      const cleaned = prev.filter((t) => t.id !== "launcher");
+      if (cleaned.some((t) => t.id === "desktop")) return cleaned;
+      return [...cleaned, { id: "desktop", kind: "desktop" as const }];
+    });
+    setActiveTabId("desktop");
     openDock();
   }, [openDock]);
 
@@ -393,14 +429,29 @@ export function useChatDockPanel(isMobile: boolean, agentId?: string | null) {
     toggleDockTab({ id: "workspace", kind: "workspace" });
   }, [toggleDockTab]);
 
-  /** Corner control: open the workspace, or close whatever dock is showing. */
+  /** Corner control: open the launcher (enterprise) / workspace, or close whatever dock is showing. */
   const toggleSidePanel = useCallback(() => {
     if (dockOpen) {
       handleClose();
       return;
     }
+    if (isEnterpriseDesktopShell()) {
+      if (openTabs.length > 0) {
+        openDock();
+      } else {
+        openLauncherTab();
+      }
+      return;
+    }
     openWorkspaceTab();
-  }, [dockOpen, handleClose, openWorkspaceTab]);
+  }, [
+    dockOpen,
+    handleClose,
+    openDock,
+    openLauncherTab,
+    openTabs.length,
+    openWorkspaceTab,
+  ]);
 
   const toggleBrowserPanel = useCallback(() => {
     toggleDockTab({ id: "browser", kind: "browser" });
@@ -467,6 +518,7 @@ export function useChatDockPanel(isMobile: boolean, agentId?: string | null) {
     openFileAt,
     openFileList,
     openKnowledgeCitation,
+    openLauncherTab,
     openWorkspaceTab,
     toggleWorkspacePanel,
     toggleSidePanel,
@@ -474,6 +526,8 @@ export function useChatDockPanel(isMobile: boolean, agentId?: string | null) {
     toggleBrowserPanel,
     openTerminalTab,
     toggleTerminalPanel,
+    openPhoneTab,
+    openDesktopTab,
     openGitTab,
     openGitHistoryTab,
     openTurnDiffTab,

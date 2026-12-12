@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWelcomeQuickCardsLayout } from "../hooks/useWelcomeQuickCardsLayout";
 import WelcomeQuickCards, { WelcomeQuickCardProbe } from "./WelcomeQuickCards";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
+import { withExpertMention } from "../utils/expertMention";
 import styles from "../index.module.less";
 
 // Animated WebP keeps alpha on Safari; VP9 WebM alpha is unreliable there.
@@ -47,6 +49,7 @@ export default function WelcomeScreen({
   isTeam = false,
 }: WelcomeScreenProps) {
   const { t } = useTranslation();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const [mascotSrc, setMascotSrc] = useState(MASCOT_PEEK);
   const {
     welcomeRef,
@@ -65,6 +68,97 @@ export default function WelcomeScreen({
   };
 
   const showMascot = !hideMascot && !autoHideMascot;
+
+  if (enterpriseShell) {
+    const scenarioPills =
+      quickCards.length > 0
+        ? quickCards.slice(0, 6).map((card) => ({
+            label: card.title,
+            prompt: card.expertName
+              ? withExpertMention(card.prompt, card.expertName)
+              : card.prompt,
+            prefill: Boolean(card.expertName),
+          }))
+        : [
+            {
+              label: t("enterpriseShell.welcome.pills.doc", "创作文档"),
+              prompt: t(
+                "enterpriseShell.welcome.prompts.doc",
+                "帮我起草一份结构清晰的文档：",
+              ),
+              prefill: true,
+            },
+            {
+              label: t("enterpriseShell.welcome.pills.data", "分析数据"),
+              prompt: t(
+                "enterpriseShell.welcome.prompts.data",
+                "帮我分析这份数据并输出关键结论与可视化建议：",
+              ),
+              prefill: true,
+            },
+            {
+              label: t("enterpriseShell.welcome.pills.ppt", "制作 PPT"),
+              prompt: t(
+                "enterpriseShell.welcome.prompts.ppt",
+                "帮我规划并制作一份演示文稿大纲与页面内容：",
+              ),
+              prefill: true,
+            },
+            {
+              label: t("enterpriseShell.welcome.pills.research", "深度研究"),
+              prompt: t(
+                "enterpriseShell.welcome.prompts.research",
+                "帮我围绕以下主题做一次带来源引用的深度调研：",
+              ),
+              prefill: true,
+            },
+            {
+              label: t("enterpriseShell.welcome.pills.summary", "总结汇报"),
+              prompt: t(
+                "enterpriseShell.welcome.prompts.summary",
+                "帮我将以下进展整理成一份面向管理层的简洁周报：",
+              ),
+              prefill: true,
+            },
+          ];
+
+    return (
+      <div className={styles.entWelcome} ref={welcomeRef}>
+        <div className={styles.entWelcomeInner}>
+          <div className={styles.entWelcomeHeading} ref={headingRef}>
+            <h1 className={styles.entWelcomeTitle}>
+              {isTeam
+                ? t("chatWelcome.teamHeading", {
+                    name:
+                      agentName?.trim() || t("chatWelcome.teamNameFallback"),
+                  })
+                : t("enterpriseShell.welcome.heading", "Tabby，我帮你")}
+            </h1>
+            {!isTeam && agentName ? (
+              <span className={styles.entWelcomeExpertPill}>@{agentName}</span>
+            ) : null}
+          </div>
+
+          {scenarioPills.length > 0 && (
+            <div className={styles.entScenarioPills}>
+              {scenarioPills.map((pill, i) => (
+                <button
+                  key={`${pill.label}-${i}`}
+                  type="button"
+                  className={styles.entScenarioPill}
+                  onClick={() =>
+                    onPromptClick(pill.prompt, { prefill: pill.prefill })
+                  }
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.welcome} ref={welcomeRef}>

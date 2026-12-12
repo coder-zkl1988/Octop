@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { useEnterprise } from "../enterprise/EnterpriseContext";
+import { useEnterpriseSettingsModal } from "../enterprise/SettingsModalContext";
 import { formatPercent, formatPoints } from "../enterprise/format";
+import { isEnterpriseDesktopShell } from "../utils/enterpriseShell";
 import styles from "./SidebarEnterprise.module.less";
 
 /** Tenant chip under the wordmark: mark + tenant name + edition tag. */
@@ -48,6 +50,8 @@ export function SidebarEnterpriseStatus({
 }) {
   const { t } = useTranslation();
   const { snapshot } = useEnterprise();
+  const { openSettings } = useEnterpriseSettingsModal();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const sync = useSyncLabel();
   if (!snapshot) return null;
   const { tenant, quota } = snapshot;
@@ -62,7 +66,9 @@ export function SidebarEnterpriseStatus({
         type="button"
         className={styles.bal}
         title={t("enterprise.core.accountAndUsage")}
-        onClick={() => onNavigate("/account")}
+        onClick={() =>
+          enterpriseShell ? openSettings("account") : onNavigate("/account")
+        }
       >
         <span className={styles.balRow}>
           <span className={styles.balLabel}>
@@ -88,7 +94,9 @@ export function SidebarEnterpriseStatus({
       <button
         type="button"
         className={styles.sync}
-        onClick={() => onNavigate("/sync")}
+        onClick={() =>
+          enterpriseShell ? openSettings("data", "sync") : onNavigate("/sync")
+        }
       >
         <span
           className={`${styles.syncDot} ${

@@ -29,9 +29,15 @@ import {
   CircleUserRound,
   Laptop,
   Info,
+  Brain,
+  ArrowUpCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useTheme } from "../context/ThemeContext";
+import { useEnterpriseSettingsModal } from "../enterprise/SettingsModalContext";
+import { formatPoints } from "../enterprise/format";
+import { isEnterpriseDesktopShell } from "../utils/enterpriseShell";
 import { authApi } from "../api/modules/auth";
 import { preferencesApi } from "../api/modules/preferences";
 import { clearAuthToken } from "../api/request";
@@ -115,6 +121,9 @@ export default function AvatarDropdown({
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { snapshot: enterprise } = useEnterprise();
+  const { mode: themeMode, setPreference: setThemePreference } = useTheme();
+  const { openSettings: openEnterpriseSettings } = useEnterpriseSettingsModal();
+  const enterpriseShell = isEnterpriseDesktopShell();
   const isEnterprise = variant === "enterprise";
   const member = isEnterprise ? enterprise?.member : undefined;
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -373,7 +382,180 @@ export default function AvatarDropdown({
     />
   );
 
-  const enterpriseMenuContent = (
+  const enterpriseMenuContent = enterpriseShell ? (
+    <div className={styles.wbMenu} role="menu">
+      <div className={styles.wbCard}>
+        <div className={styles.wbProfileRow}>
+          {avatar}
+          <div className={styles.wbProfileMeta}>
+            <span className={styles.wbProfileName}>{displayName}</span>
+            {member?.email && (
+              <span className={styles.wbProfileMail}>{member.email}</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {enterprise ? (
+        <div className={styles.wbCard}>
+          <div className={styles.wbStatsGrid}>
+            <div className={styles.wbStatCell}>
+              <span className={styles.wbStatLabel}>
+                {t("enterprise.core.edition", "企业版")}
+              </span>
+              <span className={styles.wbStatValue}>
+                {enterprise.tenant.name}
+              </span>
+            </div>
+            <div className={styles.wbStatCell}>
+              <span className={styles.wbStatLabel}>
+                {t("enterprise.core.tenantRemaining", "剩余点数")}
+              </span>
+              <span className={`num ${styles.wbStatValue}`}>
+                {formatPoints(enterprise.tenant.balancePoints)}
+              </span>
+            </div>
+          </div>
+          <div className={styles.wbStatsActions}>
+            <button
+              type="button"
+              className={styles.wbPrimaryBtn}
+              onClick={() => {
+                setMenuOpen(false);
+                onBeforeOpenSettings?.();
+                openEnterpriseSettings("account");
+              }}
+            >
+              {t("enterprise.core.accountAndUsage", "账号与用量")}
+            </button>
+            <button
+              type="button"
+              className={styles.wbSecondaryBtn}
+              onClick={() => {
+                setMenuOpen(false);
+                onBeforeOpenSettings?.();
+                openEnterpriseSettings("data", "sync");
+              }}
+            >
+              {t("enterpriseShell.settings.sections.data", "同步与数据")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className={styles.wbCard}>
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.wbMenuItem}
+          onClick={() => {
+            setMenuOpen(false);
+            onBeforeOpenSettings?.();
+            openEnterpriseSettings("general");
+          }}
+        >
+          <Settings size={16} strokeWidth={1.75} />
+          <span>{t("account.settings", "设置")}</span>
+          <span className={styles.wbMenuHint}>⌘,</span>
+        </button>
+
+        <div className={styles.wbMenuRow}>
+          <span className={styles.wbMenuRowLabel}>
+            <Palette size={16} strokeWidth={1.75} />
+            <span>{t("account.appearance", "外观")}</span>
+          </span>
+          <div className={styles.wbThemeToggle} role="group">
+            <button
+              type="button"
+              className={`${styles.wbThemeBtn} ${
+                themeMode === "light" ? styles.wbThemeBtnActive : ""
+              }`}
+              onClick={() => setThemePreference("light")}
+            >
+              {t("enterpriseShell.account.light", "浅色")}
+            </button>
+            <button
+              type="button"
+              className={`${styles.wbThemeBtn} ${
+                themeMode === "dark" ? styles.wbThemeBtnActive : ""
+              }`}
+              onClick={() => setThemePreference("dark")}
+            >
+              {t("enterpriseShell.account.dark", "深色")}
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.wbMenuItem}
+          onClick={() => {
+            setMenuOpen(false);
+            onBeforeOpenSettings?.();
+            openEnterpriseSettings("memory");
+          }}
+        >
+          <Brain size={16} strokeWidth={1.75} />
+          <span>
+            {t("enterpriseShell.settings.sections.memory", "记忆与进化")}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.wbMenuItem}
+          onClick={() => {
+            setMenuOpen(false);
+            onBeforeOpenSettings?.();
+            openEnterpriseSettings("devices");
+          }}
+        >
+          <Laptop size={16} strokeWidth={1.75} />
+          <span>
+            {t("enterpriseShell.settings.sections.devices", "设备连接")}
+          </span>
+          {enterprise ? (
+            <span className={`num ${styles.wbMenuHint}`}>
+              {enterprise.devices.length}
+            </span>
+          ) : null}
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.wbMenuItem}
+          onClick={() => {
+            setMenuOpen(false);
+            onBeforeOpenSettings?.();
+            openEnterpriseSettings("about");
+          }}
+        >
+          <ArrowUpCircle size={16} strokeWidth={1.75} />
+          <span>{t("account.checkUpdates", "检查更新")}</span>
+          {enterprise?.app.version ? (
+            <span className={`num ${styles.wbMenuHint}`}>
+              v{enterprise.app.version}
+            </span>
+          ) : null}
+        </button>
+
+        <div className={styles.wbMenuSep} />
+
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.wbMenuItem}
+          onClick={() => void handleLogout()}
+        >
+          <LogOut size={16} strokeWidth={1.75} />
+          <span>{t("auth.logout", "退出登录")}</span>
+        </button>
+      </div>
+    </div>
+  ) : (
     <div className={styles.entMenu} role="menu">
       <div className={styles.entMenuHead}>
         <span className={styles.entMenuName}>{displayName}</span>
