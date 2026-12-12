@@ -232,6 +232,10 @@ async def run_foreground(
 
     from octop.infra.agents.memory.slim_control import MemorySlimControl
     from octop.infra.control.mobile.companion.discovery import start_lan_advertiser
+    from octop.infra.control.mobile.companion.enterprise_presence import EnterpriseLanPresence
+
+    lan_port = (plan.https_port if plan.dual_listeners else plan.http_port) or bind_port
+    lan_tls = plan.ssl_certfile is not None
 
     # Greenfield deferral (no DB yet) skips mDNS: pairing needs a signed-in user.
     lan_advertiser = (
@@ -239,20 +243,37 @@ async def run_foreground(
             srv.services.settings_repo,
             enabled=cfg.enable_lan_pairing,
             bind_host=plan.bind_host,
-            port=(plan.https_port if plan.dual_listeners else plan.http_port) or bind_port,
-            tls=plan.ssl_certfile is not None,
+            port=lan_port,
+            tls=lan_tls,
         )
         if srv.services is not None
         else None
     )
+    enterprise_presence = (
+        EnterpriseLanPresence(
+            srv,
+            enabled=cfg.enable_lan_pairing,
+            bind_host=plan.bind_host,
+            port=lan_port,
+            tls=lan_tls,
+        )
+        if srv.services is not None
+        else None
+    )
+    srv.enterprise_lan_presence = enterprise_presence
     memory_control = MemorySlimControl(srv)
     with coalesce_accept_errors(asyncio.get_running_loop()):
         try:
             await memory_control.start()
+            if enterprise_presence is not None:
+                await enterprise_presence.start()
             with _shutdown_on_signals(servers):
                 await asyncio.gather(*(_serve(s) for s in servers))
         finally:
             await memory_control.close()
+            if enterprise_presence is not None:
+                await enterprise_presence.stop()
+            srv.enterprise_lan_presence = None
             if lan_advertiser is not None:
                 await lan_advertiser.stop()
             await _cancel_background_task(bwrap_task)

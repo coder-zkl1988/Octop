@@ -129,7 +129,36 @@ def _probe_model_id(row: Any, model_id: str | None) -> str:
     if model_id:
         return model_id
     if models:
-        return str(models[0].get("id") or "gpt-4o-mini")
+        from octop.infra.agents.providers.model_flags import (
+            is_chat_eligible_model,
+            is_embedding_model,
+        )
+
+        name = getattr(row, "name", None)
+        api_key = getattr(row, "api_key", None)
+        entries = [m for m in models if isinstance(m, dict) and str(m.get("id") or "").strip()]
+        chat = next(
+            (
+                m
+                for m in entries
+                if is_chat_eligible_model(m, provider_name=name, provider_api_key=api_key)
+            ),
+            None,
+        )
+        if chat is not None:
+            return str(chat["id"])
+        emb = next(
+            (
+                m
+                for m in entries
+                if is_embedding_model(m, provider_name=name, provider_api_key=api_key)
+            ),
+            None,
+        )
+        if emb is not None:
+            return str(emb["id"])
+        if entries:
+            return str(entries[0]["id"])
     return "gpt-4o-mini"
 
 

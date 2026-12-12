@@ -357,6 +357,7 @@ class OctopServer:
         self.subagent_catalog: SubagentCatalog | None = None
         self.plugin_manager: PluginManager | None = None
         self.plugin_apps: Any | None = None
+        self.enterprise_lan_presence: Any | None = None
         self.wizard_tokens = WizardTokenStore(ttl_seconds=300)
         self._started = False
         self._started_at: int | None = None
@@ -537,6 +538,21 @@ class OctopServer:
         )
         if added:
             logger.info("Added %d newly bundled provider models", added)
+
+        # The managed enterprise provider points at this sidecar's loopback
+        # gateway route; desktop launches pick a fresh port each time.
+        from octop.infra.enterprise_gateway import (  # noqa: PLC0415
+            refresh_address,
+            refresh_voice_address,
+        )
+
+        try:
+            await asyncio.to_thread(refresh_address, self.services.provider_repo, config)
+            await asyncio.to_thread(
+                refresh_voice_address, self.services.voice_provider_repo, config
+            )
+        except Exception:
+            logger.exception("updating the enterprise gateway provider address failed")
 
         from octop.infra.agents.experts.snapshot_store import (  # noqa: PLC0415
             adopt_local_snapshots,

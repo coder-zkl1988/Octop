@@ -3588,7 +3588,10 @@
     "readAloud": "朗读",
     "micNotAvailable": "此设备不支持录音，请通过 HTTPS 访问",
     "sttNotAvailable": "此设备不支持语音输入（需要 HTTPS）",
-    "ttsAutoplayBlocked": "浏览器阻止了自动播放，请再次点击朗读按钮"
+    "ttsAutoplayBlocked": "浏览器阻止了自动播放，请再次点击朗读按钮",
+    "enterpriseTitle": "企业云语音",
+    "enterpriseManaged": "企业下发",
+    "enterpriseHint": "使用企业管理员下发的计费语音模型，额度由企业统一结算。"
   },
   "security": {
     "intro": "配置专家运行时的安全防护策略。保存后已运行的专家会自动重新加载配置。",
@@ -4370,7 +4373,8 @@
     "onnxLocalCached": "已缓存模型",
     "onnxQuickDownload": "从目录快速下载…",
     "defaultModelExtra": "测试连接时使用此模型；留空则使用第一个已启用的模型",
-    "deleteProviderFailedSimple": "删除模型服务失败"
+    "deleteProviderFailedSimple": "删除模型服务失败",
+    "deleteProviderReferenced": "{{name}} 仍被智能体使用：{{agents}}。请先在这些智能体里改用其他模型，再删除。"
   },
   "advancedSettings": {
     "description": "管理运行配置和环境变量等高级选项。",

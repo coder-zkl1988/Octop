@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -161,3 +162,66 @@ async def test_malformed_request_is_rejected(env: Env) -> None:
     client, _srv, _auth = env
     r = await client.post(PAIR, json={"model": "x"})
     assert r.status_code == 422
+
+
+async def test_same_account_enterprise_ticket_auto_approves_without_dashboard_prompt(
+    env: Env,
+) -> None:
+    client, srv, auth = env
+    bob = await create_user(client, auth, username="bob_auto", permissions=["mobile"])
+    assert srv.services is not None
+    bob_row = srv.services.user_repo.get_by_username("bob_auto")
+    assert bob_row is not None
+
+    with patch(
+        "octop.api.routers.mobile.companion.verify_same_account_ticket",
+        new=AsyncMock(return_value=bob_row.id),
+    ):
+        created = await _request(client, {**PHONE, "enterpriseTicket": "pt_valid_same_account"})
+
+    assert created["status"] == "approved"
+    ws_url = str(created["wsUrl"])
+    assert ws_url.startswith("ws://")
+    # Dashboard must NOT receive a pending confirmation dialog.
+    assert (await client.get(DASH, headers=bob)).json()["requests"] == []
+
+    # The minted key works immediately on WS and belongs to bob_auto.
+    token = parse_qs(urlsplit(ws_url).query)["token"][0]
+    app = client._octop_app  # type: ignore[attr-defined]
+    phone = ASGIWebSocketSession(app, f"/api/mobile/companion/ws?token={token}")
+    await phone.connect()
+    try:
+        await phone.send_json(auth_frame(PHONE["deviceId"]))
+        assert (await phone.receive_json())["type"] == "connected"
+        bobs = (await client.get("/api/mobile/companion/devices", headers=bob)).json()
+        assert [d["device_id"] for d in bobs["devices"]] == [PHONE["deviceId"]]
+    finally:
+        await phone.close()
+
+
+async def test_enterprise_ticket_checks_mobile_permission_and_falls_back_on_invalid_ticket(
+    env: Env,
+) -> None:
+    client, srv, auth = env
+    await create_user(client, auth, username="carol_nomobile")
+    assert srv.services is not None
+    carol_row = srv.services.user_repo.get_by_username("carol_nomobile")
+    assert carol_row is not None
+
+    # Verified same-account user without `mobile` permission is explicitly refused.
+    with patch(
+        "octop.api.routers.mobile.companion.verify_same_account_ticket",
+        new=AsyncMock(return_value=carol_row.id),
+    ):
+        refused = await client.post(PAIR, json={**PHONE, "enterpriseTicket": "pt_no_perm"})
+    assert refused.status_code == 403
+    assert "手机控制权限" in refused.json()["message"]
+
+    # Invalid/unverified ticket falls back safely to manual 6-digit approval.
+    with patch(
+        "octop.api.routers.mobile.companion.verify_same_account_ticket",
+        new=AsyncMock(return_value=None),
+    ):
+        fallback = await _request(client, {**PHONE, "enterpriseTicket": "pt_expired"})
+    assert set(fallback) == {"requestId", "code", "expiresInSec", "pollIntervalMs"}
+    assert len(str(fallback["code"])) == 6

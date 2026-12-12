@@ -959,7 +959,8 @@
       "loopback_only": "此 Octop 只监听本机，手机无法通过 Wi-Fi 连接。请用 OCTOP_BIND_HOST=0.0.0.0 启动 Octop。",
       "not_ready": "此 Octop 还没有完成初始化设置。",
       "rate_limited": "配对请求太频繁，请稍后再试。",
-      "not_found": "配对请求已过期。"
+      "not_found": "配对请求已过期。",
+      "permission_denied": "当前企业账号未开通手机控制权限。"
     }
   },
   "usage_export": {

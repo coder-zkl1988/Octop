@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from octop.api.common.client_ip import resolve_client_ip
 from octop.api.deps import ACCESS_TOKEN_RESPONSE_HEADER, current_user, get_server, sign_token
+from octop.infra import enterprise_gateway
 from octop.infra.auth.captcha import current_env, ensure_captcha, load_effective, public_config
 from octop.infra.auth.mfa import MfaService
 from octop.infra.auth.tokens import PURPOSE_ACCESS
@@ -291,6 +292,9 @@ async def _enterprise_authenticated_response(
     _enterprise_session_store(server)[int(user.id)] = session_entry
     persist_session(server, int(user.id), session_entry)
     reset_identity(server, int(user.id))
+    presence = getattr(server, "enterprise_lan_presence", None)
+    if presence is not None:
+        presence.notify()
     secret = server.services.secret_repo.get("jwt")
     ttl = server.services.config.access_token_ttl_seconds
     token = sign_token(
@@ -598,6 +602,9 @@ async def enterprise_mfa(
     _enterprise_session_store(server)[int(user.id)] = session_entry
     persist_session(server, int(user.id), session_entry)
     reset_identity(server, int(user.id))
+    presence = getattr(server, "enterprise_lan_presence", None)
+    if presence is not None:
+        presence.notify()
     secret = server.services.secret_repo.get("jwt")
     ttl = server.services.config.access_token_ttl_seconds
     token = sign_token(
@@ -730,8 +737,23 @@ async def login(
 
 @router.post("/logout", status_code=204, summary="Sign out")
 async def logout(user: Any = Depends(current_user), server: Any = Depends(get_server)) -> Response:
-    """Record an audit event for the current session. JWTs are stateless and not revoked server-side."""
+    """Record an audit event for the current session. JWTs are stateless and not revoked server-side.
+
+    An enterprise member's cloud chat models (the managed ``enterprise``
+    provider) go away with the sign-out; the next enterprise sign-in adds them
+    back. A failure here is logged and never blocks signing out.
+    """
     server.services.audit_repo.write(actor=user.username, action="auth.logout")
+    presence = getattr(server, "enterprise_lan_presence", None)
+    if presence is not None:
+        try:
+            await presence.withdraw_user(int(user.id))
+        except Exception:
+            logger.exception("withdrawing enterprise LAN presence on sign-out failed")
+    try:
+        await enterprise_gateway.remove_provider(server, int(user.id))
+    except Exception:
+        logger.exception("removing enterprise cloud models on sign-out failed")
     return Response(status_code=204)
 
 

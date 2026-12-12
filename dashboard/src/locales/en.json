@@ -3588,7 +3588,10 @@
     "readAloud": "Read aloud",
     "micNotAvailable": "Audio recording unavailable — please use HTTPS",
     "sttNotAvailable": "Voice input not available on this device (HTTPS required)",
-    "ttsAutoplayBlocked": "Autoplay blocked by browser — tap read-aloud again"
+    "ttsAutoplayBlocked": "Autoplay blocked by browser — tap read-aloud again",
+    "enterpriseTitle": "Enterprise Cloud Voice",
+    "enterpriseManaged": "Enterprise",
+    "enterpriseHint": "Metered enterprise speech service provisioned by your organization."
   },
   "security": {
     "intro": "Configure runtime security policies for agents. Running agents reload automatically after save.",
@@ -4281,6 +4284,7 @@
     "deleteProviderConfirmSimple": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
     "providerDeletedSimple": "Deleted {{name}}",
     "deleteProviderFailedSimple": "Failed to delete",
+    "deleteProviderReferenced": "{{name}} is still used by: {{agents}}. Switch those agents to another model, then delete it.",
     "toggleStateFailed": "Failed to toggle state",
     "providerCreatedSimple": "Provider \"{{name}}\" created",
     "createFailedSimple": "Failed to create",

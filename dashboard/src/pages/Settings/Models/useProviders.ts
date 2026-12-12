@@ -33,7 +33,25 @@ export interface ProviderModel {
 
 type ModelFlags = Pick<ProviderModel, "id" | "embedding" | "task">;
 
+const NON_CHAT_TASKS = new Set([
+  "embedding",
+  "rerank",
+  "image",
+  "video",
+  "tts",
+  "stt",
+  "search",
+]);
+
 /** Keep provider catalog inference in sync with providers/model_flags.py. */
+export function isNonChatModel(model: ModelFlags | undefined): boolean {
+  if (!model) return false;
+  const task = model.task?.trim().toLowerCase() ?? "";
+  return (
+    NON_CHAT_TASKS.has(task) || isRerankModel(model) || isEmbeddingModel(model)
+  );
+}
+
 export function isRerankModel(model: ModelFlags): boolean {
   return (
     model.task?.trim().toLowerCase() === "rerank" ||

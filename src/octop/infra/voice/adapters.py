@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -86,8 +87,27 @@ async def synthesize_browser(_text: str) -> AsyncIterator[bytes]:
     yield b""  # pragma: no cover
 
 
-async def _guard_voice_base_url(base_url: str) -> None:
+def _is_trusted_enterprise_proxy(row: VoiceProviderRow, base_url: str) -> bool:
+    """Allow the sidecar's own loopback enterprise gateway proxy past SSRF checks."""
+    if row.get_extra().get("integration") != "enterprise_gateway":
+        return False
+    parsed = urlsplit(base_url.strip())
+    return (
+        parsed.scheme == "http"
+        and parsed.hostname in {"127.0.0.1", "localhost"}
+        and parsed.port is not None
+        and parsed.username is None
+        and parsed.password is None
+        and not parsed.query
+        and not parsed.fragment
+        and parsed.path.rstrip("/") == "/api/internal/enterprise/gateway/v1"
+    )
+
+
+async def _guard_voice_base_url(base_url: str, *, row: VoiceProviderRow | None = None) -> None:
     """Reject SSRF: the voice provider base_url must be a public https host."""
+    if row is not None and _is_trusted_enterprise_proxy(row, base_url):
+        return
     await validate_https_url_resolved(f"{base_url}/v1/audio")
 
 
@@ -98,9 +118,9 @@ async def transcribe_openai(
     if not api_key:
         raise ValueError("OpenAI API key is required")
     base_url = (row.base_url or "https://api.openai.com/v1").rstrip("/")
-    await _guard_voice_base_url(base_url)
+    await _guard_voice_base_url(base_url, row=row)
     extra = row.get_extra()
-    model = str(extra.get("model") or "whisper-1")
+    model = str(extra.get("stt_model") or extra.get("model") or "whisper-1")
     ext = "webm" if "webm" in mime else "wav"
     files = {"file": (f"audio.{ext}", audio, mime or "audio/webm")}
     data: dict[str, str] = {"model": model}
@@ -130,9 +150,9 @@ async def synthesize_openai(
     if not api_key:
         raise ValueError("OpenAI API key is required")
     base_url = (row.base_url or "https://api.openai.com/v1").rstrip("/")
-    await _guard_voice_base_url(base_url)
+    await _guard_voice_base_url(base_url, row=row)
     extra = row.get_extra()
-    model = str(extra.get("model") or "tts-1")
+    model = str(extra.get("tts_model") or extra.get("model") or "tts-1")
     voice = voice_id or str(extra.get("voice_id") or "alloy")
     payload = {
         "model": model,

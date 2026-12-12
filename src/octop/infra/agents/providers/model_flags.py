@@ -139,8 +139,15 @@ def is_embedding_model(
     return is_onnx_local_provider(provider_name, provider_api_key=provider_api_key)
 
 
+# Non-chat task tags excluded from chat pickers, vision pickers, and auto-route.
+_NON_CHAT_TASKS = frozenset({"embedding", "rerank", "image", "video", "tts", "stt", "search"})
+
+
 def is_vision_model(model: dict[str, Any]) -> bool:
-    """True when a model entry declares or conventionally supports image input."""
+    """True when a chat model entry declares or conventionally supports image input."""
+    task = str(model.get("task") or "").strip().lower()
+    if task in _NON_CHAT_TASKS or is_embedding_model(model) or is_rerank_model(model):
+        return False
     model_id = str(model.get("id") or "").strip().lower()
     raw_input = model.get("input")
     if isinstance(raw_input, list) and any(
@@ -169,6 +176,9 @@ def is_chat_eligible_model(
 ) -> bool:
     """True when *model* may appear in chat pickers and auto-route candidates."""
     if not model.get("enabled", True):
+        return False
+    task = str(model.get("task") or "").strip().lower()
+    if task in _NON_CHAT_TASKS:
         return False
     if is_embedding_model(model, provider_name=provider_name, provider_api_key=provider_api_key):
         return False

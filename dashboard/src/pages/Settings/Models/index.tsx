@@ -320,7 +320,9 @@ export default function ModelsPage() {
               <span>{t("enterprise.settings.models.tenantModels")}</span>
               {enterpriseSnapshot.cloudModels.map((model) => (
                 <span key={model.id} className="is-badge">
-                  {model.id}
+                  {model.kind && model.kind !== "chat"
+                    ? `${model.id} (${model.kind})`
+                    : model.id}
                 </span>
               ))}
             </div>
@@ -336,10 +338,10 @@ export default function ModelsPage() {
                 {
                   key: "chat",
                   label: (
-                    <Space className={styles.modelTabLabel} size={6}>
-                      <MessageSquareText size={15} />
+                    <span className={styles.modelTabLabel}>
+                      <MessageSquareText size={14} />
                       {t("models.chatModelsTab")}
-                    </Space>
+                    </span>
                   ),
                 },
               ]
@@ -349,10 +351,10 @@ export default function ModelsPage() {
                 {
                   key: "embedding",
                   label: (
-                    <Space className={styles.modelTabLabel} size={6}>
-                      <Boxes size={15} />
+                    <span className={styles.modelTabLabel}>
+                      <Boxes size={14} />
                       {t("models.embeddingModelsTab")}
-                    </Space>
+                    </span>
                   ),
                 },
               ]
@@ -362,10 +364,10 @@ export default function ModelsPage() {
                 {
                   key: "generation",
                   label: (
-                    <Space className={styles.modelTabLabel} size={6}>
-                      <Images size={15} />
+                    <span className={styles.modelTabLabel}>
+                      <Images size={14} />
                       {t("models.generationModelsTab")}
-                    </Space>
+                    </span>
                   ),
                 },
               ]
@@ -375,10 +377,10 @@ export default function ModelsPage() {
                 {
                   key: "voice",
                   label: (
-                    <Space className={styles.modelTabLabel} size={6}>
-                      <Mic2 size={15} />
+                    <span className={styles.modelTabLabel}>
+                      <Mic2 size={14} />
                       {t("models.voiceModelsTab")}
-                    </Space>
+                    </span>
                   ),
                 },
               ]
@@ -388,10 +390,10 @@ export default function ModelsPage() {
                 {
                   key: "decision",
                   label: (
-                    <Space className={styles.modelTabLabel} size={6}>
-                      <Scale size={15} />
+                    <span className={styles.modelTabLabel}>
+                      <Scale size={14} />
                       {t("models.decisionModelsTab")}
-                    </Space>
+                    </span>
                   ),
                 },
               ]
@@ -401,10 +403,10 @@ export default function ModelsPage() {
                 {
                   key: "search",
                   label: (
-                    <Space className={styles.modelTabLabel} size={6}>
-                      <Search size={15} />
+                    <span className={styles.modelTabLabel}>
+                      <Search size={14} />
                       {t("models.searchModelsTab")}
-                    </Space>
+                    </span>
                   ),
                 },
               ]
@@ -414,10 +416,10 @@ export default function ModelsPage() {
                 {
                   key: "phone",
                   label: (
-                    <Space className={styles.modelTabLabel} size={6}>
-                      <Smartphone size={15} />
+                    <span className={styles.modelTabLabel}>
+                      <Smartphone size={14} />
                       {t("models.phoneModelsTab")}
-                    </Space>
+                    </span>
                   ),
                 },
               ]

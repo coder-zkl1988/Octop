@@ -19,6 +19,7 @@ from octop.api.deps import current_user, get_server
 from octop.infra import (
     cloud_files,
     enterprise_env,
+    enterprise_gateway,
     enterprise_plugins,
     enterprise_sandbox,
     enterprise_security,
@@ -453,10 +454,13 @@ def _policy_payload(raw: dict[str, Any], *, updated_at: str) -> dict[str, Any]:
 
 def _model_row(raw: dict[str, Any], *, allowed: bool = True) -> dict[str, Any]:
     alias = str(raw.get("alias") or raw.get("id") or raw.get("name") or "")
+    kind = str(raw.get("kind") or "chat")
     return {
         "id": alias,
+        "kind": kind,
+        "billingUnit": str(raw.get("billing_unit") or "mtok"),
         "description": str(raw.get("description") or raw.get("provider_label") or alias),
-        "capabilities": list(raw.get("capabilities") or ["text"]),
+        "capabilities": list(raw.get("capabilities") or (["text"] if kind == "chat" else [kind])),
         "context": str(raw.get("context") or "128K"),
         "inputPricePerM": float(raw.get("inputPricePerM") or 0),
         "outputPricePerM": float(raw.get("outputPricePerM") or 0),
@@ -467,6 +471,7 @@ def _model_row(raw: dict[str, Any], *, allowed: bool = True) -> dict[str, Any]:
 
 async def _snapshot(server: Any, user_id: int) -> dict[str, Any]:
     me, policy_raw, resources, device_key, usage = await _load_snapshot_inputs(server, user_id)
+    enterprise_gateway.schedule_sync(server, user_id)
     enterprise_permissions = enterprise_policy_permissions(policy_raw)
     record_memory_sharing_policy(server, user_id, policy_raw)
     local_user = server.user_manager.get_by_id(user_id) if server.user_manager is not None else None
@@ -609,17 +614,24 @@ async def _load_snapshot_inputs(
     policy = await _upstream(server, user_id, "GET", "/desktop/v1/policy")
     resources = await _upstream(server, user_id, "GET", "/org/v1/resources")
     device_key = await _upstream(server, user_id, "GET", "/desktop/v1/device/key")
+    presence = getattr(server, "enterprise_lan_presence", None)
+    lan_pairing = await presence.current_payload() if presence is not None else None
+    heartbeat_body: dict[str, Any] = {
+        "device_id": device_key.get("device_id", "dev_demo"),
+        "app_version": "1.2.0",
+        "pending_sync": 0,
+    }
+    if lan_pairing is not None:
+        heartbeat_body["lan_pairing"] = lan_pairing
     await _upstream(
         server,
         user_id,
         "POST",
         "/desktop/v1/heartbeat",
-        body={
-            "device_id": device_key.get("device_id", "dev_demo"),
-            "app_version": "1.2.0",
-            "pending_sync": 0,
-        },
+        body=heartbeat_body,
     )
+    if presence is not None:
+        presence.notify()
     usage = await _upstream(server, user_id, "GET", "/desktop/v1/usage")
     await _sync_enterprise_plugins(server, user_id, str(device_key.get("device_id") or ""))
     await _sync_enterprise_security(server, user_id, policy)
@@ -964,17 +976,24 @@ async def sync(
         "/desktop/v1/sync",
         body={"items": [item.model_dump() for item in (body.items if body else [])]},
     )
+    presence = getattr(server, "enterprise_lan_presence", None)
+    lan_pairing = await presence.current_payload() if presence is not None else None
+    heartbeat_body: dict[str, Any] = {
+        "device_id": device.get("device_id", "dev_demo"),
+        "app_version": "1.2.0",
+        "pending_sync": 0,
+    }
+    if lan_pairing is not None:
+        heartbeat_body["lan_pairing"] = lan_pairing
     heartbeat = await _upstream(
         server,
         int(user.id),
         "POST",
         "/desktop/v1/heartbeat",
-        body={
-            "device_id": device.get("device_id", "dev_demo"),
-            "app_version": "1.2.0",
-            "pending_sync": 0,
-        },
+        body=heartbeat_body,
     )
+    if presence is not None:
+        presence.notify()
     return {**result, "heartbeat": heartbeat}
 
 

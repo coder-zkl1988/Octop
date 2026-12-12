@@ -21,7 +21,7 @@ from typing import Any, Protocol
 import httpx
 
 from octop.infra.agents.providers import KIND_TO_PROTOCOL
-from octop.infra.agents.providers.model_flags import is_vision_model
+from octop.infra.agents.providers.model_flags import is_chat_eligible_model, is_vision_model
 
 SETTINGS_KEY = "mobile.companion.vlm"
 PROXY_PATH = "/api/mobile/companion/vlm/v1"
@@ -122,6 +122,12 @@ def list_candidates(providers: ProviderLookup) -> list[VlmCandidate]:
         if not _openai_compatible(row):
             continue
         for model in row.get_models():
+            if not is_chat_eligible_model(
+                model,
+                provider_name=getattr(row, "name", None),
+                provider_api_key=getattr(row, "api_key", None),
+            ):
+                continue
             model_id = str(model.get("id") or "").strip()
             if model_id:
                 out.append(VlmCandidate(row.name, model_id, is_vision_model(model)))

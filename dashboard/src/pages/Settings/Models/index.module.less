@@ -19,11 +19,20 @@
   color: var(--fn-text-tertiary);
 }
 
+/* Icon + text tab label: same box as PageShell's .pathTabLabel so the glyph
+   and the CJK text share one vertical centre inside the 28px pill tab. */
 .modelTabLabel {
+  display: inline-flex;
   align-items: center;
+  gap: 6px;
+  height: 28px;
+  line-height: 1;
 
   svg {
     display: block;
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
   }
 }
 

@@ -10,6 +10,7 @@ import { Pencil, Trash2, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
 import { request } from "../../../../../api/request";
+import { ApiResponseError } from "../../../../../api/responseError";
 import { ollamaModelApi } from "../../../../../api/modules/ollamaModel";
 import { onnxModelApi } from "../../../../../api/modules/onnxModel";
 import { isOllamaProviderRow, isOnnxProviderRow } from "../../presetUtils";
@@ -121,6 +122,26 @@ export function ProviderCard({
           );
           await onSaved();
         } catch (err) {
+          // The backend refuses while an agent still defaults to this
+          // provider; name those agents so the user knows what to change.
+          const agents =
+            err instanceof ApiResponseError &&
+            err.apiError?.code === "PROVIDER_REFERENCED" &&
+            Array.isArray(err.apiError.details?.agents)
+              ? (err.apiError.details.agents as { name?: string }[])
+                  .map((agent) => agent?.name)
+                  .filter((name): name is string => Boolean(name))
+              : [];
+          if (agents.length > 0) {
+            message.error(
+              t("models.deleteProviderReferenced", {
+                name: provider.name,
+                agents: agents.join("、"),
+              }),
+              8,
+            );
+            return;
+          }
           message.error(
             err instanceof Error
               ? err.message

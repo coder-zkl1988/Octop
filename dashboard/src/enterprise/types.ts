@@ -164,6 +164,8 @@ export type ModelCapability = "text" | "image" | "reasoning";
 
 export interface CloudModel {
   id: string;
+  kind?: string;
+  billingUnit?: string;
   description: string;
   capabilities: ModelCapability[];
   /** Context window, e.g. "200K". */

@@ -959,7 +959,8 @@
       "loopback_only": "This Octop only listens on its own machine, so phones on Wi-Fi cannot connect. Start Octop with OCTOP_BIND_HOST=0.0.0.0.",
       "not_ready": "This Octop has not finished its setup yet.",
       "rate_limited": "Too many pairing requests. Please try again in a minute.",
-      "not_found": "This pairing request has expired."
+      "not_found": "This pairing request has expired.",
+      "permission_denied": "Your enterprise account does not have mobile control permission enabled."
     }
   },
   "usage_export": {

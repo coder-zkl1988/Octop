@@ -54,6 +54,9 @@ export function VoiceSettingsPanel() {
   const [mimoVoiceId, setMimoVoiceId] = useState("冰糖");
   const [saving, setSaving] = useState(false);
   const [probing, setProbing] = useState(false);
+  const [probingEnterprise, setProbingEnterprise] = useState<
+    "stt" | "tts" | null
+  >(null);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -87,6 +90,16 @@ export function VoiceSettingsPanel() {
     () =>
       presets.filter((p) => p.capability === "tts" || p.capability === "both"),
     [presets],
+  );
+  const enterpriseVoice = useMemo(
+    () =>
+      providers.find(
+        (p) =>
+          p.name === "enterprise" &&
+          p.enabled &&
+          p.extra?.integration === "enterprise_gateway",
+      ),
+    [providers],
   );
 
   const findConfigured = (preset: VoicePreset) =>
@@ -240,6 +253,98 @@ export function VoiceSettingsPanel() {
     }
   };
 
+  const handleProbeEnterprise = async (
+    row: VoiceProviderRow,
+    kind: "stt" | "tts",
+  ) => {
+    setProbingEnterprise(kind);
+    try {
+      const result = await voiceApi.testProvider(row.id, kind);
+      if (!result.ok) {
+        message.error(result.error || t("voice.probeFailed"));
+        return;
+      }
+      message.success(t("voice.probeSuccess"));
+    } catch (err) {
+      message.error(
+        err instanceof Error ? err.message : t("voice.probeFailed"),
+      );
+    } finally {
+      setProbingEnterprise(null);
+    }
+  };
+
+  const renderManagedEnterpriseCard = (
+    row: VoiceProviderRow,
+    kind: "stt" | "tts",
+  ) => {
+    const isActive = active[kind] === row.name;
+    const modelAlias = String(
+      (kind === "stt" ? row.extra?.stt_model : row.extra?.tts_model) ||
+        row.extra?.model ||
+        row.name,
+    );
+    const logo = voiceLogoForKind(row.kind);
+
+    return (
+      <div
+        key={`${kind}-enterprise-${row.id}`}
+        className={cx(styles.card, isActive && styles.cardActive)}
+      >
+        <div className={styles.cardHeader}>
+          <div className={styles.logoTile}>
+            <img
+              src={logo}
+              alt={t("voice.enterpriseTitle")}
+              className={styles.logo}
+              draggable={false}
+            />
+          </div>
+          <div className={styles.titleBlock}>
+            <div className={styles.nameRow}>
+              <span className={styles.name}>{t("voice.enterpriseTitle")}</span>
+            </div>
+            <div className={styles.kind}>{modelAlias}</div>
+          </div>
+          <div className={styles.badges}>
+            {isActive && (
+              <span className={cx(styles.badge, styles.badgeActive)}>
+                <Check size={11} />
+                {t("voice.active")}
+              </span>
+            )}
+            <span className={cx(styles.badge, styles.badgeFree)}>
+              {t("voice.enterpriseManaged")}
+            </span>
+          </div>
+        </div>
+
+        <p className={styles.description}>
+          {row.note || t("voice.enterpriseHint")}
+        </p>
+
+        <div className={styles.actions}>
+          <Button
+            size="small"
+            type={isActive ? "default" : "primary"}
+            disabled={isActive}
+            onClick={() => void setActiveProvider(kind, row.name)}
+          >
+            {isActive ? t("voice.current") : t("voice.setActive")}
+          </Button>
+          <Button
+            size="small"
+            icon={<Activity size={14} />}
+            loading={probingEnterprise === kind}
+            onClick={() => void handleProbeEnterprise(row, kind)}
+          >
+            {t("voice.probe")}
+          </Button>
+        </div>
+      </div>
+    );
+  };
+
   const renderPresetCard = (preset: VoicePreset, kind: "stt" | "tts") => {
     const configured = findConfigured(preset);
     const isActive = active[kind] === preset.id;
@@ -369,6 +474,10 @@ export function VoiceSettingsPanel() {
           <section className={styles.section}>
             <h3 className={styles.sectionTitle}>{t("voice.sttSection")}</h3>
             <div className={styles.grid}>
+              {enterpriseVoice &&
+                (enterpriseVoice.capability === "stt" ||
+                  enterpriseVoice.capability === "both") &&
+                renderManagedEnterpriseCard(enterpriseVoice, "stt")}
               {sttPresets.map((p) => renderPresetCard(p, "stt"))}
             </div>
           </section>
@@ -378,6 +487,10 @@ export function VoiceSettingsPanel() {
           <section className={styles.section}>
             <h3 className={styles.sectionTitle}>{t("voice.ttsSection")}</h3>
             <div className={styles.grid}>
+              {enterpriseVoice &&
+                (enterpriseVoice.capability === "tts" ||
+                  enterpriseVoice.capability === "both") &&
+                renderManagedEnterpriseCard(enterpriseVoice, "tts")}
               {ttsPresets.map((p) => renderPresetCard(p, "tts"))}
             </div>
           </section>

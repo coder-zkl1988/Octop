@@ -11,6 +11,7 @@ import base64
 import contextlib
 import json
 import logging
+import secrets
 from typing import Any
 
 import httpx
@@ -27,6 +28,7 @@ from octop.api.deps import (
 )
 from octop.i18n import tr
 from octop.infra.control.mobile.companion import vlm
+from octop.infra.control.mobile.companion.enterprise_presence import verify_same_account_ticket
 from octop.infra.control.mobile.companion.hub import CompanionError, CompanionHub, DeviceView
 from octop.infra.control.mobile.companion.lan_pairing import (
     POLL_INTERVAL_MS,
@@ -598,6 +600,11 @@ class PhonePairRequestBody(BaseModel):
     )
     model: str = Field(default="", max_length=64)
     manufacturer: str = Field(default="", max_length=64)
+    enterpriseTicket: str | None = Field(  # noqa: N815 - protocol field name
+        default=None,
+        max_length=256,
+        description="Optional one-time same-account ticket issued by tabby-enterprise.",
+    )
 
 
 class PhonePairCreatedResponse(BaseModel):
@@ -605,6 +612,14 @@ class PhonePairCreatedResponse(BaseModel):
     code: str = Field(description="6-digit code shown on both the phone and the dashboard.")
     expiresInSec: int  # noqa: N815
     pollIntervalMs: int  # noqa: N815
+    status: str | None = Field(
+        default=None,
+        description="Omitted for pending manual requests; 'approved' when auto-approved via enterprise ticket.",
+    )
+    wsUrl: str | None = Field(  # noqa: N815
+        default=None,
+        description="Present when auto-approved: the WS URL with a freshly minted device key.",
+    )
 
 
 class PhonePairStatusResponse(BaseModel):
@@ -656,11 +671,14 @@ def _request_origin(request: Request) -> PairOrigin:
 @router.post(
     "/mobile/companion/pair/requests",
     summary="iTabby phone: ask to pair over the LAN",
-    description="Unauthenticated, called by the phone after mDNS discovery. Opens a request "
-    f"that a signed-in user must approve within {REQUEST_TTL_S} s. 403 when LAN pairing is "
-    "off or Octop only listens on loopback; 429 when rate-limited. Errors carry `{message}`.",
+    description="Unauthenticated, called by the phone after mDNS or control-plane discovery. "
+    f"Opens a request that a signed-in user must approve within {REQUEST_TTL_S} s — or "
+    "auto-approves immediately when `enterpriseTicket` is verified by tabby-enterprise as "
+    "belonging to the same enterprise member as this desktop. 403 when LAN pairing is off or "
+    "Octop only listens on loopback; 429 when rate-limited. Errors carry `{message}`.",
     status_code=201,
     response_model=PhonePairCreatedResponse,
+    response_model_exclude_none=True,
     responses={403: {"description": "Not accepting requests"}, 429: {"description": "Too many"}},
 )
 async def phone_create_pair_request(
@@ -675,16 +693,52 @@ async def phone_create_pair_request(
     if not config.enable_lan_pairing:
         return _phone_error(request, 403, "disabled")
     origin = _request_origin(request)
+    current_lan_ip = lan_ipv4()
     reachable = pairing_address(
         scheme=origin.scheme,
         host=origin.host,
         port=origin.port,
         bind_host=config.bind_host,
         key="",
-        lan_ip=lan_ipv4(),
+        lan_ip=current_lan_ip,
     ).reachable_from_lan
     if not reachable:
         return _phone_error(request, 403, "loopback_only")
+    if body.enterpriseTicket:
+        matched_user_id = await verify_same_account_ticket(
+            server,
+            ticket=body.enterpriseTicket,
+            phone_device_id=body.deviceId,
+        )
+        if matched_user_id is not None:
+            user_mgr = getattr(server, "user_manager", None)
+            owner = user_mgr.get_by_id(matched_user_id) if user_mgr is not None else None
+            if owner is None or not user_has_permission(owner, "mobile"):
+                return _phone_error(request, 403, "permission_denied")
+            key, _record = await asyncio.to_thread(
+                hub.pairing.create, matched_user_id, device_id=body.deviceId
+            )
+            ws_url = pairing_address(
+                scheme=origin.scheme,
+                host=origin.host,
+                port=origin.port,
+                bind_host=config.bind_host,
+                key=key,
+                lan_ip=current_lan_ip,
+            ).ws_url
+            logger.info(
+                "LAN pairing auto-approved via enterprise ticket for %s (user %s)",
+                body.deviceId,
+                matched_user_id,
+            )
+            return PhonePairCreatedResponse(
+                requestId=f"pr_auto_{secrets.token_urlsafe(12)}",
+                code="",
+                expiresInSec=REQUEST_TTL_S,
+                pollIntervalMs=POLL_INTERVAL_MS,
+                status="approved",
+                wsUrl=ws_url,
+            )
     try:
         created = hub.pair_requests.create(
             device_id=body.deviceId,
