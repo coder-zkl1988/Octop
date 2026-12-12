@@ -220,9 +220,15 @@
 
 .card {
   background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
+  border: none;
+  box-shadow: 0 1px 2px rgba(24, 23, 21, 0.03);
   border-radius: 14px;
   padding: 4px 18px;
+}
+
+:global(html[data-theme="dark"]) .card {
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
 }
 
 .settingRow {
@@ -277,10 +283,16 @@
   justify-content: space-between;
   gap: 12px;
   background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
+  border: none;
+  box-shadow: 0 1px 2px rgba(24, 23, 21, 0.03);
   border-radius: 12px;
   padding: 10px 14px;
   margin-bottom: 14px;
+}
+
+:global(html[data-theme="dark"]) .expertBar {
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
 }
 
 .expertBarInfo {
@@ -304,8 +316,22 @@
   margin-bottom: 14px;
 }
 
-/* Flatten nested PageShell chrome when existing pages render inside Settings modal */
+.sectionHintBanner {
+  margin-bottom: 12px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: none;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* Flatten nested PageShell chrome and soften card borders on the warm settings canvas */
 .embeddedSurface {
+  --fn-card-border-normal: transparent;
+  --fn-card-shadow-normal: 0 1px 2px rgba(24, 23, 21, 0.03);
+
   :global(.page-container) {
     background: transparent !important;
     height: auto !important;
@@ -318,6 +344,35 @@
     max-width: none !important;
   }
 
+  :global([data-page-shell="root"]) {
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  :global([data-page-shell="header"]) {
+    margin-bottom: 10px !important;
+    padding-right: 0 !important;
+    justify-content: flex-end !important;
+  }
+
+  :global([data-page-shell="header"]:not(:has([data-page-shell="actions"]))) {
+    display: none !important;
+  }
+
+  :global([data-page-shell="title-group"]) {
+    display: none !important;
+  }
+
+  :global([data-page-shell="content"]) {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
   :global(.ps-root) {
     padding: 0 !important;
     max-width: none !important;
@@ -325,7 +380,44 @@
 
   :global(.ps-header) {
     padding-top: 0 !important;
-    margin-bottom: 12px !important;
+    margin-bottom: 10px !important;
+    justify-content: flex-end !important;
+  }
+
+  :global(.ps-title-row),
+  :global(.ps-subtitle) {
+    display: none !important;
+  }
+
+  :global(.ps-content) {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  :global(.octop-card),
+  :global(.ant-card) {
+    border: none !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(24, 23, 21, 0.03) !important;
+  }
+
+  :global(.octop-card .octop-table-container),
+  :global(.ant-card .ant-table-container) {
+    border: none !important;
+  }
+}
+
+:global(html[data-theme="dark"]) .embeddedSurface {
+  --fn-card-border-normal: var(--border-subtle);
+  --fn-card-shadow-normal: none;
+
+  :global(.octop-card),
+  :global(.ant-card) {
+    border: 1px solid var(--border-subtle) !important;
+    box-shadow: none !important;
   }
 }
 
@@ -334,4 +426,39 @@
   text-align: center;
   font-size: 12.5px;
   color: var(--text-tertiary);
+}
+
+@media (max-width: 780px) {
+  .navCol {
+    width: 172px;
+    padding: 12px 8px;
+  }
+
+  .contentHeader {
+    padding: 14px 16px 8px;
+  }
+
+  .contentScroll {
+    padding: 6px 16px 20px;
+  }
+
+  .expertBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 600px) {
+  .shell {
+    flex-direction: column;
+    height: 86vh;
+    min-height: 0;
+  }
+
+  .navCol {
+    width: 100%;
+    max-height: 180px;
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+  }
 }

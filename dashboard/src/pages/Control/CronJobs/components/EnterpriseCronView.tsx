@@ -2,8 +2,10 @@ import { Dropdown, Select, Spin, Switch, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import {
   AlarmClock,
+  AlertCircle,
   BookOpen,
   CalendarClock,
+  CheckCircle2,
   Eye,
   FileSpreadsheet,
   Lightbulb,
@@ -21,7 +23,7 @@ import cx from "classnames";
 import type { CronJobSpecOutput } from "../../../../api/types";
 import { OctopEmptyMascot } from "../../../../components/EmptyState";
 import { extractPromptFromJob } from "../cronDisplay";
-import { formatTriggerText } from "../onceSchedule";
+import { formatTriggerText, lastRunStatusTag } from "../onceSchedule";
 import type { CronTemplatePreset } from "./EnterpriseCronJobModal";
 import styles from "./EnterpriseCronView.module.less";
 
@@ -322,6 +324,19 @@ export function EnterpriseCronView({
                   once: t("cronJobs.form.scheduleModeOnce"),
                 });
                 const expertName = expertNameOf(job);
+                const meta =
+                  (job.meta as Record<string, unknown> | undefined) ?? {};
+                const lastStatus =
+                  typeof meta.octop_last_status === "string"
+                    ? meta.octop_last_status
+                    : null;
+                const lastError =
+                  typeof meta.octop_last_error === "string"
+                    ? meta.octop_last_error
+                    : null;
+                const statusTag = lastStatus
+                  ? lastRunStatusTag(lastStatus)
+                  : null;
 
                 const moreMenu: MenuProps["items"] = [
                   {
@@ -332,7 +347,18 @@ export function EnterpriseCronView({
                   },
                   {
                     key: "delete",
-                    label: t("common.delete", "删除"),
+                    label: job.enabled ? (
+                      <Tooltip
+                        title={t(
+                          "enterpriseShell.cron.disableBeforeDelete",
+                          "请先关闭任务开关后再删除",
+                        )}
+                      >
+                        <span>{t("common.delete", "删除")}</span>
+                      </Tooltip>
+                    ) : (
+                      t("common.delete", "删除")
+                    ),
                     icon: <Trash2 size={13} />,
                     danger: true,
                     disabled: Boolean(job.enabled),
@@ -398,9 +424,33 @@ export function EnterpriseCronView({
                         <AlarmClock size={13} strokeWidth={1.8} />
                         <span>{triggerLabel}</span>
                       </span>
-                      {expertName ? (
-                        <span className={styles.jobExpert}>{expertName}</span>
-                      ) : null}
+                      <div className={styles.jobCardFootMeta}>
+                        {statusTag ? (
+                          <Tooltip title={lastError || undefined}>
+                            <span
+                              className={cx(
+                                styles.jobStatusBadge,
+                                statusTag.color === "success" &&
+                                  styles.jobStatusOk,
+                                statusTag.color === "error" &&
+                                  styles.jobStatusError,
+                                statusTag.color === "warning" &&
+                                  styles.jobStatusWarn,
+                              )}
+                            >
+                              {statusTag.color === "success" ? (
+                                <CheckCircle2 size={11} strokeWidth={2.2} />
+                              ) : (
+                                <AlertCircle size={11} strokeWidth={2.2} />
+                              )}
+                              <span>{t(statusTag.labelKey)}</span>
+                            </span>
+                          </Tooltip>
+                        ) : null}
+                        {expertName ? (
+                          <span className={styles.jobExpert}>{expertName}</span>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Input, Modal, Select, TimePicker } from "antd";
+import { DatePicker, Input, Modal, Select, TimePicker } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
+import cx from "classnames";
 import {
   ChevronDown,
   Folder,
@@ -13,6 +14,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useEnterpriseSettingsModal } from "../../../../enterprise/SettingsModalContext";
 import type { CronJobFormValues } from "../useCronJobs";
+import { defaultOnceRunAt } from "../onceSchedule";
 import { CRON_NAME_MAX_LEN, CRON_PROMPT_MAX_LEN } from "../constants";
 import styles from "./EnterpriseCronView.module.less";
 
@@ -24,7 +26,13 @@ export interface CronTemplatePreset {
   time: string; // HH:mm
 }
 
-export type RepeatKind = "daily" | "weekdays" | "weekly" | "hourly" | "custom";
+export type RepeatKind =
+  | "daily"
+  | "weekdays"
+  | "weekly"
+  | "hourly"
+  | "once"
+  | "custom";
 
 function parseRepeatAndTime(cron?: string): {
   repeat: RepeatKind;
@@ -84,6 +92,8 @@ function buildCronExpr(
       return `${m} ${h} * * 1`;
     case "hourly":
       return `${m} * * * *`;
+    case "once":
+      return "";
     case "custom":
       return customCron.trim() || "0 9 * * *";
   }
@@ -122,6 +132,9 @@ export function EnterpriseCronJobModal({
   const [time, setTime] = useState<Dayjs | null>(() =>
     dayjs().hour(9).minute(0).second(0),
   );
+  const [onceRunAt, setOnceRunAt] = useState<Dayjs | null>(() =>
+    dayjs(defaultOnceRunAt(cronTimezone)),
+  );
   const [customCron, setCustomCron] = useState("0 9 * * *");
   const [allowAll, setAllowAll] = useState(false);
   const [freshThread, setFreshThread] = useState(true);
@@ -132,10 +145,25 @@ export function EnterpriseCronJobModal({
     if (editingJob) {
       setName(editingJob.name || "");
       setPrompt(editingJob.prompt || "");
-      const parsed = parseRepeatAndTime(editingJob.schedule?.cron);
-      setRepeat(parsed.repeat);
-      setTime(parsed.time);
-      setCustomCron(parsed.customCron);
+      if (editingJob._scheduleMode === "once") {
+        setRepeat("once");
+        const parsedOnce = editingJob.run_at
+          ? dayjs(editingJob.run_at)
+          : dayjs(defaultOnceRunAt(cronTimezone));
+        setOnceRunAt(
+          parsedOnce.isValid()
+            ? parsedOnce
+            : dayjs(defaultOnceRunAt(cronTimezone)),
+        );
+        setTime(dayjs().hour(9).minute(0).second(0));
+        setCustomCron("0 9 * * *");
+      } else {
+        const parsed = parseRepeatAndTime(editingJob.schedule?.cron);
+        setRepeat(parsed.repeat);
+        setTime(parsed.time);
+        setCustomCron(parsed.customCron);
+        setOnceRunAt(dayjs(defaultOnceRunAt(cronTimezone)));
+      }
       setAllowAll(Boolean(editingJob.allow_all));
       setFreshThread(Boolean(editingJob.fresh_thread));
     } else if (templatePreset) {
@@ -149,6 +177,7 @@ export function EnterpriseCronJobModal({
           .minute(Number.isFinite(mm) ? mm : 0)
           .second(0),
       );
+      setOnceRunAt(dayjs(defaultOnceRunAt(cronTimezone)));
       setCustomCron(
         buildCronExpr(
           templatePreset.repeat,
@@ -165,22 +194,25 @@ export function EnterpriseCronJobModal({
       setPrompt("");
       setRepeat("daily");
       setTime(dayjs().hour(9).minute(0).second(0));
+      setOnceRunAt(dayjs(defaultOnceRunAt(cronTimezone)));
       setCustomCron("0 9 * * *");
       setAllowAll(false);
       setFreshThread(true);
     }
-  }, [open, editingJob, templatePreset]);
+  }, [open, editingJob, templatePreset, cronTimezone]);
 
   const canSubmit =
     Boolean(prompt.trim()) &&
     Boolean(editingJob?.id || agentId) &&
-    (repeat !== "custom" || customCron.trim().split(/\s+/).length === 5);
+    (repeat !== "custom" || customCron.trim().split(/\s+/).length === 5) &&
+    (repeat !== "once" || Boolean(onceRunAt && onceRunAt.isValid()));
 
   const handleConfirm = async () => {
     if (!canSubmit || submitting) return;
     setSubmitting(true);
     try {
-      const cron = buildCronExpr(repeat, time, customCron);
+      const isOnce = repeat === "once";
+      const cron = isOnce ? "" : buildCronExpr(repeat, time, customCron);
       const values: CronJobFormValues = {
         ...(editingJob ?? {}),
         name:
@@ -194,7 +226,11 @@ export function EnterpriseCronJobModal({
         fresh_thread: freshThread,
         session_target: editingJob?.session_target ?? "latest",
         session_key: editingJob?.session_key ?? undefined,
-        _scheduleMode: "custom",
+        _scheduleMode: isOnce ? "once" : "custom",
+        run_at: isOnce
+          ? onceRunAt?.format("YYYY-MM-DDTHH:mm:00") ??
+            defaultOnceRunAt(cronTimezone)
+          : undefined,
         schedule: {
           type: "cron",
           cron,
@@ -293,7 +329,12 @@ export function EnterpriseCronJobModal({
           </div>
         </div>
 
-        <div className={styles.scheduleGrid}>
+        <div
+          className={cx(
+            styles.scheduleGrid,
+            repeat === "once" && styles.scheduleGridOnce,
+          )}
+        >
           <div className={styles.scheduleCell}>
             <span className={styles.scheduleLabel}>
               {t("enterpriseShell.cron.repeat", "重复：")}
@@ -321,6 +362,10 @@ export function EnterpriseCronJobModal({
                   label: t("enterpriseShell.cron.repeatHourly", "每小时"),
                 },
                 {
+                  value: "once",
+                  label: t("enterpriseShell.cron.repeatOnce", "仅一次"),
+                },
+                {
                   value: "custom",
                   label: t("enterpriseShell.cron.repeatCustom", "自定义 Cron"),
                 },
@@ -342,6 +387,16 @@ export function EnterpriseCronJobModal({
                 value={customCron}
                 onChange={(e) => setCustomCron(e.target.value)}
                 placeholder="0 9 * * *"
+              />
+            ) : repeat === "once" ? (
+              <DatePicker
+                variant="borderless"
+                showTime={{ format: "HH:mm" }}
+                format="YYYY-MM-DD HH:mm"
+                allowClear={false}
+                value={onceRunAt}
+                onChange={setOnceRunAt}
+                className={styles.timePicker}
               />
             ) : (
               <TimePicker

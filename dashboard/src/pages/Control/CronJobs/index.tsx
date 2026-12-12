@@ -204,10 +204,16 @@ function CronJobsPage() {
   };
 
   const handleEdit = (job: CronJob) => {
-    setEditingJob(jobToFormValues(job, cronTimezone));
+    const formValues = jobToFormValues(job, cronTimezone);
+    setEditingJob(formValues);
     setTemplatePreset(null);
     setDrawerAgentId(jobAgentId(job) ?? (isAll ? null : scope));
-    if (enterpriseShell) {
+    // Mail-triggered ("agently:") and script tasks carry settings not exposed
+    // in the simplified modal; open the full JobDrawer so editing preserves them.
+    const needsAdvancedDrawer =
+      formValues._scheduleMode === "agently" ||
+      formValues.task_type === "script";
+    if (enterpriseShell && !needsAdvancedDrawer) {
       setEnterpriseModalOpen(true);
     } else {
       setDrawerOpen(true);

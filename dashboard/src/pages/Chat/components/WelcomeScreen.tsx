@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Dropdown } from "antd";
+import type { MenuProps } from "antd";
+import { Check, ChevronDown, Compass } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useWelcomeQuickCardsLayout } from "../hooks/useWelcomeQuickCardsLayout";
 import WelcomeQuickCards, { WelcomeQuickCardProbe } from "./WelcomeQuickCards";
@@ -31,9 +34,19 @@ export interface WelcomeQuickCard {
   expertName?: string;
 }
 
+export interface WelcomeExpertOption {
+  agent_id: string;
+  name: string;
+  kind?: string | null;
+}
+
 interface WelcomeScreenProps {
   onPromptClick: (text: string, options?: { prefill?: boolean }) => void;
   agentName?: string | null;
+  activeAgentId?: string | null;
+  experts?: WelcomeExpertOption[];
+  onSelectExpert?: (agentId: string) => void;
+  onBrowseExperts?: () => void;
   welcomeSuffix?: string | null;
   quickCards: WelcomeQuickCard[];
   hideMascot?: boolean;
@@ -43,6 +56,10 @@ interface WelcomeScreenProps {
 export default function WelcomeScreen({
   onPromptClick,
   agentName,
+  activeAgentId,
+  experts,
+  onSelectExpert,
+  onBrowseExperts,
   welcomeSuffix,
   quickCards,
   hideMascot = false,
@@ -68,6 +85,58 @@ export default function WelcomeScreen({
   };
 
   const showMascot = !hideMascot && !autoHideMascot;
+
+  const expertMenuItems = useMemo<MenuProps["items"]>(() => {
+    if (
+      !enterpriseShell ||
+      !experts ||
+      experts.length === 0 ||
+      !onSelectExpert
+    ) {
+      return [];
+    }
+    const items: MenuProps["items"] = experts.map((exp) => {
+      const active = exp.agent_id === activeAgentId;
+      return {
+        key: exp.agent_id,
+        label: (
+          <span className={styles.entWelcomeExpertMenuItem}>
+            <span className={styles.entWelcomeExpertMenuName}>{exp.name}</span>
+            {active ? (
+              <Check
+                size={13}
+                strokeWidth={2.2}
+                className={styles.entWelcomeExpertMenuCheck}
+                aria-hidden
+              />
+            ) : null}
+          </span>
+        ),
+        onClick: () => {
+          if (exp.agent_id !== activeAgentId) {
+            onSelectExpert(exp.agent_id);
+          }
+        },
+      };
+    });
+    if (onBrowseExperts) {
+      items.push({ type: "divider" });
+      items.push({
+        key: "__browse_experts__",
+        icon: <Compass size={13} strokeWidth={1.8} />,
+        label: t("enterpriseShell.welcome.moreExperts", "更多专家…"),
+        onClick: onBrowseExperts,
+      });
+    }
+    return items;
+  }, [
+    activeAgentId,
+    enterpriseShell,
+    experts,
+    onBrowseExperts,
+    onSelectExpert,
+    t,
+  ]);
 
   if (enterpriseShell) {
     const scenarioPills =
@@ -135,7 +204,33 @@ export default function WelcomeScreen({
                 : t("enterpriseShell.welcome.heading", "Tabby，我帮你")}
             </h1>
             {!isTeam && agentName ? (
-              <span className={styles.entWelcomeExpertPill}>@{agentName}</span>
+              expertMenuItems && expertMenuItems.length > 0 ? (
+                <Dropdown
+                  menu={{ items: expertMenuItems }}
+                  trigger={["click"]}
+                  placement="bottom"
+                >
+                  <button
+                    type="button"
+                    className={styles.entWelcomeExpertPill}
+                    title={t(
+                      "enterpriseShell.welcome.switchExpert",
+                      "切换对话专家",
+                    )}
+                    aria-label={t(
+                      "enterpriseShell.welcome.switchExpert",
+                      "切换对话专家",
+                    )}
+                  >
+                    <span>@{agentName}</span>
+                    <ChevronDown size={12} strokeWidth={2} aria-hidden />
+                  </button>
+                </Dropdown>
+              ) : (
+                <span className={styles.entWelcomeExpertPill}>
+                  @{agentName}
+                </span>
+              )
             ) : null}
           </div>
 

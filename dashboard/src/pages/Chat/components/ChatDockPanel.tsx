@@ -57,6 +57,7 @@ const DesktopPanel = lazy(
 );
 
 export type ChatDockAddTabHandlers = {
+  onOpenLauncher?: () => void;
   onOpenWorkspace?: () => void;
   onOpenBrowser?: () => void;
   onOpenTerminal?: () => void;
@@ -69,6 +70,7 @@ export type ChatDockAddTabHandlers = {
 };
 
 type AddTabKey =
+  | "launcher"
   | "workspace"
   | "files"
   | "browser"
@@ -125,6 +127,14 @@ const DockAddTabButton: React.FC<{
     const check = (kind: DockTab["kind"]) =>
       hasOpenKind(openTabs, kind) ? <Check size={14} /> : undefined;
     const next: NonNullable<MenuProps["items"]> = [];
+    if (addTab.onOpenLauncher) {
+      next.push({
+        key: "launcher",
+        label: t("enterpriseShell.dock.newTab", "新标签页"),
+        icon: <LayoutGrid size={14} />,
+        extra: check("launcher"),
+      });
+    }
     if (addTab.onOpenWorkspace) {
       next.push({
         key: "workspace",
@@ -191,6 +201,7 @@ const DockAddTabButton: React.FC<{
   const onClick = useCallback<NonNullable<MenuProps["onClick"]>>(
     ({ key }) => {
       const openers: Record<AddTabKey, (() => void) | undefined> = {
+        launcher: addTab.onOpenLauncher,
         workspace: addTab.onOpenWorkspace,
         files: addTab.onOpenFiles,
         browser: addTab.onOpenBrowser,

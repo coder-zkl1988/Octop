@@ -8915,7 +8915,10 @@
       "installsCount": "Installs",
       "downloadsCount": "Downloads",
       "expertHelps": "How this expert helps",
-      "discoverSkills": "Discover"
+      "discoverSkills": "Discover",
+      "installTarget": "Install to",
+      "installToExpert": "Install to expert",
+      "installToPackage": "Install to skill package"
     },
     "cron": {
       "newBtn": "New",
@@ -8934,7 +8937,9 @@
       "repeatWeekdays": "Weekdays",
       "repeatWeekly": "Every Monday",
       "repeatHourly": "Hourly",
+      "repeatOnce": "Once",
       "repeatCustom": "Custom Cron",
+      "disableBeforeDelete": "Turn off this schedule before deleting",
       "time": "Time:",
       "threadMode": "Thread:",
       "freshThread": "New thread",
@@ -8998,7 +9003,20 @@
       "uploadDone": "Uploaded",
       "uploadFailed": "Upload failed",
       "unsavedTitle": "Discard unsaved changes?",
-      "unsavedDesc": "Your current edits have not been saved. Switching documents will discard them."
+      "unsavedDesc": "Your current edits have not been saved. Switching documents will discard them.",
+      "renameSpace": "Rename space",
+      "renameDoc": "Rename document",
+      "makePrivate": "Move to My library",
+      "shareToTeam": "Share to Team spaces",
+      "movedToTeam": "Shared to Team spaces",
+      "movedToMine": "Moved back to My library",
+      "deleteSpace": "Delete space",
+      "deleteSpaceTitle": "Delete library space",
+      "deleteSpaceConfirm": "Delete library space \"{{name}}\" and all its documents? This cannot be undone.",
+      "deleteDocTitle": "Delete document",
+      "deleteDocConfirm": "Delete document \"{{name}}\"? This cannot be undone.",
+      "hideTree": "Hide library tree",
+      "showTree": "Show library tree"
     },
     "sidebar": {
       "recent": "Recent",
@@ -9014,6 +9032,8 @@
     },
     "welcome": {
       "heading": "Tabby, here to help",
+      "switchExpert": "Switch expert",
+      "moreExperts": "More experts…",
       "pills": {
         "doc": "Draft doc",
         "data": "Analyze data",
@@ -9049,12 +9069,18 @@
       "selectExpert": "Select expert",
       "targetExpert": "Target expert",
       "styleAndPersona": "Persona & style",
+      "expertEnabledSkills": "Enabled skills for expert",
       "personalizationExpertHint": "Persona, style, and skill settings apply to the selected expert",
       "memoryExpertHint": "Inspect and manage long-term memory for the selected expert",
       "agentsExpertHint": "Manage subagents, tool permissions, and plugins for the selected expert",
       "channelsExpertTitle": "Expert for remote channels",
       "channelsExpertHint": "Connect WeChat, Feishu, DingTalk, Slack, and more to command the selected expert remotely",
       "connectChannel": "Connect",
+      "devicesDockHint": "Manage device pairing and remote connections here. To interact with phone screens, remote desktop, or browser live, open them in the Chat right extension panel.",
+      "aboutProductTitle": "Tabby Enterprise Desktop",
+      "aboutTenantLine": "Workspace: {{tenant}}",
+      "aboutUpdateTitle": "Updates",
+      "aboutManagedHint": "This desktop client is managed by your enterprise policy. Updates are delivered via the desktop update channel or your administrator.",
       "groups": {
         "settings": "Settings",
         "features": "Features",

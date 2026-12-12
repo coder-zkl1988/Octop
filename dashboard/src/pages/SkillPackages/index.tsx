@@ -674,36 +674,45 @@ export default function SkillPackagesPage() {
     () => packages.filter((pkg) => canMutatePackage(pkg, user)),
     [packages, user],
   );
-  const entTargetOptions = useMemo(() => {
-    const opts: Array<{ value: string; label: string }> = [];
-    for (const agent of soloExperts) {
-      opts.push({
-        value: `agent:${agent.agent_id}`,
-        label: `${t("enterpriseShell.hub.experts", "专家")}：${
-          agent.name || agent.agent_id
-        }`,
+  const entTargetGroups = useMemo(() => {
+    const groups: Array<{
+      label: string;
+      options: Array<{ value: string; label: string }>;
+    }> = [];
+    if (soloExperts.length > 0) {
+      groups.push({
+        label: t("enterpriseShell.hub.installToExpert", "安装到专家"),
+        options: soloExperts.map((agent) => ({
+          value: `agent:${agent.agent_id}`,
+          label: agent.name || agent.agent_id,
+        })),
       });
     }
-    for (const pkg of writablePackages) {
-      opts.push({
-        value: `package:${pkg.id}`,
-        label: `${t("skillPackages.title", "技能包")}：${pkg.name}`,
+    if (writablePackages.length > 0) {
+      groups.push({
+        label: t("enterpriseShell.hub.installToPackage", "安装到技能包"),
+        options: writablePackages.map((pkg) => ({
+          value: `package:${pkg.id}`,
+          label: pkg.name,
+        })),
       });
     }
-    return opts;
+    return groups;
   }, [soloExperts, writablePackages, t]);
 
+  const entTargetFlat = useMemo(
+    () => entTargetGroups.flatMap((group) => group.options),
+    [entTargetGroups],
+  );
+
   const effectiveEntTargetKey = useMemo(() => {
-    if (
-      entTargetKey &&
-      entTargetOptions.some((o) => o.value === entTargetKey)
-    ) {
+    if (entTargetKey && entTargetFlat.some((o) => o.value === entTargetKey)) {
       return entTargetKey;
     }
     const activeOwned = soloExperts.find((a) => a.agent_id === activeAgentId);
     if (activeOwned) return `agent:${activeOwned.agent_id}`;
-    return entTargetOptions[0]?.value ?? "";
-  }, [activeAgentId, entTargetKey, entTargetOptions, soloExperts]);
+    return entTargetFlat[0]?.value ?? "";
+  }, [activeAgentId, entTargetFlat, entTargetKey, soloExperts]);
 
   const entInstallTarget = useMemo<SkillInstallTarget>(() => {
     if (effectiveEntTargetKey.startsWith("agent:")) {
@@ -762,15 +771,24 @@ export default function SkillPackagesPage() {
             </button>
           </div>
           <div className="ent-hub-subbar-actions">
-            {entMode === "discover" && entTargetOptions.length > 0 && (
-              <Select
-                size="middle"
-                popupMatchSelectWidth={false}
-                style={{ minWidth: 190 }}
-                value={effectiveEntTargetKey}
-                onChange={setEntTargetKey}
-                options={entTargetOptions}
-              />
+            {entMode === "discover" && entTargetFlat.length > 0 && (
+              <div className="ent-hub-target-picker">
+                <span className="ent-hub-target-label">
+                  {t("enterpriseShell.hub.installTarget", "安装目标")}
+                </span>
+                <Select
+                  size="middle"
+                  popupMatchSelectWidth={false}
+                  style={{ minWidth: 168 }}
+                  value={effectiveEntTargetKey}
+                  onChange={setEntTargetKey}
+                  options={entTargetGroups}
+                  aria-label={t(
+                    "enterpriseShell.hub.installTarget",
+                    "安装目标",
+                  )}
+                />
+              </div>
             )}
             <Button
               type="primary"

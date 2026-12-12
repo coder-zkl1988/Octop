@@ -16,6 +16,10 @@
   background: var(--surface-canvas, #ffffff);
   border-right: 1px solid var(--border-subtle);
   overflow: hidden;
+
+  @media (max-width: 1040px) {
+    width: 220px;
+  }
 }
 
 .railHeader {
@@ -187,21 +191,29 @@
 .docRow {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
   height: 31px;
-  padding: 0 8px;
-  border: none;
+  padding: 0 6px 0 8px;
   border-radius: 8px;
   background: transparent;
   color: var(--text-primary);
   font-size: 13px;
-  text-align: left;
-  cursor: pointer;
   transition: background 0.15s ease;
 
-  &:hover {
+  &:hover,
+  &.rowMenuOpen {
     background: var(--surface-2);
+
+    .rowMoreBtn {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  &.rowHasMenu:hover .rowCount,
+  &.rowHasMenu.rowMenuOpen .rowCount {
+    display: none;
   }
 }
 
@@ -209,6 +221,48 @@
   padding-left: 26px;
   font-size: 12.5px;
   color: var(--text-secondary);
+}
+
+.rowMainBtn {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowMoreBtn {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    background 0.12s ease,
+    color 0.12s ease;
+
+  &:hover {
+    background: var(--surface-3);
+    color: var(--text-heading);
+  }
 }
 
 .rowActive,

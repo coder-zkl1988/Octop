@@ -356,6 +356,40 @@
   gap: 6px;
 }
 
+.jobCardFootMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.jobStatusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.jobStatusOk {
+  background: color-mix(in srgb, #10b981 12%, transparent);
+  color: #059669;
+}
+
+.jobStatusError {
+  background: color-mix(in srgb, #ef4444 12%, transparent);
+  color: #dc2626;
+}
+
+.jobStatusWarn {
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  color: #b45309;
+}
+
 .jobExpert {
   padding: 2px 8px;
   border-radius: 999px;
@@ -490,6 +524,14 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.scheduleGridOnce {
+  grid-template-columns: 0.9fr 1.6fr 0.9fr;
 
   @media (max-width: 600px) {
     grid-template-columns: 1fr;

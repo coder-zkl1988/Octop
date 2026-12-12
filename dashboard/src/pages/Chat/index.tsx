@@ -1,4 +1,12 @@
-import { useState, useCallback, useEffect, useRef, useMemo } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+  useMemo,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
@@ -12,8 +20,9 @@ import {
   FolderOpen,
   Activity,
   Link2,
+  Waypoints,
 } from "lucide-react";
-import { Alert, Button, Tooltip } from "antd";
+import { Alert, Button, Modal, Spin, Tooltip } from "antd";
 import cx from "classnames";
 import { message as antMessage } from "@/utils/antdMessage";
 import { showConfirmModal } from "../../utils/confirmModal";
@@ -132,6 +141,8 @@ export default function ChatPage() {
   return <ChatPageInner />;
 }
 
+const RemoteBrowserSetupPanel = lazy(() => import("../Control/RemoteBrowser"));
+
 function ChatPageInner() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -169,6 +180,7 @@ function ChatPageInner() {
     setShareTarget({ agentId, threadId });
   }, []);
   const [browserRecording, setBrowserRecording] = useState(false);
+  const [browserSetupModalOpen, setBrowserSetupModalOpen] = useState(false);
   const [browserRecordingId, setBrowserRecordingId] = useState<string | null>(
     null,
   );
@@ -457,6 +469,7 @@ function ChatPageInner() {
     openFileList,
     openFileAt,
     openKnowledgeCitation,
+    openLauncherTab,
     openWorkspaceTab,
     openBrowserTab,
     openTerminalTab,
@@ -502,6 +515,10 @@ function ChatPageInner() {
               );
               return;
             }
+            if (enterpriseShell) {
+              setBrowserSetupModalOpen(true);
+              return;
+            }
             showConfirmModal(
               {
                 title: t("browserWorkspace.chromeMissingTitle"),
@@ -527,6 +544,7 @@ function ChatPageInner() {
     [
       browserSessionId,
       bridgeConnectionId,
+      enterpriseShell,
       isMobile,
       navigate,
       resolvedAgentId,
@@ -546,6 +564,9 @@ function ChatPageInner() {
     const handlers: ChatDockAddTabHandlers = {
       onOpenBrowser: handleOpenBrowserTab,
     };
+    if (enterpriseShell) {
+      handlers.onOpenLauncher = openLauncherTab;
+    }
     if (!sharedExpertViewer) {
       handlers.onOpenWorkspace = openWorkspaceTab;
       handlers.workspaceDisabled = !agentChatReady;
@@ -573,6 +594,7 @@ function ChatPageInner() {
     openDesktopTab,
     openFileList,
     openGitTab,
+    openLauncherTab,
     openPhoneTab,
     openTerminalTab,
     openWorkspaceTab,
@@ -1691,7 +1713,30 @@ function ChatPageInner() {
                 /* Empty chat: same row, same bounds — the composer must not
                    jump up before the first message exists. */
                 <div className={styles.chatTitleBarEmpty}>
-                  {sidePanelToggle}
+                  {enterpriseShell ? (
+                    <div className={styles.chatTitleTools}>
+                      {!isTeamChat ? (
+                        <button
+                          type="button"
+                          className={styles.chatTitleToolBtn}
+                          onClick={() => openSettings("channels")}
+                          aria-label={t(
+                            "enterpriseShell.settings.sections.channels",
+                            "远程通道",
+                          )}
+                          title={t(
+                            "enterpriseShell.chat.remoteChannelTooltip",
+                            "配置当前专家的远程消息通道",
+                          )}
+                        >
+                          <Waypoints size={15} strokeWidth={1.8} aria-hidden />
+                        </button>
+                      ) : null}
+                      {sidePanelToggle}
+                    </div>
+                  ) : (
+                    sidePanelToggle
+                  )}
                 </div>
               ))}
 
@@ -1743,6 +1788,10 @@ function ChatPageInner() {
               ) : showWelcome ? (
                 <WelcomeScreen
                   agentName={activeAgent?.name ?? null}
+                  activeAgentId={resolvedAgentId}
+                  experts={sidebarAgents}
+                  onSelectExpert={navigateToAgent}
+                  onBrowseExperts={() => navigate("/experts")}
                   welcomeSuffix={welcomeSuffix}
                   quickCards={expertQuickCards}
                   onPromptClick={handlePromptClick}
@@ -2208,6 +2257,42 @@ function ChatPageInner() {
               threadId={shareTarget.threadId}
               onClose={() => setShareTarget(null)}
             />
+          ) : null}
+          {enterpriseShell && browserSetupModalOpen ? (
+            <Modal
+              open
+              onCancel={() => setBrowserSetupModalOpen(false)}
+              title={t("browserWorkspace.chromeMissingTitle", "浏览器环境准备")}
+              footer={null}
+              width="min(860px, 92vw)"
+              centered
+              destroyOnHidden
+              styles={{
+                body: {
+                  height: "min(600px, 72vh)",
+                  display: "flex",
+                  padding: 0,
+                  overflow: "hidden",
+                },
+              }}
+            >
+              <Suspense
+                fallback={
+                  <div
+                    style={{
+                      flex: 1,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Spin />
+                  </div>
+                }
+              >
+                <RemoteBrowserSetupPanel embedded isVisible />
+              </Suspense>
+            </Modal>
           ) : null}
         </div>
       </ChatToolDockProvider>

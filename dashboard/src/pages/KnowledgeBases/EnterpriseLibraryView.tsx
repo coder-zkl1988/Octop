@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Input, Modal, Spin, Tooltip } from "antd";
+import { Dropdown, Input, Modal, Spin, Tooltip } from "antd";
+import type { MenuProps } from "antd";
 import { message } from "@/utils/antdMessage";
 import {
   BookOpen,
@@ -10,11 +11,16 @@ import {
   FilePlus2,
   FileText,
   FolderPlus,
+  Lock,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pencil,
   Save,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   Upload,
   Users,
 } from "lucide-react";
@@ -77,6 +83,10 @@ export default function EnterpriseLibraryView({
   const [teamOpen, setTeamOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [railOpen, setRailOpen] = useState(() =>
+    typeof window === "undefined" ? true : window.innerWidth >= 880,
+  );
+  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
 
   const [activeKbId, setActiveKbId] = useState<string | null>(null);
   const [activeDoc, setActiveDoc] = useState<KnowledgeDocument | null>(null);
@@ -86,15 +96,29 @@ export default function EnterpriseLibraryView({
   const [draftText, setDraftText] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Create KB / Create Text Doc modals
+  // Create / Rename KB & Doc modals
   const [createKbOpen, setCreateKbOpen] = useState(false);
   const [newKbName, setNewKbName] = useState("");
   const [newKbShared, setNewKbShared] = useState(false);
   const [creatingKb, setCreatingKb] = useState(false);
 
+  const [renameKbTarget, setRenameKbTarget] = useState<KnowledgeBase | null>(
+    null,
+  );
+  const [renameKbName, setRenameKbName] = useState("");
+  const [renamingKb, setRenamingKb] = useState(false);
+
   const [createDocOpen, setCreateDocOpen] = useState(false);
   const [newDocName, setNewDocName] = useState("");
   const [creatingDoc, setCreatingDoc] = useState(false);
+
+  const [renameDocTarget, setRenameDocTarget] = useState<{
+    kbId: string;
+    doc: KnowledgeDocument;
+  } | null>(null);
+  const [renameDocName, setRenameDocName] = useState("");
+  const [renamingDoc, setRenamingDoc] = useState(false);
+
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const startInEditRef = useRef(false);
 
@@ -151,13 +175,20 @@ export default function EnterpriseLibraryView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const myBases = useMemo(
-    () => bases.filter((kb) => !kb.shared || kb.owner_user_id === user?.id),
-    [bases, user?.id],
-  );
+  // Group strictly by shared visibility so a team space created by the current
+  // user appears under "团队空间" rather than silently landing in "我的资料".
+  const myBases = useMemo(() => bases.filter((kb) => !kb.shared), [bases]);
   const teamBases = useMemo(
-    () => bases.filter((kb) => kb.shared && kb.owner_user_id !== user?.id),
-    [bases, user?.id],
+    () => bases.filter((kb) => Boolean(kb.shared)),
+    [bases],
+  );
+
+  const canManageKb = useCallback(
+    (kb: KnowledgeBase | null | undefined) =>
+      Boolean(
+        kb && user && (user.role === "admin" || kb.owner_user_id === user.id),
+      ),
+    [user],
   );
 
   const activeKb = useMemo(
@@ -270,9 +301,15 @@ export default function EnterpriseLibraryView({
     }
   };
 
+  const resolveWritableKbId = useCallback(() => {
+    if (activeKb && canManageKb(activeKb)) return activeKb.id;
+    const firstWritable = bases.find((b) => canManageKb(b));
+    return firstWritable?.id ?? activeKbId ?? bases[0]?.id ?? null;
+  }, [activeKb, activeKbId, bases, canManageKb]);
+
   const handleCreateDoc = async () => {
     const trimmed = newDocName.trim();
-    const targetKbId = activeKbId ?? bases[0]?.id;
+    const targetKbId = resolveWritableKbId();
     if (!trimmed || !targetKbId || creatingDoc) return;
     setCreatingDoc(true);
     try {
@@ -298,7 +335,7 @@ export default function EnterpriseLibraryView({
   };
 
   const handleUploadFile = async (file: File) => {
-    const targetKbId = activeKbId ?? bases[0]?.id;
+    const targetKbId = resolveWritableKbId();
     if (!targetKbId) {
       setCreateKbOpen(true);
       return;
@@ -317,6 +354,165 @@ export default function EnterpriseLibraryView({
           t("enterpriseShell.library.uploadFailed", "上传失败"),
           t,
         ),
+      );
+    }
+  };
+
+  const handleRenameKb = async () => {
+    const trimmed = renameKbName.trim();
+    if (!renameKbTarget || !trimmed || renamingKb) return;
+    setRenamingKb(true);
+    try {
+      const updated = await knowledgeBasesApi.update(renameKbTarget.id, {
+        name: trimmed,
+      });
+      setBases((prev) =>
+        prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
+      );
+      setRenameKbTarget(null);
+      setRenameKbName("");
+      message.success(t("common.saved", "已保存"));
+    } catch (err) {
+      message.error(
+        apiErrorMessage(err, t("common.saveFailed", "保存失败"), t),
+      );
+    } finally {
+      setRenamingKb(false);
+    }
+  };
+
+  const handleToggleKbShared = async (kb: KnowledgeBase) => {
+    const nextShared = !kb.shared;
+    try {
+      const updated = await knowledgeBasesApi.update(kb.id, {
+        shared: nextShared,
+        visibility: nextShared ? "all" : "owner",
+      });
+      setBases((prev) =>
+        prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
+      );
+      if (nextShared) setTeamOpen(true);
+      else setMineOpen(true);
+      message.success(
+        nextShared
+          ? t("enterpriseShell.library.movedToTeam", "已共享到团队空间")
+          : t("enterpriseShell.library.movedToMine", "已移回我的资料"),
+      );
+    } catch (err) {
+      message.error(
+        apiErrorMessage(err, t("common.saveFailed", "保存失败"), t),
+      );
+    }
+  };
+
+  const handleDeleteKb = (kb: KnowledgeBase) => {
+    Modal.confirm({
+      title: t("enterpriseShell.library.deleteSpaceTitle", "删除资料库"),
+      content: t("enterpriseShell.library.deleteSpaceConfirm", {
+        name: kb.name,
+        defaultValue: `确定删除资料库「${kb.name}」及其中的所有文档吗？此操作不可撤销。`,
+      }),
+      okText: t("common.delete", "删除"),
+      okButtonProps: { danger: true },
+      cancelText: t("common.cancel", "取消"),
+      onOk: async () => {
+        try {
+          await knowledgeBasesApi.delete(kb.id);
+          setBases((prev) => {
+            const next = prev.filter((b) => b.id !== kb.id);
+            if (activeKbId === kb.id) {
+              setActiveKbId(next[0]?.id ?? null);
+              setActiveDoc(null);
+            }
+            return next;
+          });
+          setDocsByKb((prev) => {
+            const next = { ...prev };
+            delete next[kb.id];
+            return next;
+          });
+          setExpandedKbs((prev) => {
+            const next = new Set(prev);
+            next.delete(kb.id);
+            return next;
+          });
+          message.success(t("common.deleteSuccess", "删除成功"));
+        } catch (err) {
+          message.error(
+            apiErrorMessage(err, t("common.deleteFailed", "删除失败"), t),
+          );
+        }
+      },
+    });
+  };
+
+  const handleRenameDoc = async () => {
+    const trimmed = renameDocName.trim();
+    if (!renameDocTarget || !trimmed || renamingDoc) return;
+    setRenamingDoc(true);
+    try {
+      const updated = await knowledgeBasesApi.renameDocument(
+        renameDocTarget.kbId,
+        renameDocTarget.doc.id,
+        trimmed,
+      );
+      await loadDocuments(renameDocTarget.kbId);
+      if (
+        activeDoc?.id === renameDocTarget.doc.id &&
+        activeKbId === renameDocTarget.kbId
+      ) {
+        setActiveDoc(updated);
+      }
+      setRenameDocTarget(null);
+      setRenameDocName("");
+      message.success(t("common.saved", "已保存"));
+    } catch (err) {
+      message.error(
+        apiErrorMessage(err, t("common.saveFailed", "保存失败"), t),
+      );
+    } finally {
+      setRenamingDoc(false);
+    }
+  };
+
+  const handleDeleteDoc = (kbId: string, doc: KnowledgeDocument) => {
+    Modal.confirm({
+      title: t("enterpriseShell.library.deleteDocTitle", "删除文档"),
+      content: t("enterpriseShell.library.deleteDocConfirm", {
+        name: docBasename(doc),
+        defaultValue: `确定删除文档「${docBasename(doc)}」吗？此操作不可撤销。`,
+      }),
+      okText: t("common.delete", "删除"),
+      okButtonProps: { danger: true },
+      cancelText: t("common.cancel", "取消"),
+      onOk: async () => {
+        try {
+          await knowledgeBasesApi.deleteDocument(kbId, doc.id);
+          await loadDocuments(kbId);
+          if (activeDoc?.id === doc.id && activeKbId === kbId) {
+            setActiveDoc(null);
+          }
+          message.success(t("common.deleteSuccess", "删除成功"));
+        } catch (err) {
+          message.error(
+            apiErrorMessage(err, t("common.deleteFailed", "删除失败"), t),
+          );
+        }
+      },
+    });
+  };
+
+  const handleDownloadDoc = async (kbId: string, doc: KnowledgeDocument) => {
+    try {
+      const blob = await knowledgeBasesApi.fetchDocumentFile(
+        kbId,
+        doc.id,
+        "attachment",
+      );
+      saveBlobAsFile(blob, docBasename(doc));
+    } catch (err) {
+      message.error(
+        apiErrorMessage(err, t("common.downloadFailed", "下载失败"), t),
       );
     }
   };
@@ -344,18 +540,7 @@ export default function EnterpriseLibraryView({
 
   const handleDownload = async () => {
     if (!activeKbId || !activeDoc) return;
-    try {
-      const blob = await knowledgeBasesApi.fetchDocumentFile(
-        activeKbId,
-        activeDoc.id,
-        "attachment",
-      );
-      saveBlobAsFile(blob, docBasename(activeDoc));
-    } catch (err) {
-      message.error(
-        apiErrorMessage(err, t("common.downloadFailed", "下载失败"), t),
-      );
-    }
+    await handleDownloadDoc(activeKbId, activeDoc);
   };
 
   const handleAskInChat = () => {
@@ -386,12 +571,10 @@ export default function EnterpriseLibraryView({
     /\s+/g,
     "",
   ).length;
-  const isOwnerOfActive = activeKb
-    ? activeKb.owner_user_id === user?.id
-    : false;
+  const canManageActive = canManageKb(activeKb);
   const canEditActive =
     Boolean(activeDoc) &&
-    isOwnerOfActive &&
+    canManageActive &&
     isEditableTextDoc(activeDoc?.filename ?? "");
 
   const renderKbGroup = (items: KnowledgeBase[], isTeam: boolean) => {
@@ -419,26 +602,91 @@ export default function EnterpriseLibraryView({
       );
       const kbMatches = matchesQuery(kb.name);
       if (normalizedQuery && !kbMatches && docs.length === 0) return null;
+      const manageable = canManageKb(kb);
+      const kbMenuKey = `kb:${kb.id}`;
+      const kbMenuItems: MenuProps["items"] = manageable
+        ? [
+            {
+              key: "new-doc",
+              icon: <FilePlus2 size={14} />,
+              label: t("enterpriseShell.library.newDoc", "新建文档"),
+              onClick: () => {
+                setActiveKbId(kb.id);
+                setCreateDocOpen(true);
+              },
+            },
+            {
+              key: "rename",
+              icon: <Pencil size={14} />,
+              label: t("enterpriseShell.library.renameSpace", "重命名空间"),
+              onClick: () => {
+                setRenameKbTarget(kb);
+                setRenameKbName(kb.name);
+              },
+            },
+            {
+              key: "toggle-shared",
+              icon: kb.shared ? <Lock size={14} /> : <Users size={14} />,
+              label: kb.shared
+                ? t("enterpriseShell.library.makePrivate", "转为我的资料")
+                : t("enterpriseShell.library.shareToTeam", "共享到团队空间"),
+              onClick: () => void handleToggleKbShared(kb),
+            },
+            { type: "divider" },
+            {
+              key: "delete",
+              danger: true,
+              icon: <Trash2 size={14} />,
+              label: t("enterpriseShell.library.deleteSpace", "删除空间"),
+              onClick: () => handleDeleteKb(kb),
+            },
+          ]
+        : [];
 
       return (
         <div key={kb.id} className={styles.treeNode}>
-          <button
-            type="button"
+          <div
             className={cx(
               styles.kbRow,
+              manageable && styles.rowHasMenu,
               activeKbId === kb.id && !activeDoc && styles.rowActive,
+              openMenuKey === kbMenuKey && styles.rowMenuOpen,
             )}
-            onClick={() => void handleToggleKb(kb)}
           >
-            {expanded ? (
-              <ChevronDown size={13} className={styles.chevron} />
-            ) : (
-              <ChevronRight size={13} className={styles.chevron} />
-            )}
-            <BookOpen size={14} className={styles.kbIcon} />
-            <span className={styles.rowText}>{kb.name}</span>
+            <button
+              type="button"
+              className={styles.rowMainBtn}
+              onClick={() => void handleToggleKb(kb)}
+            >
+              {expanded ? (
+                <ChevronDown size={13} className={styles.chevron} />
+              ) : (
+                <ChevronRight size={13} className={styles.chevron} />
+              )}
+              <BookOpen size={14} className={styles.kbIcon} />
+              <span className={styles.rowText}>{kb.name}</span>
+            </button>
             <span className={styles.rowCount}>{kb.doc_count}</span>
-          </button>
+            {manageable ? (
+              <Dropdown
+                menu={{ items: kbMenuItems }}
+                trigger={["click"]}
+                placement="bottomRight"
+                open={openMenuKey === kbMenuKey}
+                onOpenChange={(next) => setOpenMenuKey(next ? kbMenuKey : null)}
+              >
+                <button
+                  type="button"
+                  className={styles.rowMoreBtn}
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={t("common.more", "更多")}
+                  title={t("common.more", "更多")}
+                >
+                  <MoreHorizontal size={14} />
+                </button>
+              </Dropdown>
+            ) : null}
+          </div>
 
           {expanded && (
             <div className={styles.docList}>
@@ -454,46 +702,108 @@ export default function EnterpriseLibraryView({
                 docs.map((doc) => {
                   const selected =
                     activeDoc?.id === doc.id && activeKbId === kb.id;
+                  const docMenuKey = `doc:${kb.id}:${doc.id}`;
+                  const docMenuItems: MenuProps["items"] = [];
+                  if (manageable) {
+                    docMenuItems.push({
+                      key: "rename",
+                      icon: <Pencil size={14} />,
+                      label: t("common.rename", "重命名"),
+                      onClick: () => {
+                        setRenameDocTarget({ kbId: kb.id, doc });
+                        setRenameDocName(docBasename(doc));
+                      },
+                    });
+                  }
+                  if (doc.has_original !== false) {
+                    docMenuItems.push({
+                      key: "download",
+                      icon: <Download size={14} />,
+                      label: t("common.download", "下载"),
+                      onClick: () => void handleDownloadDoc(kb.id, doc),
+                    });
+                  }
+                  if (manageable) {
+                    if (docMenuItems.length > 0) {
+                      docMenuItems.push({ type: "divider" });
+                    }
+                    docMenuItems.push({
+                      key: "delete",
+                      danger: true,
+                      icon: <Trash2 size={14} />,
+                      label: t("common.delete", "删除"),
+                      onClick: () => handleDeleteDoc(kb.id, doc),
+                    });
+                  }
+
                   return (
-                    <button
+                    <div
                       key={doc.id}
-                      type="button"
                       className={cx(
                         styles.docRow,
                         selected && styles.rowActive,
+                        openMenuKey === docMenuKey && styles.rowMenuOpen,
                       )}
-                      onClick={() => {
-                        if (selected) return;
-                        const switchDoc = () => {
-                          setActiveKbId(kb.id);
-                          setActiveDoc(doc);
-                        };
-                        if (
-                          editing &&
-                          docText !== null &&
-                          draftText !== docText
-                        ) {
-                          Modal.confirm({
-                            title: t(
-                              "enterpriseShell.library.unsavedTitle",
-                              "放弃未保存的修改？",
-                            ),
-                            content: t(
-                              "enterpriseShell.library.unsavedDesc",
-                              "当前文档有尚未保存的编辑内容，切换文档将丢失这些更改。",
-                            ),
-                            okText: t("common.confirm", "确认"),
-                            cancelText: t("common.cancel", "取消"),
-                            onOk: switchDoc,
-                          });
-                          return;
-                        }
-                        switchDoc();
-                      }}
                     >
-                      <FileText size={13} className={styles.docIcon} />
-                      <span className={styles.rowText}>{docBasename(doc)}</span>
-                    </button>
+                      <button
+                        type="button"
+                        className={styles.rowMainBtn}
+                        onClick={() => {
+                          if (selected) return;
+                          const switchDoc = () => {
+                            setActiveKbId(kb.id);
+                            setActiveDoc(doc);
+                          };
+                          if (
+                            editing &&
+                            docText !== null &&
+                            draftText !== docText
+                          ) {
+                            Modal.confirm({
+                              title: t(
+                                "enterpriseShell.library.unsavedTitle",
+                                "放弃未保存的修改？",
+                              ),
+                              content: t(
+                                "enterpriseShell.library.unsavedDesc",
+                                "当前文档有尚未保存的编辑内容，切换文档将丢失这些更改。",
+                              ),
+                              okText: t("common.confirm", "确认"),
+                              cancelText: t("common.cancel", "取消"),
+                              onOk: switchDoc,
+                            });
+                            return;
+                          }
+                          switchDoc();
+                        }}
+                      >
+                        <FileText size={13} className={styles.docIcon} />
+                        <span className={styles.rowText}>
+                          {docBasename(doc)}
+                        </span>
+                      </button>
+                      {docMenuItems.length > 0 ? (
+                        <Dropdown
+                          menu={{ items: docMenuItems }}
+                          trigger={["click"]}
+                          placement="bottomRight"
+                          open={openMenuKey === docMenuKey}
+                          onOpenChange={(next) =>
+                            setOpenMenuKey(next ? docMenuKey : null)
+                          }
+                        >
+                          <button
+                            type="button"
+                            className={styles.rowMoreBtn}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={t("common.more", "更多")}
+                            title={t("common.more", "更多")}
+                          >
+                            <MoreHorizontal size={13} />
+                          </button>
+                        </Dropdown>
+                      ) : null}
+                    </div>
                   );
                 })
               )}
@@ -507,202 +817,228 @@ export default function EnterpriseLibraryView({
   return (
     <div className={styles.shell}>
       {/* Left Library Rail */}
-      <aside className={styles.rail}>
-        <div className={styles.railHeader}>
-          <h1 className={styles.railTitle}>
-            {t("enterpriseShell.nav.library", "资料库")}
-          </h1>
-          <div className={styles.railHeaderActions}>
-            <Tooltip title={t("common.search", "搜索")}>
-              <button
-                type="button"
-                className={styles.iconBtn}
-                aria-label={t("common.search", "搜索")}
-                onClick={() => setSearchOpen((prev) => !prev)}
-              >
-                <Search size={15} />
-              </button>
-            </Tooltip>
-            <Tooltip
-              title={t(
-                "enterpriseShell.library.classicManage",
-                "切换高级管理视图（向量 / 图谱 / 权限）",
-              )}
-            >
-              <button
-                type="button"
-                className={styles.iconBtn}
-                aria-label={t(
+      {railOpen ? (
+        <aside className={styles.rail}>
+          <div className={styles.railHeader}>
+            <h1 className={styles.railTitle}>
+              {t("enterpriseShell.nav.library", "资料库")}
+            </h1>
+            <div className={styles.railHeaderActions}>
+              <Tooltip title={t("common.search", "搜索")}>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  aria-label={t("common.search", "搜索")}
+                  onClick={() => setSearchOpen((prev) => !prev)}
+                >
+                  <Search size={15} />
+                </button>
+              </Tooltip>
+              <Tooltip
+                title={t(
                   "enterpriseShell.library.classicManage",
-                  "切换高级管理视图",
+                  "切换高级管理视图（向量 / 图谱 / 权限）",
                 )}
-                onClick={onSwitchToClassic}
               >
-                <SlidersHorizontal size={15} />
-              </button>
-            </Tooltip>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  aria-label={t(
+                    "enterpriseShell.library.classicManage",
+                    "切换高级管理视图",
+                  )}
+                  onClick={onSwitchToClassic}
+                >
+                  <SlidersHorizontal size={15} />
+                </button>
+              </Tooltip>
+            </div>
           </div>
-        </div>
 
-        {searchOpen && (
-          <div className={styles.searchBox}>
-            <Input
-              size="small"
-              allowClear
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t(
-                "enterpriseShell.library.searchPlaceholder",
-                "搜索资料或文档",
-              )}
+          {searchOpen && (
+            <div className={styles.searchBox}>
+              <Input
+                size="small"
+                allowClear
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t(
+                  "enterpriseShell.library.searchPlaceholder",
+                  "搜索资料或文档",
+                )}
+              />
+            </div>
+          )}
+
+          <div className={styles.quickActions}>
+            <button
+              type="button"
+              className={styles.quickBtn}
+              onClick={() => {
+                if (!activeKbId && bases.length === 0) {
+                  setCreateKbOpen(true);
+                } else {
+                  setCreateDocOpen(true);
+                }
+              }}
+            >
+              <FilePlus2 size={15} />
+              <span>{t("enterpriseShell.library.newDoc", "新建文档")}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.quickBtn}
+              onClick={() => uploadInputRef.current?.click()}
+            >
+              <Upload size={15} />
+              <span>{t("enterpriseShell.library.uploadFile", "上传文档")}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.quickBtn}
+              onClick={() => {
+                setNewKbShared(false);
+                setCreateKbOpen(true);
+              }}
+            >
+              <FolderPlus size={15} />
+              <span>{t("enterpriseShell.library.newSpace", "新建资料库")}</span>
+            </button>
+            <input
+              ref={uploadInputRef}
+              type="file"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void handleUploadFile(file);
+              }}
             />
           </div>
-        )}
 
-        <div className={styles.quickActions}>
-          <button
-            type="button"
-            className={styles.quickBtn}
-            onClick={() => {
-              if (!activeKbId && bases.length === 0) {
-                setCreateKbOpen(true);
-              } else {
-                setCreateDocOpen(true);
-              }
-            }}
-          >
-            <FilePlus2 size={15} />
-            <span>{t("enterpriseShell.library.newDoc", "新建文档")}</span>
-          </button>
-          <button
-            type="button"
-            className={styles.quickBtn}
-            onClick={() => uploadInputRef.current?.click()}
-          >
-            <Upload size={15} />
-            <span>{t("enterpriseShell.library.uploadFile", "上传文档")}</span>
-          </button>
-          <button
-            type="button"
-            className={styles.quickBtn}
-            onClick={() => {
-              setNewKbShared(false);
-              setCreateKbOpen(true);
-            }}
-          >
-            <FolderPlus size={15} />
-            <span>{t("enterpriseShell.library.newSpace", "新建资料库")}</span>
-          </button>
-          <input
-            ref={uploadInputRef}
-            type="file"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) void handleUploadFile(file);
-            }}
-          />
-        </div>
-
-        <div className={styles.treeScroll}>
-          {loadingBases ? (
-            <div className={styles.railLoading}>
-              <Spin size="small" />
-            </div>
-          ) : (
-            <>
-              <div className={styles.groupBlock}>
-                <div className={styles.groupHead}>
-                  <button
-                    type="button"
-                    className={styles.groupToggle}
-                    onClick={() => setMineOpen((v) => !v)}
-                  >
-                    <span>
-                      {t("enterpriseShell.library.myMaterials", "我的资料")}
-                    </span>
-                    {mineOpen ? (
-                      <ChevronDown size={12} />
-                    ) : (
-                      <ChevronRight size={12} />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.groupAdd}
-                    aria-label={t(
-                      "enterpriseShell.library.newSpace",
-                      "新建资料库",
-                    )}
-                    onClick={() => {
-                      setNewKbShared(false);
-                      setCreateKbOpen(true);
-                    }}
-                  >
-                    +
-                  </button>
-                </div>
-                {mineOpen && renderKbGroup(myBases, false)}
+          <div className={styles.treeScroll}>
+            {loadingBases ? (
+              <div className={styles.railLoading}>
+                <Spin size="small" />
               </div>
-
-              <div className={styles.groupBlock}>
-                <div className={styles.groupHead}>
-                  <button
-                    type="button"
-                    className={styles.groupToggle}
-                    onClick={() => setTeamOpen((v) => !v)}
-                  >
-                    <Users size={12} />
-                    <span>
-                      {t("enterpriseShell.library.teamSpaces", "团队空间")}
-                    </span>
-                    {teamOpen ? (
-                      <ChevronDown size={12} />
-                    ) : (
-                      <ChevronRight size={12} />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.groupAdd}
-                    aria-label={t(
-                      "enterpriseShell.library.createTeamSpace",
-                      "新建团队空间",
-                    )}
-                    onClick={() => {
-                      setNewKbShared(true);
-                      setCreateKbOpen(true);
-                    }}
-                  >
-                    +
-                  </button>
+            ) : (
+              <>
+                <div className={styles.groupBlock}>
+                  <div className={styles.groupHead}>
+                    <button
+                      type="button"
+                      className={styles.groupToggle}
+                      onClick={() => setMineOpen((v) => !v)}
+                    >
+                      <span>
+                        {t("enterpriseShell.library.myMaterials", "我的资料")}
+                      </span>
+                      {mineOpen ? (
+                        <ChevronDown size={12} />
+                      ) : (
+                        <ChevronRight size={12} />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.groupAdd}
+                      aria-label={t(
+                        "enterpriseShell.library.newSpace",
+                        "新建资料库",
+                      )}
+                      onClick={() => {
+                        setNewKbShared(false);
+                        setCreateKbOpen(true);
+                      }}
+                    >
+                      +
+                    </button>
+                  </div>
+                  {mineOpen && renderKbGroup(myBases, false)}
                 </div>
-                {teamOpen && renderKbGroup(teamBases, true)}
-              </div>
-            </>
-          )}
-        </div>
 
-        <div className={styles.railFooter}>
-          <span>
-            {t("enterpriseShell.library.footerStats", {
-              spaces: bases.length,
-              docs: totalDocs,
-              defaultValue: `共 ${bases.length} 个空间 · ${totalDocs} 份文档`,
-            })}
-          </span>
-        </div>
-      </aside>
+                <div className={styles.groupBlock}>
+                  <div className={styles.groupHead}>
+                    <button
+                      type="button"
+                      className={styles.groupToggle}
+                      onClick={() => setTeamOpen((v) => !v)}
+                    >
+                      <Users size={12} />
+                      <span>
+                        {t("enterpriseShell.library.teamSpaces", "团队空间")}
+                      </span>
+                      {teamOpen ? (
+                        <ChevronDown size={12} />
+                      ) : (
+                        <ChevronRight size={12} />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.groupAdd}
+                      aria-label={t(
+                        "enterpriseShell.library.createTeamSpace",
+                        "新建团队空间",
+                      )}
+                      onClick={() => {
+                        setNewKbShared(true);
+                        setCreateKbOpen(true);
+                      }}
+                    >
+                      +
+                    </button>
+                  </div>
+                  {teamOpen && renderKbGroup(teamBases, true)}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className={styles.railFooter}>
+            <span>
+              {t("enterpriseShell.library.footerStats", {
+                spaces: bases.length,
+                docs: totalDocs,
+                defaultValue: `共 ${bases.length} 个空间 · ${totalDocs} 份文档`,
+              })}
+            </span>
+          </div>
+        </aside>
+      ) : null}
 
       {/* Right Immersive Document Reader / Editor */}
       <main className={styles.canvas}>
         <header className={styles.breadcrumbBar}>
           <div className={styles.breadcrumb}>
+            <Tooltip
+              title={
+                railOpen
+                  ? t("enterpriseShell.library.hideTree", "收起资料目录")
+                  : t("enterpriseShell.library.showTree", "展开资料目录")
+              }
+            >
+              <button
+                type="button"
+                className={styles.iconBtn}
+                onClick={() => setRailOpen((v) => !v)}
+                aria-label={
+                  railOpen
+                    ? t("enterpriseShell.library.hideTree", "收起资料目录")
+                    : t("enterpriseShell.library.showTree", "展开资料目录")
+                }
+              >
+                {railOpen ? (
+                  <PanelLeftClose size={15} />
+                ) : (
+                  <PanelLeftOpen size={15} />
+                )}
+              </button>
+            </Tooltip>
             <BookOpen size={14} className={styles.breadcrumbIcon} />
             <span>
               {activeKb
-                ? activeKb.shared && activeKb.owner_user_id !== user?.id
+                ? activeKb.shared
                   ? t("enterpriseShell.library.teamSpaces", "团队空间")
                   : t("enterpriseShell.library.myMaterials", "我的资料")
                 : t("enterpriseShell.nav.library", "资料库")}
@@ -913,6 +1249,46 @@ export default function EnterpriseLibraryView({
           value={newDocName}
           onChange={(e) => setNewDocName(e.target.value)}
           onPressEnter={() => void handleCreateDoc()}
+          placeholder={t(
+            "enterpriseShell.library.docNamePlaceholder",
+            "输入文档标题（.md）",
+          )}
+        />
+      </Modal>
+
+      <Modal
+        open={Boolean(renameKbTarget)}
+        title={t("enterpriseShell.library.renameSpace", "重命名空间")}
+        onCancel={() => setRenameKbTarget(null)}
+        onOk={() => void handleRenameKb()}
+        confirmLoading={renamingKb}
+        okButtonProps={{ disabled: !renameKbName.trim() }}
+      >
+        <Input
+          autoFocus
+          value={renameKbName}
+          onChange={(e) => setRenameKbName(e.target.value)}
+          onPressEnter={() => void handleRenameKb()}
+          placeholder={t(
+            "enterpriseShell.library.spaceNamePlaceholder",
+            "输入资料库名称",
+          )}
+        />
+      </Modal>
+
+      <Modal
+        open={Boolean(renameDocTarget)}
+        title={t("enterpriseShell.library.renameDoc", "重命名文档")}
+        onCancel={() => setRenameDocTarget(null)}
+        onOk={() => void handleRenameDoc()}
+        confirmLoading={renamingDoc}
+        okButtonProps={{ disabled: !renameDocName.trim() }}
+      >
+        <Input
+          autoFocus
+          value={renameDocName}
+          onChange={(e) => setRenameDocName(e.target.value)}
+          onPressEnter={() => void handleRenameDoc()}
           placeholder={t(
             "enterpriseShell.library.docNamePlaceholder",
             "输入文档标题（.md）",

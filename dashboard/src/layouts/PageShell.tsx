@@ -177,6 +177,7 @@ function PageShell({
 
   return (
     <div
+      data-page-shell="root"
       style={{
         display: "flex",
         flexDirection: "column",
@@ -191,6 +192,7 @@ function PageShell({
     >
       {/* Title row — fixed, never scrolls */}
       <div
+        data-page-shell="header"
         style={{
           display: "flex",
           alignItems: "flex-start",
@@ -201,7 +203,7 @@ function PageShell({
           paddingRight: titleRowEndPadding(outerPad),
         }}
       >
-        <div>
+        <div data-page-shell="title-group">
           <Title
             level={4}
             style={{
@@ -225,7 +227,9 @@ function PageShell({
           )}
         </div>
         {titleActions && (
-          <div className={styles.titleActions}>{titleActions}</div>
+          <div data-page-shell="actions" className={styles.titleActions}>
+            {titleActions}
+          </div>
         )}
       </div>
 
@@ -251,7 +255,7 @@ function PageShell({
       ) : null}
 
       {agentScoped && !inlinePicker && (
-        <div className={styles.agentBar}>
+        <div data-page-shell="agent-bar" className={styles.agentBar}>
           <AgentSelector showTeams={showTeams} hideManaged={hideManaged} />
         </div>
       )}
@@ -260,6 +264,7 @@ function PageShell({
          tabbed pages get more usable horizontal space. Path tabs on mobile
          pin above the body (same chrome as Workbench / Personalization). */}
       <div
+        data-page-shell="content"
         className={`${DESKTOP_NO_DRAG_CLASS} ${styles.content}${
           bare ? ` ${styles.contentBare}` : ""
         }`}

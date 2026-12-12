@@ -363,6 +363,230 @@ const PreviewSessionRow = memo(function PreviewSessionRow({
   );
 });
 
+const EnterpriseRecentRow = memo(function EnterpriseRecentRow({
+  session,
+  isActive,
+  workStatus,
+  onSelect,
+  onDelete,
+  onRename,
+  onPin,
+  onFork,
+  onShare,
+  onContribute,
+  shareable,
+  forkDisabled,
+  forkDisabledHint,
+}: {
+  session: Session;
+  isActive: boolean;
+  workStatus: SessionWorkStatus;
+  onSelect: () => void;
+  onDelete: (
+    id: string,
+    compact: boolean,
+  ) => void | Promise<boolean | null | void>;
+  onRename: (id: string, name: string) => void;
+  onPin: (id: string, pinned: boolean) => void;
+  onFork: (id: string) => void;
+  onShare?: (id: string) => void;
+  onContribute: (id: string, contributed: boolean) => void;
+  shareable: boolean;
+  forkDisabled?: boolean;
+  forkDisabledHint?: string;
+}) {
+  const { t } = useTranslation();
+  const [isEditing, setIsEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editValue, setEditValue] = useState(session.name);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isEditing) setEditValue(session.name);
+  }, [session.name, isEditing]);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [isEditing]);
+
+  const commitEdit = useCallback(() => {
+    const trimmed = editValue.trim();
+    if (trimmed && trimmed !== session.name) {
+      onRename(session.id, trimmed);
+    } else {
+      setEditValue(session.name);
+    }
+    setIsEditing(false);
+  }, [editValue, session.name, session.id, onRename]);
+
+  const itemForkDisabled = Boolean(forkDisabled) || !session.hasActivity;
+  const itemForkHint = !session.hasActivity
+    ? t("chat.forkNoAssistant")
+    : forkDisabledHint;
+  const owned = session.owned !== false;
+
+  const menuItems: MenuProps["items"] = owned
+    ? [
+        ...(onShare
+          ? [
+              {
+                key: "share",
+                label: t("chat.publicShare.action", "分享链接"),
+                icon: <Link2 size={14} />,
+                onClick: ({
+                  domEvent,
+                }: {
+                  domEvent: { stopPropagation(): void };
+                }) => {
+                  domEvent.stopPropagation();
+                  onShare(session.id);
+                },
+              },
+            ]
+          : []),
+        ...(shareable
+          ? [
+              {
+                key: "contribute",
+                label: session.contributed
+                  ? t("chat.uncontribute", "取消共享")
+                  : t("chat.contribute", "共享会话"),
+                icon: <Share2 size={14} />,
+                onClick: (event: { domEvent: { stopPropagation(): void } }) => {
+                  event.domEvent.stopPropagation();
+                  onContribute(session.id, !session.contributed);
+                },
+              },
+            ]
+          : []),
+        {
+          key: "pin",
+          label: session.pinned
+            ? t("chat.unpin", "取消置顶")
+            : t("chat.pin", "置顶"),
+          icon: session.pinned ? <PinOff size={14} /> : <Pin size={14} />,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            onPin(session.id, !session.pinned);
+          },
+        },
+        {
+          key: "fork",
+          label: t("chat.fork", "分叉"),
+          icon: <GitFork size={14} />,
+          disabled: itemForkDisabled,
+          title: itemForkDisabled && itemForkHint ? itemForkHint : undefined,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            onFork(session.id);
+          },
+        },
+        {
+          key: "rename",
+          label: t("common.rename"),
+          icon: <Pencil size={14} />,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            setIsEditing(true);
+          },
+        },
+        {
+          key: "delete",
+          label: t("common.delete", "Delete"),
+          icon: <Trash2 size={14} />,
+          danger: true,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            confirmDeleteConversation(t, (compact) =>
+              onDelete(session.id, compact),
+            );
+          },
+        },
+      ]
+    : [];
+
+  return (
+    <div
+      className={cx(
+        styles.entRecentRow,
+        isActive && styles.entRecentRowActive,
+        menuOpen && styles.entRecentRowMenuOpen,
+      )}
+      role="button"
+      tabIndex={0}
+      onClick={() => {
+        if (!isEditing) onSelect();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !isEditing) onSelect();
+      }}
+    >
+      {isEditing ? (
+        <input
+          ref={inputRef}
+          className={styles.sessionNameInput}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={commitEdit}
+          onKeyDown={(e) => {
+            if (isImeComposing(e)) return;
+            if (e.key === "Enter") commitEdit();
+            if (e.key === "Escape") {
+              setEditValue(session.name);
+              setIsEditing(false);
+            }
+          }}
+          onClick={(e) => e.stopPropagation()}
+        />
+      ) : (
+        <>
+          <span className={styles.entRecentTitle}>{session.name}</span>
+          <span className={styles.entRecentMeta}>
+            {workStatus === "waiting" ? (
+              <span className={styles.entWaitingPill}>
+                {t("enterpriseShell.sidebar.waiting", "待确认")}
+                <span className={styles.entWaitingDot} aria-hidden />
+              </span>
+            ) : workStatus === "working" ? (
+              <Loader2
+                size={12}
+                strokeWidth={2.2}
+                className={styles.entWorkingSpinner}
+                aria-label={t("chat.sessionWorking")}
+              />
+            ) : session.updatedAt ? (
+              <span className={styles.entRecentTime}>
+                {relativeTimeLabel(t, session.updatedAt)}
+              </span>
+            ) : null}
+            {menuItems && menuItems.length > 0 ? (
+              <Dropdown
+                menu={{ items: menuItems }}
+                trigger={["click"]}
+                placement="bottomRight"
+                open={menuOpen}
+                onOpenChange={setMenuOpen}
+              >
+                <button
+                  type="button"
+                  className={styles.entRecentMore}
+                  aria-label={t("common.more", "More")}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MoreHorizontal size={14} />
+                </button>
+              </Dropdown>
+            ) : null}
+          </span>
+        </>
+      )}
+    </div>
+  );
+});
+
 export default function MinimalAgentSessionNav({
   agents,
   activeId,
@@ -422,6 +646,11 @@ export default function MinimalAgentSessionNav({
   const [loading, setLoading] = useState(false);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(() =>
     loadCollapsedFolders(),
+  );
+  // In enterprise desktop mode, expert folders under "分组" start collapsed so
+  // they do not duplicate the chronological "最近" task list right above them.
+  const [entExpandedFolders, setEntExpandedFolders] = useState<Set<string>>(
+    () => new Set(),
   );
   const agentKey = useMemo(
     () =>
@@ -514,9 +743,10 @@ export default function MinimalAgentSessionNav({
     return blocks;
   }, [hiddenAgents.length, listedHiddenAgents, showingHidden, visibleAgents]);
 
-  // Ensure the active expert folder stays open.
+  // Ensure the active expert folder stays open in classic minimal mode.
+  // Enterprise shell keeps "分组" folded unless explicitly expanded by the user.
   useEffect(() => {
-    if (!activeAgentId) return;
+    if (!activeAgentId || enterpriseShell) return;
     setCollapsedFolders((prev) => {
       if (!prev.has(activeAgentId)) return prev;
       const next = new Set(prev);
@@ -524,30 +754,44 @@ export default function MinimalAgentSessionNav({
       saveCollapsedFolders(next);
       return next;
     });
-  }, [activeAgentId]);
+  }, [activeAgentId, enterpriseShell]);
 
-  const toggleFolder = useCallback((agentId: string) => {
-    setCollapsedFolders((prev) => {
-      const next = new Set(prev);
-      if (next.has(agentId)) next.delete(agentId);
-      else next.add(agentId);
-      saveCollapsedFolders(next);
-      return next;
-    });
-  }, []);
-
-  const openFolderAndSelect = useCallback(
+  const toggleFolder = useCallback(
     (agentId: string) => {
+      if (enterpriseShell) {
+        setEntExpandedFolders((prev) => {
+          const next = new Set(prev);
+          if (next.has(agentId)) next.delete(agentId);
+          else next.add(agentId);
+          return next;
+        });
+        return;
+      }
       setCollapsedFolders((prev) => {
-        if (!prev.has(agentId)) return prev;
         const next = new Set(prev);
-        next.delete(agentId);
+        if (next.has(agentId)) next.delete(agentId);
+        else next.add(agentId);
         saveCollapsedFolders(next);
         return next;
       });
+    },
+    [enterpriseShell],
+  );
+
+  const openFolderAndSelect = useCallback(
+    (agentId: string) => {
+      if (!enterpriseShell) {
+        setCollapsedFolders((prev) => {
+          if (!prev.has(agentId)) return prev;
+          const next = new Set(prev);
+          next.delete(agentId);
+          saveCollapsedFolders(next);
+          return next;
+        });
+      }
       onAgentSelect(agentId);
     },
-    [onAgentSelect],
+    [enterpriseShell, onAgentSelect],
   );
 
   const applyPreview = useCallback(
@@ -853,38 +1097,38 @@ export default function MinimalAgentSessionNav({
                   liveWorkingIds,
                 );
                 return (
-                  <button
+                  <EnterpriseRecentRow
                     key={`recent:${agent.agent_id}:${session.id}`}
-                    type="button"
-                    className={cx(
-                      styles.entRecentRow,
-                      isActive && styles.entRecentRowActive,
-                    )}
-                    onClick={() => onSelect(session.id, agent.agent_id)}
-                  >
-                    <span className={styles.entRecentTitle}>
-                      {session.name}
-                    </span>
-                    <span className={styles.entRecentMeta}>
-                      {workStatus === "waiting" ? (
-                        <span className={styles.entWaitingPill}>
-                          {t("enterpriseShell.sidebar.waiting", "待确认")}
-                          <span className={styles.entWaitingDot} aria-hidden />
-                        </span>
-                      ) : workStatus === "working" ? (
-                        <Loader2
-                          size={12}
-                          strokeWidth={2.2}
-                          className={styles.entWorkingSpinner}
-                          aria-label={t("chat.sessionWorking")}
-                        />
-                      ) : session.updatedAt ? (
-                        <span className={styles.entRecentTime}>
-                          {relativeTimeLabel(t, session.updatedAt)}
-                        </span>
-                      ) : null}
-                    </span>
-                  </button>
+                    session={session}
+                    isActive={isActive}
+                    workStatus={workStatus}
+                    onSelect={() => onSelect(session.id, agent.agent_id)}
+                    onDelete={(id, compact) =>
+                      handleDelete(agent.agent_id, id, compact)
+                    }
+                    onRename={(id, name) =>
+                      handleRename(agent.agent_id, id, name)
+                    }
+                    onPin={(id, pinned) =>
+                      handlePin(agent.agent_id, id, pinned)
+                    }
+                    onContribute={(id, contributed) =>
+                      handleContribute(agent.agent_id, id, contributed)
+                    }
+                    shareable={Boolean(agent.is_shared)}
+                    onShare={
+                      onShare ? (id) => onShare(id, agent.agent_id) : undefined
+                    }
+                    onFork={(id) => onFork(id, agent.agent_id)}
+                    forkDisabled={
+                      session.id === activeId ? activeForkDisabled : undefined
+                    }
+                    forkDisabledHint={
+                      session.id === activeId
+                        ? activeForkDisabledHint
+                        : undefined
+                    }
+                  />
                 );
               })}
             </div>
@@ -944,6 +1188,8 @@ export default function MinimalAgentSessionNav({
         const ready = isAgentChatReady(agent.state);
         const expanded = searching
           ? list.length > 0
+          : enterpriseShell
+          ? entExpandedFolders.has(agent.agent_id)
           : !collapsedFolders.has(agent.agent_id);
 
         return (

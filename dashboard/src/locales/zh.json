@@ -8915,7 +8915,10 @@
       "installsCount": "安装量",
       "downloadsCount": "下载量",
       "expertHelps": "专家帮你做",
-      "discoverSkills": "精选与发现"
+      "discoverSkills": "精选与发现",
+      "installTarget": "安装目标",
+      "installToExpert": "安装到专家",
+      "installToPackage": "安装到技能包"
     },
     "cron": {
       "newBtn": "新建",
@@ -8934,7 +8937,9 @@
       "repeatWeekdays": "工作日",
       "repeatWeekly": "每周一",
       "repeatHourly": "每小时",
+      "repeatOnce": "仅一次",
       "repeatCustom": "自定义 Cron",
+      "disableBeforeDelete": "请先关闭任务开关后再删除",
       "time": "时间：",
       "threadMode": "会话：",
       "freshThread": "每次新建",
@@ -8998,7 +9003,20 @@
       "uploadDone": "上传成功",
       "uploadFailed": "上传失败",
       "unsavedTitle": "放弃未保存的修改？",
-      "unsavedDesc": "当前文档有尚未保存的编辑内容，切换文档将丢失这些更改。"
+      "unsavedDesc": "当前文档有尚未保存的编辑内容，切换文档将丢失这些更改。",
+      "renameSpace": "重命名空间",
+      "renameDoc": "重命名文档",
+      "makePrivate": "转为我的资料",
+      "shareToTeam": "共享到团队空间",
+      "movedToTeam": "已共享到团队空间",
+      "movedToMine": "已移回我的资料",
+      "deleteSpace": "删除空间",
+      "deleteSpaceTitle": "删除资料库",
+      "deleteSpaceConfirm": "确定删除资料库「{{name}}」及其中的所有文档吗？此操作不可撤销。",
+      "deleteDocTitle": "删除文档",
+      "deleteDocConfirm": "确定删除文档「{{name}}」吗？此操作不可撤销。",
+      "hideTree": "收起资料目录",
+      "showTree": "展开资料目录"
     },
     "sidebar": {
       "recent": "最近",
@@ -9014,6 +9032,8 @@
     },
     "welcome": {
       "heading": "Tabby，我帮你",
+      "switchExpert": "切换对话专家",
+      "moreExperts": "更多专家…",
       "pills": {
         "doc": "创作文档",
         "data": "分析数据",
@@ -9049,12 +9069,18 @@
       "selectExpert": "选择专家",
       "targetExpert": "当前配置专家",
       "styleAndPersona": "人格与风格",
+      "expertEnabledSkills": "当前专家已启用技能",
       "personalizationExpertHint": "个性化风格与技能配置将应用到所选专家",
       "memoryExpertHint": "查看并管理所选专家的长期记忆与记忆偏好",
       "agentsExpertHint": "管理所选专家的子智能体、工具权限与插件能力",
       "channelsExpertTitle": "绑定远程通道的专家",
       "channelsExpertHint": "连接微信、飞书、钉钉、Slack 等消息通道，远程指挥所选专家执行任务",
       "connectChannel": "连接",
+      "devicesDockHint": "这里用于配对与管理外部设备；如需实时操作手机屏幕、远程桌面或浏览器，请直接在对话右侧扩展栏中打开。",
+      "aboutProductTitle": "Tabby 企业桌面端",
+      "aboutTenantLine": "当前企业空间：{{tenant}}",
+      "aboutUpdateTitle": "版本更新",
+      "aboutManagedHint": "当前客户端由企业统一托管，版本更新由桌面端更新通道或企业管理员发布。",
       "groups": {
         "settings": "设置",
         "features": "功能",

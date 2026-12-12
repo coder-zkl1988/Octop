@@ -156,3 +156,54 @@
 .syncDotOffline {
   background: var(--text-tertiary);
 }
+
+/* Compact, border-light footer footprint in Tabby Enterprise Desktop */
+:global(html[data-enterprise-shell="tabby"]) {
+  .tenant {
+    margin: 0 10px 4px;
+    padding: 4px 8px;
+    border: none;
+    background: rgba(24, 23, 21, 0.04);
+  }
+
+  .ent {
+    padding: 6px 10px 2px;
+    border-top: none;
+  }
+
+  .bal {
+    gap: 3px;
+    padding: 6px 9px;
+    border: none;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 1px 2px rgba(24, 23, 21, 0.03);
+
+    &:hover {
+      background: #ffffff;
+    }
+  }
+
+  .balRowMeta {
+    display: none;
+  }
+
+  .sync {
+    padding: 4px 4px 0;
+  }
+}
+
+:global(html[data-enterprise-shell="tabby"][data-theme="dark"]) {
+  .tenant {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .bal {
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: none;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+  }
+}

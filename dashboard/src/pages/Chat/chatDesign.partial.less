@@ -374,6 +374,51 @@
     }
   }
 
+  /* Keep composer inner controls borderless inside the single outer input frame. */
+  .secondaryBtn,
+  .newChatBtn {
+    border-color: transparent;
+    background: transparent;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-2);
+      border-color: transparent;
+    }
+  }
+
+  .composerChip {
+    border-color: transparent;
+    background: transparent;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-2);
+      border-color: transparent;
+    }
+  }
+
+  .composerChipActive {
+    border-color: transparent;
+    background: var(--brand-wash, #ffede0);
+    color: var(--brand-ink, #b93b07);
+
+    &:hover:not(:disabled) {
+      background: var(--brand-wash, #ffede0);
+      border-color: transparent;
+    }
+  }
+
+  .processSummaryToggle,
+  .inlineToolSummary {
+    background: transparent;
+    border-color: transparent;
+    padding: 5px 8px;
+
+    &:hover {
+      background: var(--surface-2);
+      border-color: transparent;
+    }
+  }
+
   .userText {
     background: var(--tabby-user-bubble, #f4f3ef);
     color: var(--text-heading);
@@ -398,10 +443,15 @@
   .chatTitleBar {
     background: var(--surface-canvas);
     border-bottom: none;
+
+    &::after {
+      display: none;
+    }
   }
 
+  /* ChatDockPanelShell already draws a single .toolbar::after hairline. */
   .dockTabBar {
-    background: var(--surface-canvas);
-    border-bottom: 1px solid var(--border-subtle);
+    background: transparent;
+    border-bottom: none;
   }
 }

@@ -17,17 +17,18 @@ import {
   Waypoints,
   X,
 } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
 import {
   useEnterpriseSettingsModal,
   type EnterpriseSettingsSection,
 } from "../../enterprise/SettingsModalContext";
+import { useEnterprise } from "../../enterprise/EnterpriseContext";
 import { useAgent } from "../../context/AgentContext";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { navAllowed, userCan } from "../../utils/permissions";
-import { ownedExperts } from "../../utils/sharedExpert";
-import { isTeamAgent } from "../../utils/teamAgent";
+import { ownedSoloExperts } from "../../utils/sharedExpert";
 import PageLoading from "../PageLoading";
 import GeneralSettingsSection from "./GeneralSettingsSection";
 import ChatStreamSettingsSection from "./ChatStreamSettingsSection";
@@ -38,7 +39,9 @@ const AccountPage = lazy(() => import("../../pages/Enterprise/Account"));
 const SyncCenterPage = lazy(() => import("../../pages/Enterprise/SyncCenter"));
 const TokenUsagePage = lazy(() => import("../../pages/Control/TokenUsage"));
 const ModelsPage = lazy(() => import("../../pages/Settings/Models"));
-const BridgePage = lazy(() => import("../../pages/Settings/Bridge"));
+const BridgeSettingsPanel = lazy(
+  () => import("../../pages/Settings/AdvancedSettings/BridgeSettings"),
+);
 const EnvironmentsPage = lazy(
   () => import("../../pages/Settings/Environments"),
 );
@@ -49,7 +52,9 @@ const CompanionPhonesPanel = lazy(
   () => import("../../pages/Control/CompanionPhones"),
 );
 const CloudHostsPage = lazy(() => import("../../pages/Control/CloudHosts"));
-const ACPPage = lazy(() => import("../../pages/Agent/ACP"));
+const ACPPanel = lazy(() =>
+  import("../../pages/Agent/ACP").then((m) => ({ default: m.ACPPanel })),
+);
 const ChannelsPanel = lazy(
   () => import("../../pages/Agent/Channels/ChannelsPanel"),
 );
@@ -207,8 +212,10 @@ const GROUP_LABELS: Record<
 
 export default function EnterpriseSettingsModal() {
   const { t } = useTranslation();
+  const location = useLocation();
   const { open, section, subTab, setSection, closeSettings } =
     useEnterpriseSettingsModal();
+  const { snapshot } = useEnterprise();
   const user = useCurrentUser();
   const { agents, activeAgentId } = useAgent();
   const [query, setQuery] = useState("");
@@ -226,8 +233,18 @@ export default function EnterpriseSettingsModal() {
     "approval" | "env" | "passkeys"
   >("approval");
   const wasOpenRef = useRef(false);
+  const lastPathRef = useRef(location.pathname);
 
-  const myExperts = useMemo(() => ownedExperts(agents), [agents]);
+  // Close the modal automatically if an embedded panel triggers route
+  // navigation (e.g. WorkspacePanel's "管理专家" link to /experts).
+  useEffect(() => {
+    if (open && location.pathname !== lastPathRef.current) {
+      closeSettings();
+    }
+    lastPathRef.current = location.pathname;
+  }, [open, location.pathname, closeSettings]);
+
+  const myExperts = useMemo(() => ownedSoloExperts(agents), [agents]);
 
   // Refresh target expert to the currently active chat expert whenever the
   // modal opens (e.g. clicking ChatTitleBar's Remote Channel button after
@@ -393,7 +410,10 @@ export default function EnterpriseSettingsModal() {
                       },
                       {
                         value: "skills",
-                        label: t("enterpriseShell.hub.skills", "专家技能"),
+                        label: t(
+                          "enterpriseShell.settings.expertEnabledSkills",
+                          "当前专家已启用技能",
+                        ),
                       },
                     ]}
                   />
@@ -483,8 +503,8 @@ export default function EnterpriseSettingsModal() {
               />
             </div>
             {agentTab === "acp" ? (
-              <ACPPage />
-            ) : !targetExpertId || isTeamAgent(targetExpert) ? (
+              <ACPPanel agentId={targetExpertId} />
+            ) : !targetExpertId ? (
               <Empty
                 description={t(
                   "subagents.pickAgent",
@@ -537,6 +557,12 @@ export default function EnterpriseSettingsModal() {
       case "devices":
         return (
           <div className={styles.embeddedSurface}>
+            <div className={styles.sectionHintBanner}>
+              {t(
+                "enterpriseShell.settings.devicesDockHint",
+                "这里用于配对与管理外部设备；如需实时操作手机屏幕、远程桌面或浏览器，请直接在对话右侧扩展栏中打开。",
+              )}
+            </div>
             <div className={styles.subTabsBar}>
               <Segmented
                 value={devicesTab}
@@ -567,7 +593,7 @@ export default function EnterpriseSettingsModal() {
             ) : devicesTab === "cloud" ? (
               <CloudHostsPage />
             ) : (
-              <BridgePage />
+              <BridgeSettingsPanel asPage />
             )}
           </div>
         );
@@ -635,9 +661,56 @@ export default function EnterpriseSettingsModal() {
           </div>
         );
       case "about":
-        return (
+        return userCan(user, "update") ? (
           <div className={styles.embeddedSurface}>
             <UpdateConfig />
+          </div>
+        ) : (
+          <div className={styles.sectionStack}>
+            <div className={styles.card}>
+              <div className={styles.settingRow}>
+                <div className={styles.settingInfo}>
+                  <div className={styles.settingTitle}>
+                    {t(
+                      "enterpriseShell.settings.aboutProductTitle",
+                      "Tabby 企业桌面端",
+                    )}
+                  </div>
+                  <div className={styles.settingDesc}>
+                    {snapshot?.tenant?.name
+                      ? t("enterpriseShell.settings.aboutTenantLine", {
+                          tenant: snapshot.tenant.name,
+                          defaultValue: `当前企业空间：${snapshot.tenant.name}`,
+                        })
+                      : t(
+                          "enterpriseShell.settings.aboutManagedHint",
+                          "当前客户端由企业统一托管，版本更新由桌面端更新通道或企业管理员发布。",
+                        )}
+                  </div>
+                </div>
+              </div>
+              {snapshot?.tenant?.name ? (
+                <>
+                  <div className={styles.rowDivider} />
+                  <div className={styles.settingRow}>
+                    <div className={styles.settingInfo}>
+                      <div className={styles.settingTitle}>
+                        {t(
+                          "enterpriseShell.settings.aboutUpdateTitle",
+                          "版本更新",
+                        )}
+                      </div>
+                      <div className={styles.settingDesc}>
+                        {t(
+                          "enterpriseShell.settings.aboutManagedHint",
+                          "当前客户端由企业统一托管，版本更新由桌面端更新通道或企业管理员发布。",
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </div>
           </div>
         );
       default:

@@ -56,6 +56,15 @@ export type DockTab =
 
 export type DockTabId = DockTab["id"];
 
+/** Host-scoped tabs preserved across expert switches in enterprise desktop mode. */
+const ENTERPRISE_GLOBAL_DOCK_KINDS = new Set<DockTab["kind"]>([
+  "browser",
+  "terminal",
+  "phone",
+  "desktop",
+  "launcher",
+]);
+
 /** Drop retired dock tabs (pre-drawer trajectory) if they appear in stored lists. */
 export function ensureNoTrajectoryTab<T extends { kind: string }>(
   tabs: readonly T[],
@@ -138,13 +147,35 @@ export function useChatDockPanel(isMobile: boolean, agentId?: string | null) {
     persistPanelSizes,
   );
 
-  // File paths and browser sessions are agent-scoped. Only wipe tabs when
+  // File paths and workspace panels are agent-scoped. Only wipe tabs when
   // switching between two real agents (ignore null ↔ id first-paint races).
+  // In enterprise desktop mode, host-scoped tools (browser, terminal, phone,
+  // desktop, launcher) live exclusively in the right extension dock, so keep
+  // them open across expert switches while dropping agent-scoped tabs.
   const prevAgentIdRef = useRef(agentId);
   useEffect(() => {
     const prev = prevAgentIdRef.current;
     prevAgentIdRef.current = agentId;
     if (prev == null || agentId == null || prev === agentId) return;
+    if (isEnterpriseDesktopShell()) {
+      setOpenTabs((tabs) => {
+        const kept = tabs.filter((t) =>
+          ENTERPRISE_GLOBAL_DOCK_KINDS.has(t.kind),
+        );
+        if (kept.length === 0) {
+          setDockOpen(false);
+          setActiveTabId(null);
+        } else {
+          setActiveTabId((current) =>
+            current && kept.some((t) => t.id === current)
+              ? current
+              : kept[0]?.id ?? null,
+          );
+        }
+        return kept;
+      });
+      return;
+    }
     setDockOpen(false);
     setOpenTabs([]);
     setActiveTabId(null);
