@@ -14,6 +14,22 @@ const HOST_WITH_PORT_RE =
 const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 
 /**
+ * Web permissions the embedded browser grants to pages. Everything else
+ * (camera, microphone, geolocation, notifications, MIDI, HID/USB/serial,
+ * clipboard read, openExternal, …) is denied: Electron grants every request
+ * by default when a session has no handler, and this view loads arbitrary
+ * sites.
+ */
+export const EMBEDDED_BROWSER_ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set([
+  "fullscreen",
+  "clipboard-sanitized-write",
+]);
+
+export function isEmbeddedBrowserPermissionAllowed(permission: string): boolean {
+  return EMBEDDED_BROWSER_ALLOWED_PERMISSIONS.has(permission);
+}
+
+/**
  * Normalize user input into a safe `http:` or `https:` URL.
  * Returns `null` for empty strings or disallowed schemes (`file:`, `javascript:`,
  * `data:`, `octop:`, `chrome:`, etc.).

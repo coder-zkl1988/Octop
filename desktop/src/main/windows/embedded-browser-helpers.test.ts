@@ -5,6 +5,7 @@ import {
   buildElementInspectorScript,
   clampEmbeddedBounds,
   computeCaptureRect,
+  isEmbeddedBrowserPermissionAllowed,
   normalizeEmbeddedBrowserUrl,
 } from "./embedded-browser-helpers";
 
@@ -71,5 +72,33 @@ describe("buildElementInspectorScript", () => {
     assert.ok(src.includes("mouseup"));
     assert.ok(src.includes("getClassString"));
     assert.ok(src.includes("onViewportChange"));
+  });
+});
+
+describe("isEmbeddedBrowserPermissionAllowed", () => {
+  it("allows only harmless page permissions", () => {
+    assert.equal(isEmbeddedBrowserPermissionAllowed("fullscreen"), true);
+    assert.equal(isEmbeddedBrowserPermissionAllowed("clipboard-sanitized-write"), true);
+  });
+
+  it("denies device, location, notification and unknown permissions", () => {
+    for (const permission of [
+      "media",
+      "geolocation",
+      "notifications",
+      "midi",
+      "midiSysex",
+      "hid",
+      "serial",
+      "usb",
+      "clipboard-read",
+      "openExternal",
+      "display-capture",
+      "pointerLock",
+      "idle-detection",
+      "some-future-permission",
+    ]) {
+      assert.equal(isEmbeddedBrowserPermissionAllowed(permission), false, permission);
+    }
   });
 });

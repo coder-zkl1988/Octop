@@ -10,6 +10,7 @@ import {
   WebContentsView,
   type Event as ElectronEvent,
   type MenuItemConstructorOptions,
+  type Session,
   type WebContents,
 } from "electron";
 
@@ -24,12 +25,28 @@ import {
   buildElementInspectorScript,
   clampEmbeddedBounds,
   computeCaptureRect,
+  isEmbeddedBrowserPermissionAllowed,
   normalizeEmbeddedBrowserUrl,
 } from "./embedded-browser-helpers";
 
 const LOCAL_BROWSER_PARTITION = "persist:tabby-local-browser";
 const MIN_VISIBLE_DIMENSION = 24;
 const INVALID_URL_ERROR = "INVALID_URL";
+
+const hardenedSessions = new WeakSet<Session>();
+
+/** Default-deny web permissions for the embedded browser's partition (once per session). */
+function hardenEmbeddedBrowserSession(ses: Session): void {
+  if (hardenedSessions.has(ses)) return;
+  hardenedSessions.add(ses);
+  ses.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(isEmbeddedBrowserPermissionAllowed(permission));
+  });
+  ses.setPermissionCheckHandler((_wc, permission) =>
+    isEmbeddedBrowserPermissionAllowed(permission),
+  );
+  ses.setDevicePermissionHandler(() => false);
+}
 
 function safeCurrentUrl(wc: WebContents): string | null {
   if (wc.isDestroyed()) return null;
@@ -66,6 +83,7 @@ export class EmbeddedBrowserManager {
         webSecurity: true,
       },
     });
+    hardenEmbeddedBrowserSession(view.webContents.session);
     view.setBackgroundColor("#ffffff");
     view.setVisible(false);
     win.contentView.addChildView(view);
