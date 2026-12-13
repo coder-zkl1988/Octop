@@ -11,6 +11,7 @@ import React, {
 import { Dropdown, Spin, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import {
+  Activity,
   BookOpen,
   Check,
   FilePen,
@@ -52,6 +53,7 @@ import KnowledgeCitationPanelContent from "./KnowledgeCitationPanelContent";
 import ChatDockToolUiContent from "./ChatDockToolUiContent";
 import ChatDockLauncherContent from "./ChatDockLauncherContent";
 import ChatDockPhoneContent from "./ChatDockPhoneContent";
+import TrajectoryDrawer from "./TrajectoryDrawer";
 import UnifiedBrowserPanel, {
   type BrowserEngineMode,
 } from "./UnifiedBrowserPanel";
@@ -70,14 +72,18 @@ export type ChatDockAddTabHandlers = {
   onOpenDesktop?: () => void;
   onOpenFiles?: () => void;
   onOpenGit?: () => void;
+  onOpenTrajectory?: () => void;
   workspaceDisabled?: boolean;
   workspaceDisabledHint?: string;
+  trajectoryDisabled?: boolean;
+  trajectoryDisabledHint?: string;
 };
 
 type AddTabKey =
   | "launcher"
   | "workspace"
   | "files"
+  | "trajectory"
   | "browser"
   | "terminal"
   | "phone"
@@ -161,9 +167,21 @@ const DockAddTabButton: React.FC<{
     if (addTab.onOpenFiles) {
       next.push({
         key: "files",
-        label: t("chat.dockFileList", "文件变更"),
+        label: t("chat.dockFileList", "制品"),
         icon: <FilePen size={14} />,
         extra: check("files"),
+      });
+    }
+    if (addTab.onOpenTrajectory) {
+      next.push({
+        key: "trajectory",
+        label: t("chat.openTrajectory", "运行轨迹"),
+        icon: <Activity size={14} />,
+        disabled: addTab.trajectoryDisabled,
+        title: addTab.trajectoryDisabled
+          ? addTab.trajectoryDisabledHint
+          : undefined,
+        extra: check("trajectory"),
       });
     }
     if (addTab.onOpenBrowser) {
@@ -217,6 +235,7 @@ const DockAddTabButton: React.FC<{
         launcher: addTab.onOpenLauncher,
         workspace: addTab.onOpenWorkspace,
         files: addTab.onOpenFiles,
+        trajectory: addTab.onOpenTrajectory,
         browser: addTab.onOpenBrowser,
         terminal: addTab.onOpenTerminal,
         phone: addTab.onOpenPhone,
@@ -492,13 +511,18 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
               </>
             ) : tab.kind === "files" ? (
               <>
-                <FolderOpen size={16} strokeWidth={2} aria-hidden />
-                <span>{t("chat.dockFileList", "文件变更")}</span>
+                <FilePen size={16} strokeWidth={2} aria-hidden />
+                <span>{t("chat.dockFileList", "制品")}</span>
               </>
             ) : tab.kind === "workspace" ? (
               <>
                 <FolderOpen size={16} strokeWidth={2} aria-hidden />
                 <span>{t("chat.openWorkspace", "工作区")}</span>
+              </>
+            ) : tab.kind === "trajectory" ? (
+              <>
+                <Activity size={16} strokeWidth={2} aria-hidden />
+                <span>{t("chat.openTrajectory", "运行轨迹")}</span>
               </>
             ) : tab.kind === "browser" ? (
               <>
@@ -734,6 +758,24 @@ const ChatDockPanel: React.FC<ChatDockPanelProps> = ({
             </div>
           );
         })}
+
+        {openTabs.some((tab) => tab.kind === "trajectory") && (
+          <div
+            className={styles.dockTabBody}
+            hidden={activeTab?.kind !== "trajectory"}
+            style={{
+              display: activeTab?.kind === "trajectory" ? "flex" : "none",
+            }}
+          >
+            <TrajectoryDrawer
+              embedded
+              agentId={agentId}
+              threadId={threadId ?? null}
+              open={surfaceVisible}
+              onClose={() => onCloseTab("trajectory")}
+            />
+          </div>
+        )}
 
         {workspaceMounted && (
           <div

@@ -30,6 +30,7 @@ interface ColumnHandlers {
   onDetail: (job: CronJob) => void;
   onToggleEnabled: (job: CronJob) => void;
   onExecuteNow: (job: CronJob) => void;
+  onOpenRuns: (job: CronJob) => void;
   onEdit: (job: CronJob) => void;
   onDelete: (jobId: string) => void;
   t: TFunction;
@@ -239,6 +240,11 @@ export const createColumns = (
             key: "detail",
             label: handlers.t("cronJobs.viewDetail"),
             onClick: () => handlers.onDetail(record),
+          },
+          {
+            key: "runs",
+            label: handlers.t("cronJobs.runs.open"),
+            onClick: () => handlers.onOpenRuns(record),
           },
           {
             key: "edit",

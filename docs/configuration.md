@@ -16,6 +16,7 @@ on first server start (or by `octop init` / `octop run`).
 │   └── jwt_secret           # 32-byte random; rotate with `octop admin rotate-jwt-secret`
 ├── agents/<agent_id>/       # per-agent workspace (LangGraph state, attachments, …)
 ├── plugins/                 # installed third-party plugins
+├── themes/<id>/             # custom frontends (theme.json + static entry); see docs/themes.md
 ├── ssl/                     # self-signed certs when `octop run --ssl` is used without --cert/--key
 ├── logs/                    # rotating log files (when `octop service start` writes a logfile)
 └── octop.log                # default foreground log path
@@ -104,6 +105,7 @@ on each start. Schema (`OctopConfig` in `octop/config.py`):
   "cors_origins": [],
   "default_timezone": "Asia/Shanghai",
   "enable_dashboard": true,
+  "theme": "default",
   "enable_api_docs": false,
   "enable_lan_pairing": true,
   "require_setup_password": true,
@@ -162,6 +164,11 @@ Notes:
   impose their own body-size limit (for example nginx
   `client_max_body_size`). Agent workspace file upload, plugin ZIPs,
   and backup archives use separate limits and are not this setting.
+- `theme` selects the frontend served at `/` and by the desktop app.
+  `default` is the dashboard shipped with Octop. Custom themes live in
+  `~/.octop/themes/<id>/`. A missing or incompatible id is kept and `/`
+  returns an error page; it does not fall back to `default`. Dashboard
+  **Application Settings → Themes** is the admin UI. See [docs/themes.md](themes.md).
 - `plugins.<id>.enabled` is the **global** plugin switch (Dashboard Admin →
   Plugins). Bundled plugins are copied into `~/.octop/plugins/` on init and
   server start with `enabled: false`. `bundled_plugins_seeded` lists ids
@@ -174,7 +181,7 @@ Each variable, when set, takes precedence over the matching key in
 
 | Variable | Type | Default | Effect |
 |----------|------|---------|--------|
-| `OCTOP_HOME` | path | `~/.octop` | Install root (DB, secrets, workspaces, plugins) |
+| `OCTOP_HOME` | path | `~/.octop` | Install root (DB, secrets, workspaces, plugins, themes) |
 | `OCTOP_BIND_HOST` | string | `127.0.0.1` | Listen address (use `0.0.0.0` for LAN access) |
 | `OCTOP_PORT` | int | `8088` | Listen port (`0`–`65535`; `0` asks the OS for a free port) |
 | `OCTOP_LOG_LEVEL` | string | `info` | One of `debug` `info` `warning` `error` |
@@ -193,6 +200,7 @@ Each variable, when set, takes precedence over the matching key in
 | `OCTOP_DEFAULT_TIMEZONE` | IANA tz | `Asia/Shanghai` | Default timezone for display, scheduling, and harness (`cron_timezone` / `OCTOP_CRON_TIMEZONE` still accepted) |
 | `OCTOP_CORS_ORIGINS` | comma-sep list | empty | Permitted CORS origins for the dashboard / external callers |
 | `OCTOP_ENABLE_DASHBOARD` | bool | `true` | Serve the built React SPA at `/` |
+| `OCTOP_THEME` | string | unset | Override `config.json` `theme` for this process. Unset leaves the file value |
 | `OCTOP_ENABLE_API_DOCS` | bool | `false` | Expose Scalar API docs at `/api/docs` |
 | `OCTOP_ENABLE_LAN_PAIRING` | bool | `true` | mDNS discovery + LAN pairing requests for iTabby phones (needs a LAN bind) |
 | `OCTOP_REQUIRE_SETUP_PASSWORD` | bool | `true` | Require wizard password during initial setup |

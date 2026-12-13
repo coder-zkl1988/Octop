@@ -172,7 +172,12 @@ export default function PersonalizationPage() {
     );
   }
 
-  if (!loading && ownedAgents.length === 0 && !mcpAccessActive) {
+  if (
+    !loading &&
+    ownedAgents.length === 0 &&
+    !mcpAccessActive &&
+    activeTab !== "memory"
+  ) {
     return (
       <PageShell
         title={pageTitle}

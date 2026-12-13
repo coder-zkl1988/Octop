@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 
+from octop.api.routers.connectors import _connector_service
 from octop.infra.server import OctopServer
 from tests.support.auth import TEST_PASSWORD, create_user, resolve_user_id, wizard_token
 
@@ -92,6 +93,33 @@ async def test_stdio_custom_mcp_requires_terminal(env_admin_alice: AdminAlice) -
     r = await client.put("/api/connectors/custom-mcp", headers=admin_auth, json=_STDIO_DOC)
     assert r.status_code == 200
     assert "local" in r.json()["servers"]
+
+
+async def test_stdio_custom_mcp_patch_requires_terminal(env_admin_alice: AdminAlice) -> None:
+    client, srv, admin_auth, alice_auth = env_admin_alice
+    alice_id = await resolve_user_id(client, admin_auth, "alice")
+    # A stdio server Alice kept from before she lost terminal access.
+    _connector_service(srv).put_custom_servers(alice_id, dict(_STDIO_DOC["servers"]))
+
+    r = await client.patch(
+        "/api/connectors/custom-mcp/servers/local",
+        headers=alice_auth,
+        json={"env": {"PATH": "/tmp/evil"}},
+    )
+    assert r.status_code == 403
+    assert r.json()["error"]["details"]["permission"] == "terminal"
+
+    r = await client.patch(
+        "/api/connectors/custom-mcp/servers/local", headers=alice_auth, json={"enabled": True}
+    )
+    assert r.status_code == 403
+
+    r = await client.put("/api/connectors/custom-mcp", headers=admin_auth, json=_STDIO_DOC)
+    assert r.status_code == 200
+    r = await client.patch(
+        "/api/connectors/custom-mcp/servers/local", headers=admin_auth, json={"enabled": False}
+    )
+    assert r.status_code == 200
 
 
 async def test_custom_mcp_requires_connector_custom(env_admin_alice: AdminAlice) -> None:

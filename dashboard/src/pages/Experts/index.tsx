@@ -582,6 +582,14 @@ export default function ExpertsPage() {
               </span>
             </button>
             <button
+              className={styles.toolbarBtn}
+              type="button"
+              onClick={openExpertMarket}
+            >
+              <Store size={14} />
+              {t("experts.addFromMarket")}
+            </button>
+            <button
               className={styles.toolbarBtnPrimary}
               type="button"
               disabled={defaultCreating}
@@ -589,9 +597,6 @@ export default function ExpertsPage() {
             >
               <Plus size={14} />
               {t("experts.newExpert")}
-            </button>
-            <button className={styles.toolbarBtn} onClick={openExpertMarket}>
-              {t("experts.addFromMarket")}
             </button>
           </div>
         </div>
@@ -727,10 +732,11 @@ export default function ExpertsPage() {
             {toolbarSearch}
             {refreshButton}
             <button
-              className={styles.toolbarBtn}
+              className={styles.toolbarBtnPrimary}
               type="button"
               onClick={() => setTeamDrawer({ mode: "create" })}
             >
+              <Plus size={14} />
               {t("experts.teams.create")}
             </button>
           </div>
@@ -898,23 +904,17 @@ export default function ExpertsPage() {
           items={[
             {
               key: "my",
-              label: (
-                <TabLabel icon={GraduationCap}>
-                  {t("experts.myExperts")}
-                </TabLabel>
-              ),
+              label: <TabLabel>{t("experts.myExperts")}</TabLabel>,
               children: myExpertsContent,
             },
             {
               key: "teams",
-              label: <TabLabel icon={Users}>{t("experts.myTeams")}</TabLabel>,
+              label: <TabLabel>{t("experts.myTeams")}</TabLabel>,
               children: teamsContent,
             },
             {
               key: "market",
-              label: (
-                <TabLabel icon={Store}>{t("experts.expertMarket")}</TabLabel>
-              ),
+              label: <TabLabel>{t("experts.expertMarket")}</TabLabel>,
               children: marketContent,
             },
           ]}

@@ -254,7 +254,7 @@ async def test_agent_tool_runs_task_on_connected_phone(env: Env) -> None:
 
 async def test_model_choice_reaches_phone_and_proxy_forwards(env: Env) -> None:
     client, _srv, auth = env
-    await seed_openai_provider(client, auth, api_key="sk-server")
+    await seed_openai_provider(client, auth, api_key="sk-server", vision=True)
     token = await _pair(client, auth)
     app = client._octop_app  # type: ignore[attr-defined]
     phone, _connected = await _phone_connect(app, token)

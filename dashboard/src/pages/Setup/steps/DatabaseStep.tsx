@@ -7,8 +7,8 @@ import {
   Typography,
   InputNumber,
   Space,
-  Modal,
 } from "antd";
+import { showConfirmModal } from "@/utils/confirmModal";
 import { Database, ChevronDown, ChevronUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -98,7 +98,7 @@ export default function DatabaseStep({
         settled = true;
         resolve(value);
       };
-      Modal.confirm({
+      showConfirmModal({
         title: t("wizard.database.adoptTitle"),
         content: t("wizard.database.adoptBody", { count }),
         okText: t("wizard.database.adoptOk"),

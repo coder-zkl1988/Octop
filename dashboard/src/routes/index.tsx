@@ -1,3 +1,4 @@
+import { legacyCarePaths, memoryPaths } from "./memoryPaths";
 import { lazy } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
@@ -28,7 +29,6 @@ const AdvancedSettingsPage = lazy(
   () => import("../pages/Settings/AdvancedSettings"),
 );
 const AdminStoragePage = lazy(() => import("../pages/Admin/Storage"));
-const AdminMemoryPage = lazy(() => import("../pages/Admin/Memory"));
 const AdminPluginsPage = lazy(() => import("../pages/Admin/Plugins"));
 const AgentConfigPage = lazy(() => import("../pages/Agent/Config"));
 const LocalSettingsPage = lazy(() => import("../pages/Settings/LocalSettings"));
@@ -43,9 +43,18 @@ const PluginAppPage = lazy(() => import("../pages/PluginApps"));
 const PwaDebugPage = lazy(() => import("../pages/PwaDebug"));
 const NotFoundPage = lazy(() => import("../components/NotFoundPage"));
 
-function RedirectPreserveSearch({ to }: { to: string }) {
+function RedirectPreserveSearch({ to, hash }: { to: string; hash?: string }) {
   const location = useLocation();
-  return <Navigate to={`${to}${location.search}${location.hash}`} replace />;
+  return (
+    <Navigate
+      to={{
+        pathname: to,
+        search: location.search,
+        hash: hash ?? location.hash,
+      }}
+      replace
+    />
+  );
 }
 
 export interface RouteConfig {
@@ -106,7 +115,7 @@ export const pathToKey: Record<string, string> = {
   "/admin/models": "models",
   // Admin
   "/admin/users": "admin-users",
-  "/admin/memory": "admin-memory",
+  "/admin/memory": "personalization",
   "/admin/backend": "admin-storage",
   "/admin/plugins": "admin-plugins",
   "/admin/advanced": "admin-advanced",
@@ -182,6 +191,22 @@ export const routeConfigs: RouteConfig[] = [
   {
     path: "/personalization/acp",
     element: <RedirectPreserveSearch to="/acp" />,
+  },
+  {
+    path: legacyCarePaths.care,
+    element: <RedirectPreserveSearch to={memoryPaths.care} />,
+  },
+  {
+    path: legacyCarePaths.proactive,
+    element: <RedirectPreserveSearch to={memoryPaths.care} hash="#schedule" />,
+  },
+  {
+    path: legacyCarePaths.libraryEpisodes,
+    element: <RedirectPreserveSearch to={memoryPaths.episodes} />,
+  },
+  {
+    path: legacyCarePaths.episodes,
+    element: <RedirectPreserveSearch to={memoryPaths.episodes} />,
   },
   { path: "/personalization/*", element: <PersonalizationPage /> },
   {
@@ -279,7 +304,10 @@ export const routeConfigs: RouteConfig[] = [
     element: <Navigate to="/admin/models" replace />,
   },
   { path: "/models", element: <Navigate to="/admin/models" replace /> },
-  { path: "/admin/memory", element: <AdminMemoryPage /> },
+  {
+    path: "/admin/memory",
+    element: <RedirectPreserveSearch to={memoryPaths.global} />,
+  },
   { path: "/admin/backend", element: <AdminStoragePage /> },
   {
     path: "/admin/audit",

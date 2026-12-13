@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import signal
 import sys
 import threading
-from collections.abc import Iterator
-from contextlib import contextmanager, suppress
-from types import FrameType
+from collections.abc import Callable, Iterator
+from contextlib import suppress
 from typing import Any
 
-from octop.infra.desktop import desktop_shell_enabled
+from octop.infra.desktop import desktop_shell_enabled, shell_shutdown_stdin_enabled
 from octop.infra.server import OctopServer
 from octop.infra.utils.accept_errors import coalesce_accept_errors
 
@@ -26,6 +26,11 @@ logger = logging.getLogger(__name__)
 # application heartbeat still detects a half-open link.
 _WS_PING_INTERVAL = 20.0
 _WS_PING_TIMEOUT: float | None = None
+
+# Must be strictly below launchd's default 20s ExitTimeOut so in-process
+# `launchctl kickstart -k` restarts still unwind `await srv.stop()` cleanly
+# even while chat SSE streams remain connected (#3300).
+_UVICORN_GRACEFUL_SHUTDOWN_TIMEOUT = 10
 
 
 def _ensure_linux_bubblewrap() -> None:
@@ -68,49 +73,78 @@ async def _serve(server: Any) -> None:
     await server.serve()
 
 
-_EXIT_SIGNALS: tuple[int, ...] = tuple(
-    sig
-    for sig in (
-        getattr(signal, "SIGINT", None),
-        getattr(signal, "SIGTERM", None),
-        getattr(signal, "SIGBREAK", None),
+def _build_uvicorn_server(
+    uvicorn_mod: Any,
+    config: Any,
+    on_signal: Callable[[], None] | None = None,
+) -> Any:
+    """Return a ``uvicorn.Server`` that exits cleanly without re-raising SIGTERM."""
+    base = uvicorn_mod.Server
+    if not hasattr(base, "capture_signals"):
+        return base(config)
+
+    import uvicorn.server as uvicorn_server_mod
+
+    handled_signals = getattr(
+        uvicorn_server_mod, "HANDLED_SIGNALS", (signal.SIGINT, signal.SIGTERM)
     )
-    if sig is not None
-)
+
+    class _CleanExitServer(base):  # type: ignore[misc, valid-type]
+        @contextlib.contextmanager
+        def capture_signals(self) -> Iterator[None]:
+            # Signals can only be listened to from the main thread.
+            if threading.current_thread() is not threading.main_thread():
+                yield
+                return
+            original_handlers = {
+                sig: signal.signal(sig, self.handle_exit) for sig in handled_signals
+            }
+            try:
+                yield
+            finally:
+                for sig, handler in original_handlers.items():
+                    signal.signal(sig, handler)
+            # Do not re-raise captured signals: launch.py still needs to run
+            # ``srv.stop()`` and return exit code 0 to the desktop shell.
+
+        def handle_exit(self, sig: int, frame: Any) -> None:
+            super().handle_exit(sig, frame)
+            if on_signal is not None:
+                on_signal()
+
+    return _CleanExitServer(config)
 
 
-@contextmanager
-def _shutdown_on_signals(servers: list[Any]) -> Iterator[None]:
-    """Route SIGINT / SIGTERM to every uvicorn server and let ``run_foreground`` finish.
+def _start_stdin_shutdown_watcher(
+    loop: asyncio.AbstractEventLoop,
+    on_eof: Callable[[], None],
+) -> threading.Event | None:
+    """Request graceful shutdown when the parent shell closes stdin (EOF)."""
+    if not shell_shutdown_stdin_enabled():
+        return None
+    stdin = sys.stdin
+    if stdin is None or getattr(stdin, "closed", False):
+        return None
+    buf = getattr(stdin, "buffer", None)
+    if buf is None:
+        return None
 
-    ``uvicorn.Server.capture_signals`` re-raises the captured signal once
-    ``serve()`` returns. For SIGTERM the restored handler is ``SIG_DFL``, which
-    killed the process before ``OctopServer.stop()`` ran — every systemd /
-    Docker stop skipped the DB close, harness drain, and cron/gateway shutdown.
-    The servers here skip uvicorn's capture; this handler asks all of them to
-    exit (a second signal forces it) and restores the old handlers afterwards.
-    """
-    if threading.current_thread() is not threading.main_thread():
-        yield
-        return
+    stop_event = threading.Event()
 
-    def handle_exit(sig: int, frame: FrameType | None) -> None:
-        del sig, frame
-        for server in servers:
-            if server.should_exit:
-                server.force_exit = True
-            server.should_exit = True
+    def _watch() -> None:
+        while not stop_event.is_set():
+            try:
+                chunk = buf.read(1)
+            except (OSError, ValueError):
+                break
+            if chunk == b"":
+                break
+        if not stop_event.is_set():
+            with suppress(RuntimeError):
+                loop.call_soon_threadsafe(on_eof)
 
-    previous: dict[int, Any] = {}
-    for sig in _EXIT_SIGNALS:
-        with suppress(OSError, ValueError):
-            previous[sig] = signal.signal(sig, handle_exit)
-    try:
-        yield
-    finally:
-        for sig, handler in previous.items():
-            with suppress(OSError, ValueError):
-                signal.signal(sig, handler)
+    threading.Thread(target=_watch, name="octop-stdin-shutdown", daemon=True).start()
+    return stop_event
 
 
 async def run_foreground(
@@ -165,18 +199,12 @@ async def run_foreground(
         )
         reload = False
 
-    class _Server(uvicorn.Server):
-        """uvicorn server whose signals are handled by ``_shutdown_on_signals``."""
-
-        @contextmanager
-        def capture_signals(self) -> Iterator[None]:
-            yield
-
-        def install_signal_handlers(self) -> None:  # uvicorn < 0.29
-            return None
-
     app = build_app(srv)
-    servers: list[uvicorn.Server] = []
+    servers: list[Any] = []
+
+    def _request_exit() -> None:
+        for server in servers:
+            server.should_exit = True
 
     if plan.dual_listeners:
         assert plan.https_port is not None
@@ -193,6 +221,7 @@ async def run_foreground(
             ws_max_size=BRIDGE_WS_MAX_BYTES,
             ws_ping_interval=_WS_PING_INTERVAL,
             ws_ping_timeout=_WS_PING_TIMEOUT,
+            timeout_graceful_shutdown=_UVICORN_GRACEFUL_SHUTDOWN_TIMEOUT,
         )
         companion = build_http_companion_app(https_port=plan.https_port)
         http_config = uvicorn.Config(
@@ -202,9 +231,10 @@ async def run_foreground(
             log_level=level,
             workers=1,
             reload=False,
+            timeout_graceful_shutdown=_UVICORN_GRACEFUL_SHUTDOWN_TIMEOUT,
         )
-        servers.append(_Server(https_config))
-        servers.append(_Server(http_config))
+        servers.append(_build_uvicorn_server(uvicorn, https_config, on_signal=_request_exit))
+        servers.append(_build_uvicorn_server(uvicorn, http_config, on_signal=_request_exit))
         logger.info(
             "Listening on https://%s:%s and http://%s:%s (ACME + redirect)",
             plan.bind_host,
@@ -227,8 +257,9 @@ async def run_foreground(
             ws_max_size=BRIDGE_WS_MAX_BYTES,
             ws_ping_interval=_WS_PING_INTERVAL,
             ws_ping_timeout=_WS_PING_TIMEOUT,
+            timeout_graceful_shutdown=_UVICORN_GRACEFUL_SHUTDOWN_TIMEOUT,
         )
-        servers.append(_Server(single_config))
+        servers.append(_build_uvicorn_server(uvicorn, single_config, on_signal=_request_exit))
 
     from octop.infra.agents.memory.slim_control import MemorySlimControl
     from octop.infra.control.mobile.companion.discovery import start_lan_advertiser
@@ -263,13 +294,15 @@ async def run_foreground(
     srv.enterprise_lan_presence = enterprise_presence
     memory_control = MemorySlimControl(srv)
     with coalesce_accept_errors(asyncio.get_running_loop()):
+        stdin_stop = _start_stdin_shutdown_watcher(asyncio.get_running_loop(), _request_exit)
         try:
             await memory_control.start()
             if enterprise_presence is not None:
                 await enterprise_presence.start()
-            with _shutdown_on_signals(servers):
-                await asyncio.gather(*(_serve(s) for s in servers))
+            await asyncio.gather(*(_serve(s) for s in servers))
         finally:
+            if stdin_stop is not None:
+                stdin_stop.set()
             await memory_control.close()
             if enterprise_presence is not None:
                 await enterprise_presence.stop()

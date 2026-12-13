@@ -28,6 +28,7 @@ test("buildSidecarEnv leaves the access token TTL to the server", () => {
 test("buildSidecarEnv pins the selected listen address and port", () => {
   const built = env({ OCTOP_BIND_HOST: "127.0.0.1" });
   assert.equal(built.OCTOP_DESKTOP_SHELL, "1");
+  assert.equal(built.OCTOP_SHELL_SHUTDOWN_STDIN, "1");
   assert.equal(built.OCTOP_HOME, "/tmp/home");
   // Built with node:path, so the separator follows the host.
   assert.equal(built.OCTOP_GREEN_PACKAGES, join("/tmp/portable", "packages"));

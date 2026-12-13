@@ -364,6 +364,8 @@ class OctopServer:
         self.instance_id = uuid.uuid4().hex
         self._serve_background = True
         self._started_extensions: tuple[str, ...] = ()
+        self.cluster_active_theme: str | None = None
+        self._theme_sync_task: asyncio.Task[None] | None = None
         self._sso_service: SsoService | None = None
         self._ldap_service: LdapAuthService | None = None
         self._ldap_bind_throttle: LdapBindThrottle | None = None
@@ -513,9 +515,11 @@ class OctopServer:
         try:
             run_migrations(db)
             self.services = build_shared_services(db=db, paths=self.paths, config=config)
+            from octop.infra.agents.settings.search import sync_search_settings_env  # noqa: PLC0415
             from octop.infra.auth.captcha import boot_from_services  # noqa: PLC0415
 
             boot_from_services(self.services.settings_repo, self.services.secret_repo)
+            sync_search_settings_env(self.services.settings_repo)
             self._ensure_jwt_secret()
             await self._boot_runtime(config)
         except Exception:
@@ -656,6 +660,7 @@ class OctopServer:
         registry.set_cron_manager(cron_mgr)
         companion_hub = self._build_companion_hub()
         registry.set_companion_hub(companion_hub)
+        registry.set_on_agent_started(gateway.retry_install_welcomes)
         registry.set_team_processor(gateway.processor.teams)
         hitl_session_store = gateway.processor.hitl_coordinator.session_policies
         hitl_session_store.replace_repo(self.services.repos.thread_repo)
@@ -666,6 +671,7 @@ class OctopServer:
             care_push_repo=self.services.repos.care_push_repo,
             agent_manager=registry,
             thread_message_repo=self.services.repos.thread_message_repo,
+            usage_repo=self.services.repos.usage_repo,
             timezone=config.default_timezone,
         )
         proactive_scheduler = ProactiveCareScheduler(
@@ -783,6 +789,50 @@ class OctopServer:
         from octop.infra.extensions import run_startup_hooks  # noqa: PLC0415
 
         self._started_extensions = await run_startup_hooks(self)
+        self._start_theme_sync_loop()
+
+    def _start_theme_sync_loop(self) -> None:
+        from octop.infra.theme_sync import (  # noqa: PLC0415
+            SYNC_INTERVAL_SECONDS,
+            is_cluster_theme_sync_enabled,
+            sync_themes_from_db,
+        )
+
+        if not is_cluster_theme_sync_enabled(self) or self.services is None:
+            return
+        services = self.services
+        with suppress(Exception):
+            synced = sync_themes_from_db(
+                services.repos.control_file_repo,
+                services.settings_repo,
+                self.paths.themes_dir,
+                self.paths.config,
+            )
+            if synced is not None:
+                self.cluster_active_theme = synced
+        if not self._serve_background:
+            return
+
+        async def _loop() -> None:
+            while True:
+                await asyncio.sleep(SYNC_INTERVAL_SECONDS)
+                if self.services is None:
+                    return
+                with suppress(Exception):
+                    synced = await asyncio.to_thread(
+                        sync_themes_from_db,
+                        self.services.repos.control_file_repo,
+                        self.services.settings_repo,
+                        self.paths.themes_dir,
+                        self.paths.config,
+                    )
+                    if synced is not None:
+                        self.cluster_active_theme = synced
+
+        prev = getattr(self, "_theme_sync_task", None)
+        if prev is not None and not prev.done():
+            prev.cancel()
+        self._theme_sync_task = asyncio.create_task(_loop(), name="cluster-theme-sync")
 
     def _build_companion_hub(self) -> CompanionHub:
         from octop.infra.control.mobile.companion import vlm  # noqa: PLC0415
@@ -905,6 +955,10 @@ class OctopServer:
             cloud_task = getattr(self, "_cloud_files_task", None)
             if cloud_task is not None:
                 cloud_task.cancel()
+            theme_task = getattr(self, "_theme_sync_task", None)
+            if theme_task is not None and not theme_task.done():
+                theme_task.cancel()
+            self._theme_sync_task = None
             started, self._started_extensions = self._started_extensions, ()
             if started:
                 from octop.infra.extensions import run_shutdown_hooks  # noqa: PLC0415

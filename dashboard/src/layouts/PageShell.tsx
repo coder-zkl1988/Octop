@@ -57,6 +57,15 @@ interface PageShellProps {
    * (iSpace settings / list pages).
    */
   bare?: boolean;
+  /**
+   * Override the visual gap between the title row and the content below it
+   * (default 24px; 12px when agentScoped). Tab shells default this to 8px.
+   */
+  titleGap?: number;
+  /**
+   * Override total bottom breathing room when explicitly requested.
+   */
+  bottomGap?: number;
   children: React.ReactNode;
 }
 
@@ -120,6 +129,8 @@ function PageShell({
   hideManaged,
   fill,
   bare,
+  titleGap,
+  bottomGap,
   children,
 }: PageShellProps) {
   const { t } = useTranslation();
@@ -133,6 +144,7 @@ function PageShell({
   const outerPadTop = isMobile ? 12 : 28;
   const outerPadEnd = isMobile ? 12 : 48;
   const contentPad = bare ? 0 : isMobile ? 12 : 20;
+  const hasBottomGap = bottomGap !== undefined;
   /** Fill layout, or mobile path-tabs that must stay pinned above the body. */
   const pinBody = Boolean(fill || (isMobile && pathTabs));
   /**
@@ -143,7 +155,9 @@ function PageShell({
    * outside the card.
    */
   const safeBottom = "env(safe-area-inset-bottom, 0px)";
-  const outerPadBottom = pinBody
+  const outerPadBottom = hasBottomGap
+    ? "0px"
+    : pinBody
     ? `calc(${outerPadEnd}px + ${safeBottom})`
     : `${outerPadEnd}px`;
 
@@ -199,7 +213,11 @@ function PageShell({
           justifyContent: "space-between",
           gap: 12,
           flexShrink: 0,
-          marginBottom: underline ? 20 : agentScoped && !inlinePicker ? 12 : 24,
+          marginBottom: underline
+            ? 20
+            : agentScoped && !inlinePicker
+            ? 12
+            : titleGap ?? 24,
           paddingRight: titleRowEndPadding(outerPad),
         }}
       >
@@ -271,7 +289,11 @@ function PageShell({
         style={{
           flex: 1,
           padding: contentPad,
-          paddingBottom: pinBody
+          paddingBottom: hasBottomGap
+            ? pinBody
+              ? `${bottomGap}px`
+              : `calc(${bottomGap}px + ${safeBottom})`
+            : pinBody
             ? contentPad
             : `calc(${contentPad}px + ${safeBottom})`,
           // Mobile: never create a page-level horizontal scrollbar; wide
@@ -306,10 +328,10 @@ type TabbedShellProps = Omit<PageShellProps, "fill" | "children"> & {
 };
 
 /** Ant Design Tabs: pin nav, scroll only the active pane (desktop). */
-function PageShellFillTabs({ children, ...shell }: TabbedShellProps) {
+function PageShellFillTabs({ children, titleGap, ...shell }: TabbedShellProps) {
   const isMobile = useIsMobile();
   return (
-    <PageShell {...shell} fill={!isMobile}>
+    <PageShell {...shell} titleGap={titleGap ?? 8} fill={!isMobile}>
       <div className={styles.fillTabs}>{children}</div>
     </PageShell>
   );
@@ -321,10 +343,15 @@ type PageShellTabbedProps = TabbedShellProps & {
 };
 
 /** Custom tab bar + scrollable body (desktop pins the bar). */
-function PageShellTabbed({ tabBar, children, ...shell }: PageShellTabbedProps) {
+function PageShellTabbed({
+  tabBar,
+  children,
+  titleGap,
+  ...shell
+}: PageShellTabbedProps) {
   const isMobile = useIsMobile();
   return (
-    <PageShell {...shell} fill={!isMobile}>
+    <PageShell {...shell} titleGap={titleGap ?? 8} fill={!isMobile}>
       <div className={styles.tabbed}>
         {tabBar}
         <div className={styles.tabbedBody}>{children}</div>

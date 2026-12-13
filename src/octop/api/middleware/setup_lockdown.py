@@ -20,7 +20,6 @@ _OPEN_PREFIXES = (
     "/api/setup/",
     "/api/auth/enterprise/",
     "/api/enterprise/",
-    "/api/health/",
 )
 
 _LOCAL_LOGIN_PATHS = frozenset(
@@ -67,7 +66,7 @@ def install(app: Any, server: Any) -> None:
                     content=error.to_envelope(locale=resolve_request_locale(request)),
                 )
             return await call_next(request)
-        open_exact = ["/api/health"]
+        open_exact = ["/api/health", "/api/health/"]
         if cfg and cfg.enable_api_docs:
             open_exact.extend(("/api/docs", "/api/openapi.json"))
         if path in open_exact or any(path.startswith(p) for p in _OPEN_PREFIXES):

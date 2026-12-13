@@ -1,5 +1,15 @@
 import { useState, useEffect, useMemo } from "react";
-import { Button, Card, Empty, Form, Input, Select, Spin, Alert } from "antd";
+import {
+  Button,
+  Card,
+  Empty,
+  Form,
+  Input,
+  Segmented,
+  Select,
+  Spin,
+  Alert,
+} from "antd";
 import { AlertTriangle, Plus, RefreshCw, Search } from "lucide-react";
 import type { CronJobSpecOutput } from "../../../api/types";
 import { useTranslation } from "react-i18next";
@@ -12,6 +22,7 @@ import {
   ExecuteNowModal,
   JobDrawer,
   JobDetailDrawer,
+  RunHistoryDrawer,
   useCronJobs,
 } from "./components";
 import { ALL_EXPERTS, jobAgentId } from "./useCronJobs";
@@ -23,7 +34,7 @@ import { OctopEmptyMascot } from "../../../components/EmptyState";
 import { ResizableTable } from "../../../components/ResizableTable";
 import PageShell from "../../../layouts/PageShell";
 import { useAgent } from "../../../context/AgentContext";
-import { ownedExperts, ownedSoloExperts } from "../../../utils/sharedExpert";
+import { ownedExperts } from "../../../utils/sharedExpert";
 import { taskExampleColumns } from "./taskExamples";
 import { useTaskExamples } from "./useTaskExamples";
 import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
@@ -35,6 +46,7 @@ import {
 import styles from "./index.module.less";
 
 type CronJob = CronJobSpecOutput;
+type TaskTypeFilter = "all" | "agent" | "text" | "script";
 
 interface CronJobsEmptyStateProps {
   onCreate: () => void;
@@ -95,13 +107,14 @@ function CronJobsPage() {
   const navigate = useNavigate();
   const { agents, activeAgentId } = useAgent();
   const [scope, setScope] = useState<string>(ALL_EXPERTS);
-  const soloExperts = ownedSoloExperts(agents);
+  const manageableExperts = ownedExperts(agents);
   const isAll = scope === ALL_EXPERTS;
   // Where 创建定时任务 lands in 全部专家: the current expert when it is one of
   // mine, otherwise my first expert. The drawer lets the user change it.
   const defaultTarget = isAll
-    ? soloExperts.find((agent) => agent.agent_id === activeAgentId)?.agent_id ??
-      soloExperts[0]?.agent_id ??
+    ? manageableExperts.find((agent) => agent.agent_id === activeAgentId)
+        ?.agent_id ??
+      manageableExperts[0]?.agent_id ??
       null
     : scope;
   const [drawerAgentId, setDrawerAgentId] = useState<string | null>(null);
@@ -140,10 +153,12 @@ function CronJobsPage() {
   // Detail drawer state
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [detailJob, setDetailJob] = useState<CronJob | null>(null);
+  const [runsJob, setRunsJob] = useState<CronJob | null>(null);
 
   // Execute-now confirmation
   const [executingJob, setExecutingJob] = useState<CronJob | null>(null);
   const [executing, setExecuting] = useState(false);
+  const [taskTypeFilter, setTaskTypeFilter] = useState<TaskTypeFilter>("all");
 
   // Close transient UI when switching experts — avoid dangling drawers
   // tied to the previous agent's jobs.
@@ -152,7 +167,9 @@ function CronJobsPage() {
     setEditingJob(null);
     setDetailDrawerOpen(false);
     setDetailJob(null);
+    setRunsJob(null);
     setExecutingJob(null);
+    setTaskTypeFilter("all");
   }, [scope]);
 
   // A picked expert that is no longer mine falls back to 全部专家.
@@ -293,6 +310,7 @@ function CronJobsPage() {
     onDetail: handleDetail,
     onToggleEnabled: handleToggleEnabled,
     onExecuteNow: handleExecuteNow,
+    onOpenRuns: setRunsJob,
     onEdit: handleEdit,
     onDelete: handleDelete,
     t,
@@ -318,6 +336,13 @@ function CronJobsPage() {
     return jobs.filter((job) => {
       if (statusFilter === "enabled" && !job.enabled) return false;
       if (statusFilter === "disabled" && job.enabled) return false;
+      if (taskTypeFilter !== "all") {
+        const normalized =
+          job.task_type === "text" || job.task_type === "script"
+            ? job.task_type
+            : "agent";
+        if (normalized !== taskTypeFilter) return false;
+      }
       if (!needle) return true;
       if ((job.name || job.id).toLowerCase().includes(needle)) return true;
       return (
@@ -325,7 +350,15 @@ function CronJobsPage() {
         extractPromptFromJob(job).toLowerCase().includes(needle)
       );
     });
-  }, [enterpriseShell, jobs, query, statusFilter]);
+  }, [enterpriseShell, jobs, query, statusFilter, taskTypeFilter]);
+  const drawerAgent = drawerAgentId
+    ? agents.find((agent) => agent.agent_id === drawerAgentId)
+    : undefined;
+  const drawerScriptSupported =
+    drawerAgent?.script_cron_supported ??
+    (drawerAgent?.kind !== "managed" && drawerAgent?.kind !== "team");
+  const runsAgentId =
+    (runsJob ? jobAgentId(runsJob) : null) ?? (isAll ? activeAgentId : scope);
   const failedNotes = jobs.flatMap((job) => {
     const meta = (job.meta as Record<string, unknown> | undefined) ?? {};
     const error = meta.octop_last_error;
@@ -334,7 +367,7 @@ function CronJobsPage() {
       : [];
   });
   const subtitle = t("cronJobs.subtitleTz", { tz: cronTimezone });
-  const expertOptions = soloExperts.map((agent) => ({
+  const expertOptions = manageableExperts.map((agent) => ({
     value: agent.agent_id,
     label: agent.name,
   }));
@@ -438,6 +471,7 @@ function CronJobsPage() {
           editingJob={editingJob}
           activeAgentId={drawerAgentId}
           expertPicker={drawerExpertPicker}
+          scriptSupported={drawerScriptSupported}
           cronTimezone={cronTimezone}
           form={form}
           onClose={handleDrawerClose}
@@ -449,6 +483,15 @@ function CronJobsPage() {
           job={detailJob}
           timeZone={cronTimezone}
           onClose={handleDetailClose}
+          onOpenRuns={setRunsJob}
+        />
+
+        <RunHistoryDrawer
+          open={runsJob !== null}
+          job={runsJob}
+          agentId={runsAgentId}
+          timeZone={cronTimezone}
+          onClose={() => setRunsJob(null)}
         />
 
         <ExecuteNowModal
@@ -529,6 +572,17 @@ function CronJobsPage() {
                 {label}
               </button>
             ))}
+            <Segmented
+              size="small"
+              value={taskTypeFilter}
+              onChange={(v) => setTaskTypeFilter(v as TaskTypeFilter)}
+              options={[
+                { value: "all", label: t("cronJobs.filterTypeAll") },
+                { value: "agent", label: t("cronJobs.filterAgent") },
+                { value: "text", label: t("cronJobs.filterText") },
+                { value: "script", label: t("cronJobs.filterScript") },
+              ]}
+            />
             {contentBusy ? (
               <span className={styles.refreshHint}>
                 {listStale ? t("cronJobs.loadingJobs") : t("cronJobs.syncing")}
@@ -572,19 +626,29 @@ function CronJobsPage() {
             </div>
           ) : null}
           {isMobile ? (
-            <div className={styles.cardGrid}>
-              {visibleJobs.map((job) => (
-                <CronJobCard
-                  key={job.id}
-                  job={job}
-                  timeZone={cronTimezone}
-                  onToggleEnabled={handleToggleEnabled}
-                  onExecuteNow={handleExecuteNow}
-                  onEdit={handleEdit}
-                  onDelete={handleDelete}
+            visibleJobs.length === 0 ? (
+              <div className={styles.filterEmpty}>
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={t("cronJobs.noMatches")}
                 />
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className={styles.cardGrid}>
+                {visibleJobs.map((job) => (
+                  <CronJobCard
+                    key={job.id}
+                    job={job}
+                    timeZone={cronTimezone}
+                    onToggleEnabled={handleToggleEnabled}
+                    onExecuteNow={handleExecuteNow}
+                    onOpenRuns={setRunsJob}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </div>
+            )
           ) : (
             <ResizableTable
               className={styles.cronTable}
@@ -628,6 +692,7 @@ function CronJobsPage() {
         editingJob={editingJob}
         activeAgentId={drawerAgentId}
         expertPicker={drawerExpertPicker}
+        scriptSupported={drawerScriptSupported}
         cronTimezone={cronTimezone}
         form={form}
         onClose={handleDrawerClose}
@@ -639,6 +704,15 @@ function CronJobsPage() {
         job={detailJob}
         timeZone={cronTimezone}
         onClose={handleDetailClose}
+        onOpenRuns={setRunsJob}
+      />
+
+      <RunHistoryDrawer
+        open={runsJob !== null}
+        job={runsJob}
+        agentId={runsAgentId}
+        timeZone={cronTimezone}
+        onClose={() => setRunsJob(null)}
       />
 
       <ExecuteNowModal

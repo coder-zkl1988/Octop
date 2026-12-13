@@ -44,6 +44,8 @@ html[data-enterprise-shell="tabby"]:not([data-theme="dark"]) {
   --fn-sidebar-item-active-bg: #e6e2d8;
   --fn-sidebar-item-active-text: #181715;
   --fn-sidebar-border: rgba(24, 23, 21, 0.07);
+  --fn-card-border-subtle: rgba(24, 23, 21, 0.06);
+  --fn-card-desc-text: var(--text-tertiary);
 }
 
 html[data-enterprise-shell="tabby"][data-theme="dark"] {
@@ -69,6 +71,8 @@ html[data-enterprise-shell="tabby"][data-theme="dark"] {
   --fn-sidebar-item-active-bg: #35312d;
   --fn-sidebar-item-active-text: #f3f1ef;
   --fn-sidebar-border: rgba(255, 255, 255, 0.07);
+  --fn-card-border-subtle: rgba(255, 255, 255, 0.08);
+  --fn-card-desc-text: var(--text-tertiary);
 }
 
 /* Pure white ground on enterprise shell pages */

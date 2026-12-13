@@ -305,13 +305,20 @@
     "WEBAUTHN_LOGIN_DISABLED": "Passkey sign-in on the login page is turned off. An administrator can enable it under App settings → Passkeys.",
     "GIT_NO_CHANGES": "There are no changes to commit.",
     "GIT_COMMIT_MESSAGE_INVALID": "The model did not return a usable commit message; please write one.",
-    "GIT_PUSH_DETACHED": "Cannot push while HEAD is detached."
+    "GIT_PUSH_DETACHED": "Cannot push while HEAD is detached.",
+    "CONNECTOR_MCP_MASKED_SECRET": "Server \"{{server}}\" field \"{{field}}\" looks like a masked placeholder. Provide the real value.",
+    "CONNECTOR_MCP_SECRET_REAUTH_REQUIRED": "Server \"{{server}}\" changed its transport, endpoint, or command; field \"{{field}}\" cannot reuse a masked secret. Provide the real value.",
+    "CONNECTOR_MCP_PATCH_TRANSPORT_MISMATCH": "Server \"{{server}}\": patching \"{{field}}\" is only supported for {{transport}} servers.",
+    "CONNECTOR_MCP_PATCH_KEY_EMPTY": "Server \"{{server}}\": \"{{field}}\" key cannot be empty.",
+    "CONNECTOR_MCP_PATCH_EMPTY": "Provide at least one field to update: enabled, default_open, shared, visibility, env, or headers.",
+    "KNOWLEDGE_PATH_INVALID": "Invalid path.",
+    "CRON_SCRIPT_BACKEND_UNSUPPORTED": "This expert's storage backend cannot run script scheduled tasks. Switch to a local shell or sandbox backend that supports command execution."
   },
   "nav": {
     "tokens": "Terminal access",
     "chat": "Conversation",
     "common": "Common",
-    "control": "Control",
+    "control": "Environment",
     "experts": "Experts",
     "tasks": "Automation",
     "connectors": "Connectors",
@@ -332,7 +339,7 @@
     "skills": "Skills",
     "agentConfig": "Configuration",
     "resources": "Resources",
-    "settings": "Settings",
+    "settings": "Control",
     "voice": "Voice",
     "observability": "Observability",
     "https": "HTTPS",
@@ -362,17 +369,17 @@
     "adminUsers": "User Management",
     "adminSso": "Single sign-on",
     "adminMemory": "Memory Settings",
-    "adminStorage": "Storage Management",
+    "adminStorage": "Storage & Sandboxes",
     "adminAudit": "Audit log",
     "adminAgents": "Agents",
     "adminAdvanced": "Application Settings",
     "security": "Security",
     "adminPlugins": "Plugin Management",
     "skillPackages": "Skill Packages",
-    "knowledgeBases": "Knowledge Bases",
+    "knowledgeBases": "Knowledge Graph",
     "remoteAndroid": "Remote Phone",
     "records": "Tasks",
-    "paneSettings": "Settings",
+    "paneSettings": "Control",
     "paneRecords": "Tasks",
     "customize": "Customize navigation",
     "customizeTitle": "Customize navigation",
@@ -395,7 +402,8 @@
     "dragToReorder": "Drag to reorder",
     "chatHistory": "Session list",
     "passkeys": "Passkeys",
-    "localSettings": "This device"
+    "localSettings": "This device",
+    "frontendThemes": "Themes"
   },
   "skillPackages": {
     "title": "Skill Packages",
@@ -417,7 +425,6 @@
     "iconUrlTooLong": "Icon URL is too long",
     "avatarUploadLater": "Package created. Avatar could not be uploaded — add it when editing the package.",
     "fromSkillHub": "Import from Market",
-    "fromSkillHubHint": "Import a SkillHub skillset as a new skill package.",
     "addAsPackage": "Add as package",
     "empty": "No skill packages yet",
     "emptyGuideTitle": "No skill packages yet",
@@ -482,11 +489,15 @@
     "copyPolicyLock": "Copy (console read-only)",
     "copyPolicyDeny": "No copying",
     "allowDownload": "Allow download",
-    "allowDownloadHint": "When off, other users who can view this package cannot export it as a ZIP. The creator and admins can still download it."
+    "allowDownloadHint": "When off, other users who can view this package cannot export it as a ZIP. The creator and admins can still download it.",
+    "myTab": "My skill packages",
+    "marketTab": "Skill package market",
+    "marketEmpty": "No skill packages in the market yet",
+    "marketTotal": "{{count}} skill package(s)"
   },
   "knowledgeBases": {
-    "title": "Knowledge Bases",
-    "subtitle": "Upload and index documents for retrieval in chat, and share them if needed",
+    "title": "Knowledge Graph",
+    "subtitle": "Manage document knowledge bases and expert memory maps for retrieval in chat or sharing",
     "featureTitle": "Enable Knowledge Bases",
     "advancedSettings": "Chunking and retrieval",
     "chunkSize": "Chunk size (characters)",
@@ -741,7 +752,7 @@
     "graphNotBuiltReader": "Entities and relations appear here once the owner of the knowledge base builds its graph.",
     "graphNeedsModel": "An administrator needs to choose an available chat model for the knowledge graph in knowledge-base settings first.",
     "graphBuild": "Build graph",
-    "graphRebuild": "Rebuild",
+    "graphRebuild": "Update graph",
     "graphBuildQueued": "Extracting entities and relations (documents queued: {{count}})",
     "graphBuildFailed": "Could not start building the graph",
     "graphDelete": "Delete graph",
@@ -753,13 +764,13 @@
     "graphDocuments": "Documents processed {{ready}}/{{total}}",
     "graphDocumentsFailed": "Failed documents: {{count}}",
     "graphBuildingNotice": "Extracting. Documents not finished yet: {{count}}. The graph refreshes on its own.",
-    "graphWaitingNotice": "Documents waiting for extraction: {{count}}. An administrator needs to choose an available chat model for the knowledge graph first, then rebuild.",
-    "graphPartialNotice": "Some passages could not be extracted (documents affected: {{count}}). Rebuild to try again.",
+    "graphWaitingNotice": "Documents waiting for extraction: {{count}}. An administrator needs to choose an available chat model for the knowledge graph first, then update the graph.",
+    "graphPartialNotice": "Some passages could not be extracted (documents affected: {{count}}). Update the graph to retry only those passages; passages already extracted are not sent to the model again.",
     "graphBuilding": "Extracting. Entities will appear shortly.",
     "graphEmpty": "No entities were found in the processed documents.",
     "graphNoMatch": "No entity name matches",
-    "graphSearch": "Search entity names, press Enter",
-    "graphSelectHint": "Click an entity to see its relations and where it comes from. Scroll to zoom, drag the background to pan.",
+    "graphSearch": "Search entity names",
+    "graphSelectHint": "Click an entity to see its relations and where it comes from. Scroll or pinch to zoom, drag the background to pan, drag an entity to move it, double-click to focus.",
     "graphRelations": "Relations ({{count}})",
     "graphNoRelations": "No relations were extracted for this entity",
     "graphPassages": "Source passages ({{count}})",
@@ -778,14 +789,46 @@
     },
     "graphSettingsTitle": "Knowledge graph",
     "graphSettingsDescription": "Optional. When enabled, owners can build an entity-relation graph for their knowledge bases, and retrieval follows the graph to add related passages and relations.",
-    "graphSettingsPrivacy": "Building a graph sends every document passage to the selected model and costs one model call per passage.",
+    "graphSettingsPrivacy": "Building a graph sends every document passage to the selected model and costs one model call per passage. Extracted passages are kept, so resuming an interrupted build or reindexing does not pay for them again.",
     "graphModelLabel": "Extraction model",
     "graphNoProviders": "No provider with a chat model is available",
     "graphNoModels": "This provider has no chat model available",
     "enable": "Enable",
     "featureEnabled": "Knowledge bases enabled",
     "featureDisabled": "Knowledge bases disabled",
-    "featureSaveFailed": "Failed to update knowledge base feature"
+    "featureSaveFailed": "Failed to update knowledge base feature",
+    "myBases": "My knowledge bases",
+    "myMemory": "My memory",
+    "totalBases": "{{count}} knowledge bases",
+    "searchPlaceholder": "Search knowledge bases",
+    "filterEmpty": "No matching knowledge bases",
+    "docsView": "Documents",
+    "graphView": "Knowledge graph",
+    "owner": "Owner",
+    "fileType": "File type",
+    "chunkExcerptEmpty": "No indexed slices yet",
+    "emptyFolderFiles": "No files in this folder",
+    "openFolder": "Open",
+    "graphRebuildHint": "Extracts only documents that are not in the graph yet or failed. Passages already extracted are not sent to the model again. To start over, delete the graph first.",
+    "graphBuildConfirm": "About {{count}} passages will be sent to the extraction model, one paid model call each. Start?",
+    "graphUpToDate": "The graph is up to date; no documents need extraction.",
+    "graphPassagesExtracted": "Passages extracted {{done}}/{{total}}",
+    "graphLegendShow": "Show {{type}}",
+    "graphLegendHide": "Hide {{type}}",
+    "graphCloseDetail": "Close details",
+    "graphLocate": "Show in graph",
+    "graphMentions": "Mentioned {{count}} times",
+    "graphHoverStats": "{{mentions}} mentions · {{degree}} links",
+    "graphResetLayout": "Reset layout",
+    "graphFitView": "Fit to canvas (0)",
+    "graphZoomOut": "Zoom out",
+    "graphZoomIn": "Zoom in",
+    "graphCanvasRole": "relation graph",
+    "providerMissingOption": "Provider {{id}} was deleted",
+    "providerMissingEmbedding": "The embedding provider was deleted ({{model}}). Choose another provider, or switch to local ONNX.",
+    "providerMissingOcr": "The OCR provider was deleted ({{model}}). Choose another provider, or turn OCR off.",
+    "providerMissingRerank": "The rerank provider was deleted ({{model}}). Choose another provider, or turn reranking off.",
+    "providerMissingGraph": "The extraction-model provider was deleted ({{model}}). Choose another provider, or turn the knowledge graph off."
   },
   "setupWizard": {
     "title": "Setup Wizard",
@@ -921,7 +964,11 @@
       "revokeTitle": "Revoke {{name}} Authorization",
       "revokeConfirm": "Are you sure you want to revoke the authorization for {{name}}? The API key will be deleted and you'll need to reconfigure it to use this search provider.",
       "revokeSuccess": "{{name}} authorization revoked successfully",
-      "revokeFailed": "Failed to revoke authorization"
+      "revokeFailed": "Failed to revoke authorization",
+      "kimiRegionLabel": "Region",
+      "kimiRegionCn": "China (api.moonshot.cn)",
+      "kimiRegionIntl": "International (api.moonshot.ai)",
+      "kimiRegionHint": "China and International API keys are isolated; select the region matching your Moonshot account."
     },
     "channel": {
       "title": "Configure Communication Channels",
@@ -1441,6 +1488,12 @@
       "later": "The expert was created; you can change its storage location later",
       "saved": "Storage location changed",
       "failed": "Could not change the storage location"
+    },
+    "chips": {
+      "workspace": "Workspace",
+      "subagents": "Subagents",
+      "skills": "Skills",
+      "startChat": "Start Chat"
     }
   },
   "subagents": {
@@ -1517,7 +1570,9 @@
       "specialized": "Specialized",
       "support": "Support",
       "testing": "Testing"
-    }
+    },
+    "idLabel": "ID",
+    "copyId": "Click to copy ID"
   },
   "agent_errors": {
     "no_models_configured": "No models are configured. Go to Admin → Model Management to add a provider, then enable this expert again.",
@@ -1539,7 +1594,8 @@
     "invalid_request": "This endpoint may reject the live-token field. Turn off “Show live token count in chat” and retry. If it still fails, check whether the model supports tool calling.",
     "model_call_failed": "The model call failed after several retries. Wait a moment and retry. If it keeps failing, check the model settings or switch models.",
     "model_call_failed_detail": "The model call failed: {{detail}}",
-    "path_outside_root": "The file path is outside this expert's storage root, so it cannot be read or written. Use a path under the storage root, or widen the storage root in expert settings (on Windows, set an explicit drive path such as D:/octop-data)."
+    "path_outside_root": "The file path is outside this expert's storage root, so it cannot be read or written. Use a path under the storage root, or widen the storage root in expert settings (on Windows, set an explicit drive path such as D:/octop-data).",
+    "tool_call_run_limit": "This turn exceeded its tool-call limit ({{count}}/{{limit}}). Open Configuration, raise Repeated calls in a row under Tool call limit (or turn the limit off), save, and reload the expert."
   },
   "chat": {
     "sharedExpert": {
@@ -1966,7 +2022,9 @@
         "allowToolsHint": "Allowed: {{tools}}",
         "allowToolsCount": "Allow {{count}} tools",
         "allowedTools": "Allowed tools",
-        "removeTool": "Stop allowing {{tool}}"
+        "removeTool": "Stop allowing {{tool}}",
+        "smart": "Smart approval",
+        "smartHint": "Judges which actions can run directly; everything else still asks."
       },
       "args": {
         "action": "Action",
@@ -2071,7 +2129,8 @@
       "answeredSummary": "Answered {{count}} question(s)",
       "dismissedSummary": "Closed {{count}} question(s)",
       "expand": "View",
-      "useCardForAttachments": "Attachments can't be sent while answering questions — use the card above, or answer with text."
+      "useCardForAttachments": "Attachments can't be sent while answering questions — use the card above, or answer with text.",
+      "openPrompt": "Type your preference below, or click \"You decide\" to continue with sensible defaults."
     },
     "modifiedFiles": "Modified files ({{count}})",
     "openBrowser": "View browser",
@@ -2094,7 +2153,7 @@
     "citationPreviewFailed": "Failed to open document preview",
     "citationDeepLinkFailed": "Could not find that knowledge document",
     "citationScrollTop": "Back to top",
-    "dockFileList": "File changes",
+    "dockFileList": "Artifacts",
     "dockAddTab": "Add panel",
     "expertSharedBadge": "Shared",
     "expertRemoteBadge": "Peer",
@@ -2169,7 +2228,15 @@
     "historyRetry": "Retry",
     "creatingSession": "Creating session…",
     "resizePopup": "Resize window",
-    "unreadMessages": "Unread messages"
+    "unreadMessages": "Unread messages",
+    "refreshSessions": "Refresh conversations",
+    "toolStopped": "Stopped",
+    "trajectoryResizeSplit": "Drag to resize the panes",
+    "weather": {
+      "sunny": "Sunny",
+      "rainy": "Rainy",
+      "cloudy": "Cloudy"
+    }
   },
   "tools": {
     "unknown": "Unknown tool",
@@ -2230,7 +2297,9 @@
     "generate_image": "Generate image",
     "generate_video": "Generate video",
     "bilibili_search_anime": "Search Bilibili anime",
-    "search_arxiv": "Search arXiv papers"
+    "search_arxiv": "Search arXiv papers",
+    "octop_api": "Call Octop API",
+    "generate_3d": "Generate 3D model"
   },
   "toolSettings": {
     "title": "Tool settings",
@@ -2270,7 +2339,8 @@
       "plugin": "Plugin tools"
     },
     "generate_image": "Generate image",
-    "generate_video": "Generate video"
+    "generate_video": "Generate video",
+    "generate_3d": "Generate 3D model"
   },
   "chatUsage": {
     "latestRun": "Latest run",
@@ -2292,7 +2362,8 @@
       "in_progress": "In progress",
       "completed": "Completed",
       "cancelled": "Cancelled"
-    }
+    },
+    "todoStopped": "Stopped"
   },
   "workspace": {
     "refreshHint": "Refreshes root only; subfolders load on expand",
@@ -2377,7 +2448,16 @@
     "dirTypeFolder": "Folder",
     "dirTypeFile": "File",
     "cannotMoveHere": "Cannot move here",
-    "protectedPath": "Built-in skills cannot be modified"
+    "protectedPath": "Built-in skills cannot be modified",
+    "model3dWebglUnavailable": "WebGL 3D rendering is unavailable in this environment — please download the model to view it locally",
+    "model3dTriangles": "tris",
+    "model3dOrbitHint": "Drag to rotate · Scroll to zoom · Right-drag to pan",
+    "model3dPauseAnim": "Pause animation",
+    "model3dPlayAnim": "Play animation",
+    "model3dAutoRotate": "Auto-rotate",
+    "model3dWireframe": "Wireframe",
+    "model3dGrid": "Reference grid",
+    "model3dResetView": "Reset view"
   },
   "git": {
     "title": "Git",
@@ -2457,7 +2537,10 @@
         "missingKey": "Signing key missing",
         "unsigned": "Unsigned"
       }
-    }
+    },
+    "turnReview": "View this turn's changes",
+    "rewindAction": "Undo this turn's changes",
+    "rewindNoChanges": "This turn has no files that can be rewound. Only files changed by the AI in this turn and untouched since can be restored."
   },
   "backup": {
     "storedTitle": "Backup files",
@@ -2544,16 +2627,16 @@
     "autoScheduled": "Scheduler: active",
     "autoNotScheduled": "Scheduler: inactive",
     "remoteTitle": "Backup destination",
-    "remoteDesc": "Choose where backups are stored. Remote destinations come from configured storage backends (Storage Management). Local disk is only a cache when a remote is selected.",
+    "remoteDesc": "Choose where backups are stored. Remote destinations come from configured storage backends (Storage & Sandboxes). Local disk is only a cache when a remote is selected.",
     "destinationLabel": "Destination",
     "destinationLocal": "Local disk",
     "destinationWebdav": "WebDAV",
     "destinationLocalHint": "Archives are kept under the local backups directory shown below.",
-    "destinationEmptyHint": "No remote backup storage yet. Add a WebDAV backend in Storage Management, then select it here.",
-    "destinationGoStorage": "Open Storage Management",
+    "destinationEmptyHint": "No remote backup storage yet. Add a WebDAV backend in Storage & Sandboxes, then select it here.",
+    "destinationGoStorage": "Open Storage & Sandboxes",
     "destinationMissing": "That storage backend is no longer available. Refresh and pick again.",
     "destinationConfigureWebdav": "Configure WebDAV",
-    "remoteNotConfigured": "WebDAV is not configured yet — add it in Storage Management.",
+    "remoteNotConfigured": "WebDAV is not configured yet — add it in Storage & Sandboxes.",
     "remoteEdit": "Edit WebDAV",
     "remoteEditTitle": "WebDAV destination",
     "remoteListButton": "Remote archives",
@@ -2820,12 +2903,14 @@
     "table": {
       "actions": "Actions",
       "enabled": "Enabled"
-    }
+    },
+    "idLabel": "ID",
+    "copyId": "Click to copy ID"
   },
   "cronJobs": {
     "title": "Cron Jobs",
     "description": "Configure and monitor scheduled tasks",
-    "createJob": "Create Job",
+    "createJob": "Create automation",
     "editJob": "Edit Job",
     "confirmDelete": "Confirm Delete",
     "deleteConfirm": "Are you sure you want to delete this Cron Job?",
@@ -2852,7 +2937,7 @@
     "loadingJobs": "Loading this expert's tasks…",
     "syncing": "Syncing…",
     "noJobs": "Create your first scheduled task",
-    "noJobsDesc": "Pick a suggestion below, or click \"Create Task\" to start from scratch",
+    "noJobsDesc": "Pick a suggestion below, or click \"Create automation\" to start from scratch",
     "viewTable": "Table",
     "viewCard": "Card",
     "noJobsSuggestion1": "Set up a daily auto task at 14:00 — provide today's action tips based on my zodiac sign \"Gemini\" and send them to me",
@@ -2928,7 +3013,7 @@
       "taskTypeText": "Text (send fixed message)",
       "taskTypeTextShort": "Text",
       "taskTypeScript": "Script (Python / Bash / PowerShell)",
-      "taskTypeScriptShort": "Script",
+      "taskTypeScriptShort": "Script (run code and send message)",
       "allowAll": "Allow all",
       "allowAllTooltip": "Skip tool approval for this run only. It does not change the approval setting saved on the conversation. Native experts allow every tool except questions. Managed experts use their unattended mode.",
       "scriptLang": "Script language",
@@ -2942,7 +3027,7 @@
       "scriptBody": "Script",
       "scriptBodyRequired": "Enter the script",
       "scriptBodyTooLong": "Script must be at most {{max}} characters",
-      "scriptBodyTooltip": "This script runs on schedule. A Docker sandbox runs it inside the container; otherwise it runs on the server.",
+      "scriptBodyTooltip": "This script runs on schedule inside the expert's execution backend (local shell or sandbox).",
       "scriptPath": "Script path",
       "scriptPathRequired": "Choose a script from the workspace",
       "scriptPathPlaceholder": "Choose a workspace script",
@@ -3009,7 +3094,9 @@
       "agentlyMailbox": "Mailbox to watch",
       "agentlySelectMailbox": "Select an Agent Mail mailbox",
       "agentlyHint": "Run this task when the background connection receives new mail. Authorize the selected mailbox first; the model is not called while idle.",
-      "expert": "Expert"
+      "expert": "Expert",
+      "scriptBackendUnsupported": "This expert's storage backend or account policy cannot run script scheduled tasks. Choose an agent or text task instead.",
+      "knowledgeBasesTooltip": "Selected knowledge bases are searched on every run, merged with the expert's default knowledge bases."
     },
     "preset": {
       "every5min": "Every 5 minutes",
@@ -3061,6 +3148,7 @@
     "goToChat": "Send to chat",
     "subtitleTz": "Configure and monitor scheduled tasks. Time zone: {{tz}}",
     "filterAll": "All {{count}}",
+    "filterTypeAll": "All types",
     "filterEnabled": "Enabled {{count}}",
     "filterDisabled": "Disabled {{count}}",
     "searchPlaceholder": "Search task names",
@@ -3084,7 +3172,34 @@
         "5": "Every Fri",
         "6": "Every Sat"
       }
-    }
+    },
+    "runs": {
+      "title": "Executions",
+      "empty": "No executions yet",
+      "time": "Time",
+      "status": "Status",
+      "thread": "Conversation",
+      "result": "Result",
+      "open": "Executions",
+      "openThread": "Open this conversation",
+      "total": "{{total}} runs",
+      "statusQueued": "Queued",
+      "statusRunning": "Running",
+      "statusWaiting": "Waiting",
+      "statusSucceeded": "Succeeded",
+      "statusFailed": "Failed",
+      "statusCancelled": "Cancelled",
+      "statusTimedOut": "Timed out",
+      "runningHint": "A scheduled task is running in this conversation, so new messages are paused.",
+      "approvalHint": "A scheduled task is waiting for you. It continues after you respond.",
+      "queuedHint": "A scheduled task is waiting for this conversation to become free."
+    },
+    "filterAgent": "Agent",
+    "filterText": "Text",
+    "filterScript": "Script",
+    "filterEmpty": "No scheduled tasks of this type",
+    "cardMessageType": "Message type",
+    "cardSchedule": "Schedule"
   },
   "channels": {
     "title": "Channels",
@@ -3373,7 +3488,8 @@
     "whatsappProviderHelp": "Use official Meta WhatsApp Business Cloud API, or a self-hosted WAHA / Evolution API QR bridge for personal numbers.",
     "whatsappBridgeUrl": "QR Bridge URL (WAHA / Evolution)",
     "whatsappBridgeApiKey": "Bridge API Key",
-    "whatsappSessionName": "Bridge Session / Instance Name"
+    "whatsappSessionName": "Bridge Session / Instance Name",
+    "clickToEdit": "Click to edit this channel"
   },
   "tokenUsage": {
     "title": "Token Usage Analytics",
@@ -3449,7 +3565,166 @@
     "modelCalls": "Model Calls",
     "question": "Question",
     "answer": "Answer",
-    "dataDisclaimer": "Figures are for reference only. Some token usage is not counted yet, such as memory summarization and recall."
+    "dataDisclaimer": "Figures are for reference only. Some token usage is not counted yet, such as memory summarization and recall.",
+    "studio": {
+      "pageSubtitle": "Full-scope ledger across chat, teams, cron, and background memory/care calls with context health diagnostics",
+      "allModels": "All models",
+      "deletedBadge": "Deleted",
+      "otherItems": "Other ({{count}})",
+      "recordsCount": "{{count}} records",
+      "vsPrevPeriod": "vs previous period",
+      "avgCallsPerRow": "Avg {{avg}} model calls / record",
+      "exportTruncatedNotice": "Export capped at the latest {{exported}} of {{total}} rows. Narrow the date range for complete detail.",
+      "disclaimer": "Figures combine Octop usage ledger and trajectory logs; deleted experts and users retain snapshot history.",
+      "tabs": {
+        "overview": "Overview",
+        "requests": "Requests",
+        "sessions": "Sessions",
+        "context": "Context"
+      },
+      "health": {
+        "excellent": "High hit",
+        "normal": "Normal"
+      },
+      "sources": {
+        "all": "All sources",
+        "chat": "Chat",
+        "team": "Team",
+        "cron": "Cron",
+        "background": "Background",
+        "memory_extract": "Memory extract",
+        "proactive_care": "Proactive care",
+        "compaction": "Compaction"
+      },
+      "split": {
+        "model": "Model",
+        "provider": "Provider",
+        "agent": "Expert",
+        "source": "Source",
+        "user": "User"
+      },
+      "metric": {
+        "tokens": "Tokens",
+        "calls": "Calls",
+        "cacheRead": "Cache read",
+        "reasoning": "Reasoning"
+      },
+      "anatomy": {
+        "title": "Token Anatomy",
+        "subtitle": "Five-part breakdown of cache read, uncached input, cache write, regular output, and reasoning",
+        "cacheRead": "Cache read",
+        "uncachedInput": "Uncached input",
+        "cacheWrite": "Cache write",
+        "regularOutput": "Regular output",
+        "reasoning": "Reasoning",
+        "inputOutputRatio": "In {{input}} · Out {{output}}"
+      },
+      "trend": {
+        "title": "Trend & Dimension Split",
+        "subtitle": "Click any item on the right to isolate its daily trajectory",
+        "isolatedHint": "Series isolated — click again to restore full view",
+        "modeBar": "Stacked bar chart",
+        "modeArea": "Smooth area spline",
+        "clickToIsolate": "Click to isolate / restore"
+      },
+      "calendar": {
+        "title": "52-Week Activity Calendar",
+        "subtitle": "{{active}} / {{total}} active days",
+        "modeDots": "Dots",
+        "modeTiles": "Tiles",
+        "modeCumulative": "Cumulative",
+        "less": "Less",
+        "more": "More",
+        "currentStreak": "Current streak",
+        "longestStreak": "Longest streak",
+        "activeDays": "Active days",
+        "peakDay": "Peak day",
+        "lifetimeTotal": "Lifetime total",
+        "daysUnit": "{{count}}d"
+      },
+      "overview": {
+        "topModelsTitle": "Top Models",
+        "topModelsSub": "Ranked by token volume with tail folded for 100% conservation",
+        "insightsTitle": "Usage Insights",
+        "insightsSub": "Snapshot of cache efficiency, reasoning share, tool volume, and automation mix",
+        "insightCache": "Cache hit rate",
+        "insightActiveScope": "{{experts}} experts · {{models}} models",
+        "insightReasoning": "Reasoning / output",
+        "insightTools": "Tool calls",
+        "insightAutoShare": "Non-chat share",
+        "insightAutoDetail": "Team {{team}}% · Cron {{cron}}% · BG {{bg}}%",
+        "channelMix": "Channels"
+      },
+      "ledger": {
+        "title": "Request Ledger",
+        "subtitle": "Newest first · {{total}} records total",
+        "searchPlaceholder": "Search expert / model / source / thread ID...",
+        "colTime": "Time",
+        "colUser": "User",
+        "colSource": "Source"
+      },
+      "sessions": {
+        "totalSessions": "Active sessions",
+        "medianP90": "Median {{median}} · P90 {{p90}}",
+        "sessionTokens": "Session tokens",
+        "chatTeamMix": "Chat {{chat}} · Team {{team}}",
+        "toolCalls": "Tool calls",
+        "avgLatency": "Avg latency",
+        "activeFootprint": "Experts / Channels",
+        "distTitle": "Session Distribution",
+        "distSub": "Session token share by expert or channel",
+        "topTitle": "Top Sessions",
+        "topSub": "Sort by total tokens, conversation turns, or total tool duration",
+        "sortTokens": "Tokens",
+        "sortTurns": "Turns",
+        "sortToolDur": "Tool time",
+        "toolsTitle": "High-Frequency Tools & Latency",
+        "toolsSub": "Call frequency and true execution duration from trajectory timestamps",
+        "noToolData": "No tool trajectory records in this range",
+        "recentTitle": "Recent Sessions",
+        "recentSub": "{{total}} matching sessions",
+        "searchPlaceholder": "Search title / expert / model / channel...",
+        "lastActive": "Last active",
+        "deletedSession": "Deleted session",
+        "untitledSession": "Untitled session",
+        "unnamedTool": "Unnamed tool"
+      },
+      "context": {
+        "expertsTitle": "Expert Context Health",
+        "expertsSub": "Composite score across cache efficiency (35), lean start (25), turn growth (20), and headroom (20)",
+        "insightHeavyStart": "has a heavy initial prompt ({{start}} / {{window}} window). Consider trimming system prompts, tools, or injected memory.",
+        "insightLowCache": "has low cache hit rate ({{hit}}%, score {{score}}). Check if dynamic prompt prefixes break prompt caching.",
+        "typicalInput": "Typical input",
+        "peakInput": "Peak input",
+        "startInput": "First-turn input",
+        "avgGrowth": "Avg growth / turn",
+        "windowLimit": "Context window",
+        "watermarksTitle": "Session Context Watermarks & Compaction",
+        "watermarksSub": "Input saturation trajectory for high-watermark sessions (80% warning line & green compaction drops)",
+        "compactionCount": "{{count}} compactions",
+        "peakLabel": "Peak",
+        "sub": {
+          "cache": "Cache",
+          "lean_start": "Lean start",
+          "growth": "Growth",
+          "headroom": "Headroom"
+        },
+        "comp": {
+          "system": "System",
+          "tools": "Tools",
+          "memory": "Memory",
+          "tool_results": "Tool results",
+          "conversation": "Conversation"
+        },
+        "tag": {
+          "cache_friendly": "Cache friendly",
+          "cache_low": "Low cache",
+          "lean_start": "Lean start",
+          "heavy_start": "Heavy start",
+          "compacted": "Compacted {{value}}×"
+        }
+      }
+    }
   },
   "sessions": {
     "title": "Sessions",
@@ -3591,7 +3866,9 @@
     "ttsAutoplayBlocked": "Autoplay blocked by browser — tap read-aloud again",
     "enterpriseTitle": "Enterprise Cloud Voice",
     "enterpriseManaged": "Enterprise",
-    "enterpriseHint": "Metered enterprise speech service provisioned by your organization."
+    "enterpriseHint": "Metered enterprise speech service provisioned by your organization.",
+    "clickToConfigure": "Click to configure this voice",
+    "clickToEdit": "Click to edit this voice"
   },
   "security": {
     "intro": "Configure runtime security policies for agents. Running agents reload automatically after save.",
@@ -3687,7 +3964,6 @@
     "testFailed": "Langfuse connection failed",
     "clsTitle": "Tencent Cloud CLS",
     "clsEnable": "Enable Tencent Cloud CLS tracing",
-    "clsHint": "Report Langfuse SDK traces directly to Tencent Cloud CLS AgentObs via OTLP/HTTP Basic Auth using your Tencent Cloud SecretId / SecretKey. Auto-create an application via CreateAgentApplication or bind an existing Topic ID.",
     "clsRegion": "Tencent Cloud Region",
     "clsRegionRequired": "Region is required (e.g. ap-guangzhou)",
     "clsSecretId": "Tencent Cloud SecretId",
@@ -3727,17 +4003,26 @@
     "clsSavedWithCreate": "Created CLS application and saved settings (Topic ID: {{topicId}})",
     "clsTestSuccess": "Tencent Cloud CLS connection verified",
     "clsTestSuccessPushOnly": "OTLP ingestion verified (management API not permitted for this key; existing Topic reporting works)",
-    "clsTestFailed": "Tencent Cloud CLS connection test failed"
+    "clsTestFailed": "Tencent Cloud CLS connection test failed",
+    "clsAuthMode": "Authentication Method",
+    "clsAuthModeApiKey": "API Key",
+    "clsAuthModeAksk": "Cloud API Keys (SecretId / SecretKey)",
+    "clsApiKey": "CLS API Key",
+    "clsApiKeyRequired": "CLS API Key is required (cls_ik_...)",
+    "clsApiKeySet": "API Key saved ({{masked}}). Leave blank to keep it.",
+    "clsApiKeyExtra": "Create and copy from the Tencent Cloud CLS AgentObs console (e.g. cls_ik_...).",
+    "clsTopicIdExtraApiKey": "Enter the Trace Topic ID of your CLS AgentObs application ({app-name}-trace-topic).",
+    "clsTestSuccessApiKey": "Tencent Cloud CLS OTLP ingestion verified (API Key mode)"
   },
   "mediaGeneration": {
-    "title": "Image and video generation",
-    "description": "Configure multiple generation providers and choose deterministic default routes for image and video tools.",
+    "title": "Image, video, and 3D generation",
+    "description": "Configure multiple generation providers and choose deterministic default routes for image, video, and 3D tools.",
     "loading": "Loading media generation settings…",
     "loadError": "Failed to load media generation settings",
     "enable": "Enable media generation",
     "hint": "API keys are write-only and encrypted at rest. Saving reloads running agents; the configured default routes are used for billable generation calls.",
     "routingTitle": "Generation tool routing",
-    "routingDescription": "Control generation tools globally and choose the provider instance used by default for image and video requests.",
+    "routingDescription": "Control generation tools globally and choose the provider instance used by default for image, video, and 3D requests.",
     "saveRouting": "Save routing",
     "providers": "Provider instances",
     "providerSectionTitle": "Generation model providers",
@@ -3755,7 +4040,7 @@
     "unauthorized": "Unauthorized",
     "notConfigured": "Not configured",
     "preset": "Official preset",
-    "setupProvider": "Click to configure",
+    "setupProvider": "Click to configure this generator",
     "capabilities": "Capabilities",
     "image": "Image",
     "video": "Video",
@@ -3786,7 +4071,19 @@
     "testVideoModel": "Submit and cancel video test",
     "imageTestSuccess": "Image model call succeeded",
     "videoTestSuccess": "The video model accepted the test task and cancellation was requested",
-    "modelTestBillingHint": "Model tests submit real requests to the selected provider and may incur a small charge. Async tasks are cancelled on a best-effort basis after acceptance."
+    "modelTestBillingHint": "Model tests submit real requests to the selected provider and may incur a charge. Async video tasks are cancelled on a best-effort basis after acceptance; 3D tasks cannot be cancelled once submitted.",
+    "threeD": "3D",
+    "defaultThreeDRoute": "Default 3D route",
+    "selectDefaultThreeDRoute": "Select a 3D provider",
+    "enableThreeD": "Enable 3D generation",
+    "threeDModel": "3D model",
+    "useCustomModel": "Use custom model: {{model}}",
+    "fetchModels": "Fetch models",
+    "fetchModelsSuccess": "Loaded {{imageCount}} image, {{videoCount}} video, and {{threeDCount}} 3D models",
+    "fetchModelsSuccessNo3d": "Loaded {{imageCount}} image and {{videoCount}} video models",
+    "fetchModelsFailed": "Failed to fetch model list",
+    "testThreeDModel": "Submit 3D model test",
+    "threeDTestSuccess": "The 3D model accepted the test task"
   },
   "toolFeedback": {
     "failed": "Failed",
@@ -4269,15 +4566,13 @@
     "testFailedSimple": "Test failed",
     "testPingHint": "Send a single ping using the saved configuration.",
     "testDraftNeedModel": "Add or select at least one model before testing.",
-    "codexOAuthLogin": "Sign in with ChatGPT",
-    "codexOAuthHint": "Use ChatGPT subscription OAuth instead of an API key. An openai-codex provider is created automatically after login.",
-    "codexOAuthSuccess": "ChatGPT login succeeded; the model provider is configured.",
-    "codexOAuthFailed": "ChatGPT login failed: {{error}}",
-    "codexOAuthStartFailed": "Could not start ChatGPT OAuth",
-    "codexOAuthDisclaimer": "This uses the ChatGPT Codex internal API, not the official api.openai.com API key flow. Review OpenAI terms and stability risks before use.",
-    "codexOAuthDeviceHint": "The verification page opened in a new tab. If it didn't, click the button below, then enter the code shown here to finish signing in — this page updates automatically.",
-    "codexOAuthOpenVerification": "Open verification page",
-    "codexOAuthWaiting": "Waiting for you to authorize…",
+    "codexOAuthLogin": "Continue with ChatGPT",
+    "codexOAuthHint": "Use OpenAI's official Sign in with ChatGPT flow to power models with your ChatGPT plan via api.openai.com — no API key required.",
+    "codexOAuthSuccess": "Signed in with ChatGPT; the model provider is configured.",
+    "codexOAuthFailed": "ChatGPT sign-in failed: {{error}}",
+    "codexOAuthStartFailed": "Could not start Sign in with ChatGPT",
+    "codexOAuthOpenVerification": "Open ChatGPT sign-in",
+    "codexOAuthWaiting": "Waiting for ChatGPT authorization…",
     "cannotDeleteSharedTitle": "Cannot delete shared provider",
     "cannotDeleteSharedDesc": "This provider is maintained by an administrator (user_id is empty); only administrators can delete it.",
     "deleteProviderTitle": "Delete Provider",
@@ -4374,7 +4669,33 @@
     "onnxCacheDir": "Cache: {{dir}}",
     "onnxLocalCached": "Cached models",
     "onnxQuickDownload": "Quick download from catalog…",
-    "defaultModelExtra": "Model used by Test connection; leave empty to use the first enabled model"
+    "defaultModelExtra": "Model used by Test connection; leave empty to use the first enabled model",
+    "decisionClickToConfigure": "Click to configure this decision model",
+    "decisionClickToEdit": "Click to edit this decision model",
+    "displayNameLabel": "Display Name",
+    "displayNameHint": "Optional label shown in the dashboard. Leave blank to use the provider ID ({{name}}); existing model references are unaffected.",
+    "codexSync": "Sync models",
+    "codexSyncHint": "Models sync on sign-in. New models are enabled, retired models are removed, and existing switches are preserved.",
+    "codexSyncResult": "Synced {{total}} models. {{enabled}} enabled, {{added}} added, {{removed}} removed.",
+    "codexSyncFailed": "The catalog is unavailable. Your model list was kept. Try syncing again later.",
+    "codexSyncAuth": "Sign in to ChatGPT again and grant access to your plan.",
+    "codexSyncChanged": "The configuration changed during sync. Check the current account and try again.",
+    "codexOAuthBrowserHint": "Sign in with ChatGPT opened in a new tab. After you approve access, this page updates automatically.",
+    "codexOAuthManualCallbackHint": "Running Octop on a remote server? Copy the redirected http://127.0.0.1:…/auth/callback URL from your browser address bar and paste it here:",
+    "codexOAuthCompleteManual": "Complete",
+    "codexOAuthConnected": "Connected with ChatGPT plan usage enabled.",
+    "codexOAuthConnectedAs": "Connected as {{email}} (ChatGPT plan usage enabled).",
+    "codexOAuthContinueAccount": "Continue as {{email}}",
+    "codexOAuthUseAnotherAccount": "Use another account",
+    "codexOAuthManageUsage": "Manage usage",
+    "codexOAuthSignOut": "Sign out",
+    "codexOAuthSignedOut": "Signed out of ChatGPT.",
+    "codexOAuthSignedOutUnconfirmed": "Signed out locally, but remote revocation was not confirmed. You can also disconnect this app in ChatGPT Settings.",
+    "codexOAuthPlanNotGranted": "ChatGPT sign-in succeeded, but ChatGPT plan usage was not granted. Enable plan usage or configure an API key instead.",
+    "codexOAuthEnablePlanUsage": "Enable ChatGPT plan usage",
+    "codexOAuthLegacyNotice": "A previous Codex OAuth login was found. Please sign in again to upgrade to the official Sign in with ChatGPT integration.",
+    "deleteProviderBlockedTitle": "Cannot delete provider",
+    "clickToSetupPreset": "Click to configure {{name}}"
   },
   "advancedSettings": {
     "description": "Manage runtime configuration and environment variables.",
@@ -4477,7 +4798,15 @@
       "colStatus": "Status",
       "colAgents": "Experts",
       "revealPeerInfo": "Reveal (this page only; masking returns on reload)",
-      "hidePeerInfoAgain": "Mask again"
+      "hidePeerInfoAgain": "Mask again",
+      "tabAll": "All connections",
+      "tabOutbound": "Started by me",
+      "tabInbound": "Peer-initiated",
+      "emptyOutboundTitle": "No outbound connections yet",
+      "emptyOutboundDesc": "Connections you open from this Octop to another instance appear here.",
+      "emptyInboundTitle": "No peer-initiated connections yet",
+      "emptyInboundDesc": "Connections the peer opens to this instance appear here.",
+      "agentsHeading": "{{name}} · {{count}} experts/teams"
     },
     "captcha": {
       "title": "Login captcha",
@@ -4529,7 +4858,9 @@
       "sourceBuiltinTitle": "Current search source: built-in search",
       "sourceBuiltinDesc": "When no third-party search provider is configured, Tabby still provides its built-in search service. It requires no API key, but its stability and availability are not guaranteed. It switches automatically once a third-party provider is configured.",
       "sourceConfiguredTitle": "Current search source: {{name}}",
-      "sourceConfiguredDesc": "A third-party search provider is configured, so the built-in search is no longer loaded by default, avoiding multiple search tools being exposed to the model at once."
+      "sourceConfiguredDesc": "A third-party search provider is configured, so the built-in search is no longer loaded by default, avoiding multiple search tools being exposed to the model at once.",
+      "clickToConfigure": "Click to configure this search",
+      "clickToEdit": "Click to edit this search"
     },
     "update": {
       "title": "Version & Updates",
@@ -4621,7 +4952,11 @@
           "title": "Restart after upgrade",
           "body": "The new package only takes effect after the process restarts. Use the command that matches how you launched Tabby:"
         }
-      }
+      },
+      "shellProgressDownloading": "Downloading the installer… {{percent}}%",
+      "shellProgressStopping": "Waiting for the service to quit… {{percent}}%",
+      "shellProgressInstalling": "Opening the installer…",
+      "shellProgressError": "The upgrade did not finish. See the prompt for details."
     },
     "webauthn": {
       "title": "Passkeys (WebAuthn)",
@@ -4799,7 +5134,23 @@
     "minIntervalMin": "Minimum interval is 1 hour",
     "minIntervalRequired": "Enter the minimum interval",
     "timeRangeError": "Start and end cannot be the same. An earlier end means the window crosses midnight.",
-    "viewEpisodes": "Open Episodes →"
+    "viewEpisodes": "Open Episodes →",
+    "modelsUnavailable": "Could not load models. Collapse and reopen to retry.",
+    "unsupportedEffort": "The current model does not support the previous effort. Its default is used instead.",
+    "generationModel": "Care generation model",
+    "followMemory": "Follow memory extraction",
+    "followMemoryModel": "Follow memory extraction ({{model}})",
+    "customModel": "Custom model",
+    "noAvailableModel": "No model is available. Proactive messages are paused.",
+    "modelHint": "Only the model is inherited. Set reasoning and timeout here. If the extraction model is unset or unavailable, an authorized chat model is used.",
+    "customModelHint": "This selection only affects proactive care. If the model is unavailable, Octop skips the round without switching models.",
+    "reasoningEffort": "Reasoning effort",
+    "modelDefault": "Model default",
+    "disableThinking": "Disable reasoning",
+    "generationTimeout": "Generation timeout per attempt (seconds)",
+    "timeoutHint": "If generation times out, Octop retries once while you’re still idle and within care hours.",
+    "timeoutRange": "Enter a whole number from 1 to 3600.",
+    "schedule": "Hours, frequency and model"
   },
   "chatWelcome": {
     "greeting": "Hi! Your personal AI sidekick is here",
@@ -4902,15 +5253,15 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "palette": {
-      "rose": "Rose",
+      "rose": "Black",
       "tech": "Tech",
       "indigo": "Indigo",
       "teal": "Teal",
       "violet": "Violet",
       "emerald": "Emerald",
-      "amber": "Amber",
       "slate": "Slate",
-      "custom": "Custom color"
+      "custom": "Custom color",
+      "crimson": "Crimson"
     },
     "versionUpdateAvailable": "v{{current}} installed — v{{latest}} is available. Click to open Updates.",
     "versionUpdateAvailableReadonly": "v{{current}} installed — v{{latest}} is available",
@@ -5219,8 +5570,6 @@
     },
     "sharing": {
       "title": "Shared memory",
-      "connectHint": "Run octop-memory auth code --space <space> on the machine hosting octop-memory and paste the one-time code. Use an existing all-spaces authorization to manage multiple spaces.",
-      "connectRequired": "Connect to the memory service",
       "codeLabel": "One-time authorization code",
       "serviceConnected": "Memory service connected",
       "disconnectSession": "Disconnect management session",
@@ -5234,7 +5583,7 @@
       "unbind": "Remove binding",
       "unbindConfirm": "Remove this expert’s shared-space binding?",
       "expertCredentialMissing": "This expert has no shared-space credential. Choose the space and bind it again to issue one.",
-      "spacesFailed": "Could not load memory spaces. Refresh to try again.",
+      "spacesFailed": "Could not load the available memory spaces.",
       "bindingFailed": "Could not load this expert’s space binding.",
       "readWrite": "Read and write",
       "review": "Review",
@@ -5262,7 +5611,16 @@
       "revokeConfirm": "Revoke this token?",
       "createdTitle": "The token is shown once — copy it now",
       "clientHint": "MCP config: url http://<memory-host>:8790/mcp/ with Authorization: Bearer <token>.",
-      "failed": "Operation failed"
+      "failed": "Operation failed",
+      "intro": "Manage tokens for external clients that access your memory space.",
+      "clientAccess": "Connect to view client tokens",
+      "authorizationHint": "This account has no active space connection, or its management authorization has expired. Connect to the original space to view existing tokens or create a new one.",
+      "replaceHint": "Enter a one-time code for the new space to change this account’s management authorization.",
+      "codeHelp": "How do I get a one-time code?",
+      "commandHint": "On the machine running octop-memory, list your spaces, then replace SPACE_ID with the space you want to manage.",
+      "spaceHint": "Enter the returned code starting with mcode_ above. If you manage multiple spaces, you can also use the code for your existing multi-space authorization.",
+      "statusFailed": "Could not check the memory connection. Try again.",
+      "spaceUnavailable": "The authorized space is unavailable. Check the space or change authorization."
     },
     "mcp": {
       "title": "Terminal access",
@@ -5546,7 +5904,7 @@
       "skipRulesLabel": "Information to skip",
       "skipRulesHint": "For example: draft notes, one-off questions, or transient context not worth keeping.",
       "skipRulesPlaceholder": "Describe what should be ignored during extraction (leave blank for built-in defaults)",
-      "reloadHint": "Saving reloads the agent automatically. Current conversations are retained.",
+      "reloadHint": "Saves this expert’s memory switch and extraction settings. The expert reloads and your current conversation is kept.",
       "loadFailed": "Failed to load memory settings",
       "saved": "Saved — the agent will reload automatically",
       "saveFailed": "Save failed",
@@ -5572,7 +5930,13 @@
       "extraBodyInvalid": "Model parameters must be a valid JSON object",
       "upgradeHint": "Update the memory runtime (octop-harness) alongside Tabby. Unavailable settings are disabled until the update.",
       "upgradeRequired": "This version does not support every call option",
-      "callParametersTitle": "Extraction call parameters"
+      "callParametersTitle": "Extraction call parameters",
+      "unsavedChanges": "Unsaved changes",
+      "enableOnSave": "On after saving",
+      "disableOnSave": "Off after saving",
+      "timingHelp": "How extraction timing and request timeouts differ",
+      "builtinKeepSummary": "By default, retain lasting preferences, clear decisions, follow-up tasks and reusable lessons.",
+      "builtinSkipSummary": "By default, skip one-off questions, small talk, unconfirmed guesses and temporary conditions such as retries or timeouts."
     },
     "overview": {
       "dashboardTitle": "Memory overview",
@@ -5596,7 +5960,7 @@
       "weeklyNewAtoms": "Added in 7 days",
       "weeklyNewAtomsHint": "How quickly new memories have been settling",
       "indexedEntities": "Indexed topics",
-      "indexedEntitiesHint": "Expand these topics in the memory library",
+      "indexedEntitiesHint": "Expand these topics in the memory tree",
       "profileEyebrow": "User profile",
       "kindsTitle": "Memory types",
       "kindsEmpty": "No memory type data yet",
@@ -5612,9 +5976,10 @@
       "memories": "memories",
       "profileSubtitle": "A structured summary of what Tabby currently understands about you — high-value conclusions only, not the full memory store.",
       "reviewAction": "Tidy up profile",
-      "rowGoLibrary": "Open memory library →",
-      "rowHintToLibrary": "Wrong? Discard it in the memory library",
-      "viewAll": "View all"
+      "rowGoLibrary": "Open memory tree →",
+      "rowHintToLibrary": "Wrong? Discard it in the memory tree",
+      "viewAll": "View all",
+      "pipelineUnavailable": "The memory pipeline is temporarily unavailable."
     },
     "entitySummary": "Topic summary",
     "tree": {
@@ -5690,7 +6055,23 @@
       "rejectOk": "Discarded",
       "rejectReasonPlaceholder": "Optional reason, e.g. expired / inaccurate / not important",
       "rejectTitle": "Discard this draft",
-      "statusLabel": "Status"
+      "statusLabel": "Status",
+      "statusOptions": {
+        "pending": "Pending",
+        "needsReview": "Needs Review",
+        "conflict": "Potential Conflict",
+        "promoted": "Accepted",
+        "rejected": "Dismissed",
+        "all": "All"
+      },
+      "kindOptions": {
+        "all": "All Types",
+        "fact": "Fact",
+        "decision": "Decision",
+        "task": "Task",
+        "preference": "Preference",
+        "conflict": "Potential Conflict"
+      }
     },
     "journal": {
       "action": {
@@ -5718,7 +6099,8 @@
       "tool": "Tool"
     },
     "episodes": {
-      "disclaimer": "This diary keeps the emotions and little stories from your time with Tabby. It is not quoted in regular chats — it only helps Tabby care for you better and feeds the weekly / monthly recaps."
+      "disclaimer": "This diary keeps the emotions and little stories from your time with Tabby. It is not quoted in regular chats — it only helps Tabby care for you better and feeds the weekly / monthly recaps.",
+      "empty": "No journal entries yet"
     },
     "importance": {
       "high": "Very important",
@@ -5735,7 +6117,14 @@
     },
     "list": {
       "importanceMin": "Importance at least",
-      "kind": "Type"
+      "kind": "Type",
+      "filters": "Filters",
+      "quoteLabel": "Source",
+      "quoteMatches": "Same as the memory text",
+      "quoteMissing": "No excerpt provided",
+      "matchingTopics": "Matching topics",
+      "noMatches": "No matching memories",
+      "unnamedTopic": "Unnamed topic"
     },
     "migrate": {
       "alreadyAdopted": "Already migrated, skipped",
@@ -5964,6 +6353,189 @@
       "details": "Manual documents take priority. {{count}} duplicate memories are omitted from recall when the session snapshot matches. Confirmed conflicts become review candidates; old facts are retired and source evidence is preserved. Review uses the saved USER.md and MEMORY.md.",
       "openCandidates": "Review candidates",
       "uncertain": "Some comparisons are uncertain. Original memories are unchanged. Clarify the manual documents and retry."
+    },
+    "care": {
+      "when": "Octop reaches out during care hours, once the conversation is quiet.",
+      "window": "Care hours",
+      "intensity": "Intensity {{count}}"
+    },
+    "atlas": {
+      "unassigned": "Topic not yet assigned",
+      "moreViews": "More views",
+      "combined": "Memories and drafts",
+      "noFormed": "Your memory tree is empty.",
+      "noCandidates": "No open memory drafts.",
+      "noConflicts": "No drafts with possible conflicts.",
+      "nearbyTopics": "{{n}} nearby topics",
+      "minimap": "Navigate the minimap",
+      "view": "Atlas",
+      "cards": "memory cards",
+      "title": "Memory atlas canvas",
+      "ungrouped": "Unassigned",
+      "memory": "Memory",
+      "focusTopic": "Focus on {{name}}",
+      "expand": "Expand canvas",
+      "exit": "Close expanded canvas",
+      "touchHint": "Pinch to zoom",
+      "hint": "Drag the canvas or cards · Scroll or pinch to zoom",
+      "fit": "Fit all memories",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "pause": "Pause motion",
+      "play": "Resume motion",
+      "noMatches": "No cards match these filters.",
+      "empty": "Your first memory will appear here.",
+      "kinds": {
+        "Fact": "Fact",
+        "Decision": "Decision",
+        "Task": "Task",
+        "Preference": "Preference",
+        "ConflictCandidate": "Potential conflict"
+      },
+      "all": "All",
+      "layers": "Map layers",
+      "layersMap": {
+        "candidate": "Memory drafts",
+        "conflict": "Conflicts"
+      },
+      "lens": "Filter insights",
+      "filters": {
+        "important": "High importance",
+        "uncertain": "Low confidence",
+        "history": "Memories and all drafts (including resolved)"
+      },
+      "states": {
+        "pending": "Pending",
+        "needs_review": "Needs review",
+        "conflict": "Possible conflict",
+        "promoted": "Accepted",
+        "rejected": "Dismissed"
+      },
+      "levels": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low",
+        "unknown": "Unknown"
+      },
+      "formal": "Memory",
+      "proposed": "Proposed topic",
+      "importance": "Importance",
+      "confidence": "Confidence",
+      "inspect": "Card details",
+      "events": "Source events · {{n}}",
+      "derived": "Memories formed · {{n}}",
+      "hasDraft": "Linked draft",
+      "visible": "{{n}} cards in view",
+      "candidateError": "Could not load memory drafts.",
+      "draftsInMore": "Find your drafts ({{n}}) under More views."
+    },
+    "topicGraph": {
+      "list": "List",
+      "view": "Memory tree view",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "topicBrowser": {
+      "open": "View full tree",
+      "top": "Top {{n}} of {{total}} topics by memory count",
+      "loaded": "{{n}} memories loaded",
+      "loadFailed": "Could not load topics.",
+      "empty": "No memory topics yet. Topics appear when long-term memories are created.",
+      "alias": "Also known as {{names}}",
+      "dirty": "Pending refresh",
+      "atomFailed": "Could not load memories.",
+      "branchEmpty": "No memories in this topic yet.",
+      "openTopic": "Open this topic in the memory tree"
+    },
+    "workspace": {
+      "care": "Mood and care",
+      "account": "Current account",
+      "library": "Memory tree",
+      "all": "All memories",
+      "pending": "Awaiting review",
+      "categoryLabel": "Settings category",
+      "expert": "Current expert",
+      "global": "Global defaults",
+      "globalScope": "Extraction model and memory rules",
+      "sharing": "Sharing and access",
+      "saveExpert": "Save expert settings",
+      "saveGlobal": "Save global defaults"
+    },
+    "digest": {
+      "recent": "Recently remembered",
+      "viewAll": "View all memories",
+      "empty": "No active long-term memories yet. The first saved memory will appear here.",
+      "failed": "Recent memories could not be loaded.",
+      "retry": "Retry",
+      "newAtoms": "{{n}} added in 7 days",
+      "newTopics": "{{n}} new topics in 7 days",
+      "loading": "Loading memory types…",
+      "kindsFailed": "Memory types could not be loaded.",
+      "kinds": "Type breakdown",
+      "unknown": "Unclassified",
+      "count": "{{n}}",
+      "sample": "This breakdown covers the 10,000 active memories returned by the API."
+    },
+    "libraryNav": {
+      "title": "Memory tree navigation",
+      "more": "More views",
+      "profiles": "Profiles and instructions",
+      "records": "Sources and history",
+      "pending": "Pending drafts ({{count}})",
+      "pending_one": "{{count}} pending draft",
+      "pending_other": "{{count}} pending drafts"
+    },
+    "portrait": {
+      "headline": "What Octop remembers about you",
+      "figure": "A portrait engraved with memory lines",
+      "preferences": "Your preferences",
+      "focus": "Recent focus",
+      "focusFailed": "Recent tasks could not be loaded.",
+      "evidence": "Memory evidence",
+      "noQuote": "No original quote is attached to this memory.",
+      "occurred": "Occurred on {{date}}",
+      "recorded": "Recorded on {{date}}",
+      "details": "View memory details"
+    },
+    "summary": {
+      "title": "User profile",
+      "full": "Full profile",
+      "digestTitle": "Memory summary",
+      "weekDelta": "7d +{{n}}",
+      "scope": "{{topics}} topics · {{episodes}} conversation excerpts",
+      "currentTask": "Recent task",
+      "alreadyShown": "The latest records are shown above.",
+      "pipelineHelp": "How processing works",
+      "expand": "Expand full profile",
+      "collapse": "Collapse profile",
+      "morePrefs": "Saved preferences",
+      "topicPrefs": "Across memory topics",
+      "prefs": "Personal preferences saved by this expert",
+      "failed": "The profile could not be loaded.",
+      "empty": "No saved preferences are clearly attributed to you yet.",
+      "file": "Edit personal profile",
+      "strong": "Edit strong memory",
+      "task": "Recently recorded task",
+      "judge": "Needs your decision",
+      "review": "To review ({{n}})",
+      "conflict": "Possible conflicts ({{n}})",
+      "recentMatch": "Shown in your profile · View this memory"
+    },
+    "catalog": {
+      "documents": "Memory documents",
+      "fileChoice": "Select a document",
+      "choose": "Library section",
+      "browse": "Back to browsing the memory tree",
+      "draft": "Unsaved",
+      "auditDetails": "Review details",
+      "action": "Action type",
+      "forgotten": "Forgotten",
+      "hostWrite": "Host write",
+      "sessionStart": "Session start",
+      "sessionEnd": "Session end",
+      "compaction": "Context compaction",
+      "manual": "Manual entry",
+      "total": "Total {{n}}"
     }
   },
   "personalization": {
@@ -6659,28 +7231,28 @@
     }
   },
   "storage": {
-    "pageTitle": "Storage Management",
+    "pageTitle": "Storage & Sandboxes",
     "pageSubtitle": "Manage local, object, sandbox, and database storage backends for experts",
-    "myStorage": "My Storage",
-    "supportedTypes": "Supported storage types",
+    "myStorage": "My Storage & Sandboxes",
+    "supportedTypes": "Storage & Sandbox Types",
     "featureAccessTitle": "Who can use storage",
     "featureAccessHint": "This covers storage as a whole, not one backend. Everyone can attach a configured storage backend to an expert. A user group limits who can newly select one; experts that already use a backend keep it. Admins always pass. The built-in host directory and host shell on an expert are not affected.",
     "featureAccessSaved": "Updated who can use storage",
     "featureAccessFailed": "Could not update who can use storage",
     "addBackend": "Add Storage Backend",
     "addFromTypes": "+ Add Backend",
-    "goToTypes": "Browse storage types",
+    "goToTypes": "Browse storage & sandbox types",
     "configure": "Configure",
     "clickToConfigure": "Click to configure this backend",
     "configuredBadge": "Configured",
     "emptyMyStorage": "No storage backends yet",
-    "emptyMyStorageHint": "Go to \"Supported storage types\" to pick and configure a backend for your experts",
+    "emptyMyStorageHint": "Go to \"Storage & Sandbox Types\" to pick and configure a backend for your experts",
     "emptyGuideTitle": "No storage backends yet",
     "emptyGuideDesc": "A storage backend is the workspace an expert uses: a local directory, object store, sandbox, or database. Configure it here, then attach it by name.",
     "emptyGuideStepWhat": "What is a storage backend?",
     "emptyGuideStepWhatDetail": "A reusable storage profile. When an expert reads files or runs commands, it uses this backend instead of the default host directory.",
     "emptyGuideStepHow": "How to add one",
-    "emptyGuideStepHowDetail": "Open Supported storage types, pick local, object storage, sandbox, or database, then save credentials or a path. You can probe connectivity anytime.",
+    "emptyGuideStepHowDetail": "Open Storage & Sandbox Types, pick local, object storage, sandbox, or database, then save credentials or a path. You can probe connectivity anytime.",
     "emptyGuideStepUse": "How experts use it",
     "emptyGuideStepUseDetail": "On the expert workspace, select a configured backend by name. Sandbox backends are created when the expert starts and destroyed when it stops.",
     "totalBackends": "{{count}} backend(s)",
@@ -6717,7 +7289,7 @@
     "groupDatabase": "Database",
     "groupBackup": "Backup remote",
     "kindWebdav": "WebDAV",
-    "descWebdav": "WebDAV remote for system backup archives. Configure under My Storage, then select it in Settings → Backup. Advanced Config base_dir is the folder for archives (create it on the server first), e.g. {\"base_dir\":\"Apps\"}; files are stored directly under that folder.",
+    "descWebdav": "WebDAV remote for system backup archives. Configure under My Storage & Sandboxes, then select it in Settings → Backup. Advanced Config base_dir is the folder for archives (create it on the server first), e.g. {\"base_dir\":\"Apps\"}; files are stored directly under that folder.",
     "usernameLabel": "Username",
     "passwordLabel": "Password",
     "docker_image_pulled": "Image pulled and ready",
@@ -6748,7 +7320,7 @@
     "kindDocker": "Docker Sandbox",
     "kindOpensandbox": "OpenSandbox",
     "kindCubesandbox": "CubeSandbox",
-    "descCubesandbox": "Remote sandbox using the Octop server connection settings. The workspace persists when the expert stops.",
+    "descCubesandbox": "Remote sandbox. Connection comes from the Octop process environment, and the workspace persists when the expert stops. Scope is per expert or per user.",
     "cubesandboxTemplateLabel": "Template ID",
     "cubesandboxTemplateRequired": "Enter a CubeSandbox template ID",
     "cubesandbox_probe_ok": "CubeSandbox command and file round trip succeeded",
@@ -6846,7 +7418,23 @@
     "browseLoadFailed": "Failed to load subdirectory",
     "browseDownloadOnly": "This file cannot be previewed. Download it instead?",
     "browse_not_text": "This file is not valid UTF-8 text. Download it instead.",
-    "browse_too_large": "File is too large to preview or download in the browser."
+    "browse_too_large": "File is too large to preview or download in the browser.",
+    "supportedTypeCount": "Currently supports {{count}} backend types",
+    "cubesandboxProbing": "Probing CubeSandbox…",
+    "cubeScopeExtra": "agent: one sandbox per expert. user: experts owned by the same user share one sandbox, keyed by user id.",
+    "kindE2bCompat": "Custom (E2B-compatible)",
+    "descE2bCompat": "Any E2B SDK-compatible remote sandbox service; configure multiple named instances with independent endpoints, keys, and lifecycle modes.",
+    "e2bCompatApiUrlLabel": "API URL",
+    "e2bCompatApiKeyLabel": "API Key",
+    "e2bCompatTemplateLabel": "Template ID (optional)",
+    "e2bCompatDomainLabel": "Sandbox Domain (optional)",
+    "e2bCompatProbing": "Installing SDK and probing custom sandbox…",
+    "e2b_compat_probe_ok": "Custom sandbox command and file round trip succeeded",
+    "sandboxLifecycleLabel": "Sandbox Lifecycle",
+    "sandboxLifecycleExtra": "Ephemeral: created on expert start and destroyed on stop. Persistent: retained after stop and reconnected by metadata.",
+    "sandboxLifecycleEphemeral": "Ephemeral (destroy on stop)",
+    "sandboxLifecyclePersistent": "Persistent (retain & reconnect)",
+    "e2bCompatScopeExtra": "agent: one sandbox per expert; user: shared across experts owned by the same user."
   },
   "adminAgents": {
     "total": "{{count}} agents",
@@ -7127,7 +7715,9 @@
     "loadFailed": "Failed to load configuration",
     "discard": "Discard changes",
     "unsaved": "Unsaved changes",
-    "required": "This field is required"
+    "required": "This field is required",
+    "theme": "Theme",
+    "themeHint": "Active frontend theme ID (default: default). You can also preview and switch themes in the Themes tab."
   },
   "adminUsers": {
     "newUser": "New user",
@@ -7370,8 +7960,8 @@
     "permAll": "All (admin)",
     "permAllHint": "Admins automatically have every module permission; no need to select them.",
     "permEditHint": "Controls whether certain pages or features are available.",
-    "permGroupSettings": "Settings",
-    "permGroupControl": "Control",
+    "permGroupSettings": "Control",
+    "permGroupControl": "Environment",
     "permGroupAdmin": "Admin",
     "permGroupOther": "Other",
     "permCatalogEmpty": "No permission items available",
@@ -7806,7 +8396,7 @@
       "deleteConfirmHint": "Saved servers are removed immediately; unsaved drafts are dropped from this editor only."
     },
     "configuredBadge": "Connected",
-    "clickToConnect": "Click to connect",
+    "clickToConnect": "Click to connect this connector",
     "noInstancesHint": "Pick a service in Catalog and complete authorization",
     "browseCatalog": "Browse catalog",
     "oneClickOAuth": "Authorize",
@@ -7963,7 +8553,7 @@
     "probeToolsHint": "Connection OK — retrieved the following tools ({{count}} total)",
     "probeToolsEmpty": "Connection OK, but no tools were found",
     "supportedTools": "Supported tools",
-    "clickToManage": "Click to manage",
+    "clickToManage": "Click to manage this connection",
     "test": "Test",
     "testOk": "Connection OK",
     "testFailed": "Test failed",
@@ -8012,7 +8602,8 @@
     "weknoraFound": "Detected local WeKnora and filled in the URL",
     "weknoraNotFound": "WeKnora not found at 127.0.0.1:8080 on the Tabby host",
     "weknoraStep1": "Open WeKnora and create an API Key",
-    "weknoraStep2": "Detect the local service or enter the deployment URL manually"
+    "weknoraStep2": "Detect the local service or enter the deployment URL manually",
+    "baseUrlSchemeRequired": "API URL must start with https:// or http:// (leave blank to use the official default)"
   },
   "mbtiPage": {
     "pickAgent": "Select an Agent first"
@@ -8127,7 +8718,10 @@
       }
     },
     "advanced": "Advanced",
-    "disableKeepsRunner": "Turning an agent off keeps its settings. The ID stays reserved. Delete a custom agent from this editor to free the ID."
+    "disableKeepsRunner": "Turning an agent off keeps its settings. The ID stays reserved. Delete a custom agent from this editor to free the ID.",
+    "runner_antigravity": "Antigravity",
+    "intro_antigravity": "Google Antigravity CLI — start with agy acp.",
+    "clickToConfigure": "Click to configure this agent"
   },
   "plugins": {
     "loadError": "Failed to load plugins",
@@ -8247,7 +8841,13 @@
     "noDescription": "No description",
     "noToolsListed": "No tools loaded",
     "hasUi": "Chat UI",
-    "hasConfig": "Configurable"
+    "hasConfig": "Configurable",
+    "clickToViewDetails": "Click to view plugin details",
+    "provides": "Provides",
+    "countTools": "{{count}} tool(s)",
+    "countSkills": "{{count}} skill(s)",
+    "countHooks": "{{count}} hook(s)",
+    "countWindows": "{{count}} chat window(s)"
   },
   "slash": {
     "fallback": {
@@ -8344,7 +8944,7 @@
       "subtitle": "Configure an OpenID Connect identity provider for unified sign-in"
     },
     "adminStorage": {
-      "title": "Storage",
+      "title": "Storage & Sandboxes",
       "subtitle": "Configure storage backends for experts, such as object storage and sandboxes"
     },
     "adminAudit": {
@@ -8727,7 +9327,39 @@
     "expandSidebar": "Expand node list",
     "backToList": "Back to node list",
     "viewCard": "Cards",
-    "viewTable": "Table"
+    "viewTable": "Table",
+    "nodeDrawer": {
+      "statusHealthy": "Healthy",
+      "statusWarning": "Warning",
+      "statusCritical": "Critical",
+      "statusOffline": "Offline",
+      "metricCpu": "CPU",
+      "metricMem": "Memory",
+      "metricDisk": "Disk",
+      "noteOffline": "This node is stopped; missing samples are not counted as 0 in averages.",
+      "noteDiskAlert": "Disk usage has reached 80%. Consider freeing space or expanding storage soon.",
+      "noteDiskWarn": "Disk usage is between 60% and 80%. Keep an eye on available space.",
+      "noteCritical": "CPU or memory load is high on this node. Investigate active processes promptly.",
+      "noteWarning": "Metrics on this node are approaching thresholds. Switch to the matrix view to track trends.",
+      "noteHealthy": "All resources on this node are within normal ranges.",
+      "metaPrivateIp": "Private IP",
+      "metaRegionId": "Region ID",
+      "metaSpec": "Spec",
+      "metaIndex": "Node Index",
+      "metaOs": "OS",
+      "metaSampleState": "Sampling",
+      "sampleOffline": "Offline · No samples",
+      "sampleLive": "1m interval · Live",
+      "ariaTitle": "{{name}} node details",
+      "eyebrow": "NODE INSPECTOR",
+      "closeAria": "Close node details",
+      "liveReadOnly": "Live sampling · Read-only",
+      "resourceTitle": "Current Resource Usage",
+      "networkLabel": "Network · In / Out",
+      "helpText": "This view displays live sampled metrics only. No commands, restarts, scaling, or authorization actions are performed on the server.",
+      "dismissHint": "Press ESC or click backdrop to close",
+      "openFullMonitor": "View Full Monitor"
+    }
   },
   "textAssist": {
     "hint": "Generate from the name with AI, or polish the current text",
@@ -9166,5 +9798,31 @@
         "cloud": "Cloud hosts"
       }
     }
+  },
+  "adminThemes": {
+    "title": "Themes",
+    "description": "A theme is a complete frontend. Upload a ZIP to install one, click a screenshot to enlarge it, and reload after choosing it.",
+    "builtinDescription": "Official built-in Octop dashboard with chat, expert management, automation, and system settings.",
+    "downloadTemplate": "Download template",
+    "downloadFailed": "Could not download the template",
+    "upload": "Upload theme",
+    "uploaded": "Installed {{name}}",
+    "uploadFailed": "Could not upload the theme",
+    "loadFailed": "Could not load themes",
+    "active": "Active",
+    "inUse": "In use",
+    "use": "Use",
+    "delete": "Delete",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "This removes the theme directory. Switch away from a theme before deleting it.",
+    "deleted": "Deleted {{name}}",
+    "noScreenshot": "This theme has no screenshot, so a placeholder is shown.",
+    "appliedTitle": "Theme switched",
+    "appliedHint": "{{name}} was saved. Reload to show this frontend to everyone.",
+    "reload": "Reload now",
+    "later": "Later",
+    "applyFailed": "Could not switch theme",
+    "envOverride": "OCTOP_THEME={{name}} overrides the config file, so the theme cannot be switched here.",
+    "totalCount": "{{count}} themes"
   }
 }

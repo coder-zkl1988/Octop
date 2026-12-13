@@ -1,24 +1,18 @@
-import { createGlobalStyle } from "antd-style";
-import { ConfigProvider } from "antd";
-import zhCN from "antd/locale/zh_CN";
-import enUS from "antd/locale/en_US";
-import dayjs from "dayjs";
-import "dayjs/locale/zh-cn";
-import { useEffect } from "react";
-import DesktopWindowDragBand from "./components/DesktopWindowDragBand";
+import { ConfigProvider, Empty } from "antd";
+import { lazy, Suspense, useEffect, useState } from "react";
+import {
+  applyDayjsLocale,
+  cachedAntdLocale,
+  loadAntdLocale,
+} from "./antdLocale";
 import {
   DesktopChromeProvider,
   useDesktopChrome,
 } from "./hooks/useDesktopChrome";
+import { useNativeWindowChrome } from "./hooks/useNativeWindowChrome";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { routerBasename } from "./utils/publicUrl";
 import { useTranslation } from "react-i18next";
-import MainLayout from "./layouts/MainLayout";
-import LoginPage from "./pages/Login";
-import OidcComplete from "./pages/Login/OidcComplete";
-import SetupPage from "./pages/Setup";
-import InvitePage from "./pages/Invite";
-import SharePage from "./pages/Share";
 import DeviceRevokedPage from "./pages/Enterprise/DeviceRevoked";
 import { EnterpriseProvider } from "./enterprise/EnterpriseContext";
 import { EnterpriseSettingsModalProvider } from "./enterprise/SettingsModalContext";
@@ -26,8 +20,13 @@ import RevokedGate, { DEVICE_REVOKED_PATH } from "./enterprise/RevokedGate";
 import EnterpriseStateGate from "./enterprise/EnterpriseStateGate";
 import AuthGuard from "./components/AuthGuard";
 import SelfHostedAuthRoutes from "./components/SelfHostedAuthRoutes";
+import BrandLoading from "./components/BrandLoading";
+import PwaUpdatePrompt from "./components/PwaUpdatePrompt";
+import DesktopWindowDragBand from "./components/DesktopWindowDragBand";
+import WindowsAppMenu from "./components/WindowsAppMenu";
 import OctopSpinner from "./components/OctopSpinner";
 import { AntdAppProvider } from "./components/AntdAppProvider";
+import { popupLayer } from "./utils/overlayLayers";
 import GlobalErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { AgentProvider } from "./context/AgentContext";
@@ -50,12 +49,14 @@ import "./styles/ispace-tokens.css";
 import "./styles/ispace-skin.css";
 import "./styles/tabby-enterprise-shell.css";
 
-const GlobalStyle = createGlobalStyle`
-* {
-  margin: 0;
-  box-sizing: border-box;
-}
-`;
+const MainLayout = lazy(() => import("./layouts/MainLayout"));
+const LoginPage = lazy(() => import("./pages/Login"));
+const OidcComplete = lazy(() => import("./pages/Login/OidcComplete"));
+const SetupPage = lazy(() => import("./pages/Setup"));
+const InvitePage = lazy(() => import("./pages/Invite"));
+const SharePage = lazy(() => import("./pages/Share"));
+
+const EMPTY_CONFIG = { image: Empty.PRESENTED_IMAGE_SIMPLE };
 
 function ThemedApp() {
   const { isDark } = useTheme();
@@ -63,14 +64,27 @@ function ThemedApp() {
   const isMobile = useIsMobile();
   const desktopChrome = useDesktopChrome();
   const enterpriseShell = isEnterpriseDesktopShell();
+  // Native window buttons follow the app theme. Linux draws square ones.
+  useNativeWindowChrome();
   // Make antd built-ins (Popconfirm OK/Cancel, Modal default footer, Empty,
   // Pagination, DatePicker, Table… ) follow the current UI language.
   // DatePicker month/weekday labels come from dayjs — keep it in sync too.
   const isZh = i18n.language?.toLowerCase().startsWith("zh") ?? false;
-  const antdLocale = isZh ? zhCN : enUS;
-  dayjs.locale(isZh ? "zh-cn" : "en");
+  const [antdLocale, setAntdLocale] = useState(() => cachedAntdLocale(isZh));
 
   useUnauthorizedRedirect();
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadAntdLocale(isZh).then((locale) => {
+      if (cancelled) return;
+      applyDayjsLocale(isZh);
+      setAntdLocale(locale);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isZh]);
 
   // Set document title based on current language
   useEffect(() => {
@@ -95,43 +109,52 @@ function ThemedApp() {
       theme={themeConfig}
       prefixCls="octop"
       locale={antdLocale}
+      empty={EMPTY_CONFIG}
+      getPopupContainer={popupLayer}
       spin={{ indicator: <OctopSpinner /> }}
     >
       <AntdAppProvider>
         <DesktopChromeProvider value={desktopChrome}>
           <DesktopWindowDragBand />
+          <WindowsAppMenu />
+          <PwaUpdatePrompt />
           <EnterpriseProvider>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route element={<SelfHostedAuthRoutes />}>
-                <Route path="/login/oidc/complete" element={<OidcComplete />} />
-                <Route path="/setup" element={<SetupPage />} />
-                <Route path="/invite" element={<InvitePage />} />
-              </Route>
-              <Route path="/share/:shareId" element={<SharePage />} />
-              <Route
-                path={DEVICE_REVOKED_PATH}
-                element={<DeviceRevokedPage />}
-              />
-              <Route
-                path="/*"
-                element={
-                  <RevokedGate>
-                    <AuthGuard>
-                      <AgentProvider>
-                        <LayoutModeProvider>
-                          <VoiceOutputProvider>
-                            <EnterpriseSettingsModalProvider>
-                              <MainLayout />
-                            </EnterpriseSettingsModalProvider>
-                          </VoiceOutputProvider>
-                        </LayoutModeProvider>
-                      </AgentProvider>
-                    </AuthGuard>
-                  </RevokedGate>
-                }
-              />
-            </Routes>
+            <Suspense fallback={<BrandLoading viewport />}>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route element={<SelfHostedAuthRoutes />}>
+                  <Route
+                    path="/login/oidc/complete"
+                    element={<OidcComplete />}
+                  />
+                  <Route path="/setup" element={<SetupPage />} />
+                  <Route path="/invite" element={<InvitePage />} />
+                </Route>
+                <Route path="/share/:shareId" element={<SharePage />} />
+                <Route
+                  path={DEVICE_REVOKED_PATH}
+                  element={<DeviceRevokedPage />}
+                />
+                <Route
+                  path="/*"
+                  element={
+                    <RevokedGate>
+                      <AuthGuard>
+                        <AgentProvider>
+                          <LayoutModeProvider>
+                            <VoiceOutputProvider>
+                              <EnterpriseSettingsModalProvider>
+                                <MainLayout />
+                              </EnterpriseSettingsModalProvider>
+                            </VoiceOutputProvider>
+                          </LayoutModeProvider>
+                        </AgentProvider>
+                      </AuthGuard>
+                    </RevokedGate>
+                  }
+                />
+              </Routes>
+            </Suspense>
             <EnterpriseStateGate />
           </EnterpriseProvider>
         </DesktopChromeProvider>
@@ -147,7 +170,6 @@ function App() {
     // Suspense fallback, so a nav click looks like it did nothing.
     <BrowserRouter basename={routerBasename()} useTransitions={false}>
       <GlobalErrorBoundary>
-        <GlobalStyle />
         <ThemeProvider>
           <ThemedApp />
         </ThemeProvider>

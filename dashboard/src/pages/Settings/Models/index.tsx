@@ -291,7 +291,7 @@ export default function ModelsPage() {
   const hasContent = presets.length > 0 || providers.length > 0;
 
   return (
-    <PageShell
+    <PageShell.Tabbed
       title={t("pageShell.models.title")}
       subtitle={t("pageShell.models.subtitle")}
       actions={
@@ -305,6 +305,106 @@ export default function ModelsPage() {
             </Button>
           </Space>
         ) : null
+      }
+      tabBar={
+        <Tabs
+          className={styles.modelTabNav}
+          activeKey={modelCategory}
+          onChange={setModelCategory}
+          items={[
+            ...(canChat
+              ? [
+                  {
+                    key: "chat",
+                    label: (
+                      <span className={styles.modelTabLabel}>
+                        <MessageSquareText size={14} />
+                        {t("models.chatModelsTab")}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+            ...(canEmbedding
+              ? [
+                  {
+                    key: "embedding",
+                    label: (
+                      <span className={styles.modelTabLabel}>
+                        <Boxes size={14} />
+                        {t("models.embeddingModelsTab")}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+            ...(canGeneration
+              ? [
+                  {
+                    key: "generation",
+                    label: (
+                      <span className={styles.modelTabLabel}>
+                        <Images size={14} />
+                        {t("models.generationModelsTab")}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+            ...(canVoice
+              ? [
+                  {
+                    key: "voice",
+                    label: (
+                      <span className={styles.modelTabLabel}>
+                        <Mic2 size={14} />
+                        {t("models.voiceModelsTab")}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+            ...(canDecision
+              ? [
+                  {
+                    key: "decision",
+                    label: (
+                      <span className={styles.modelTabLabel}>
+                        <Scale size={14} />
+                        {t("models.decisionModelsTab")}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+            ...(canSearch
+              ? [
+                  {
+                    key: "search",
+                    label: (
+                      <span className={styles.modelTabLabel}>
+                        <Search size={14} />
+                        {t("models.searchModelsTab")}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+            ...(canPhone
+              ? [
+                  {
+                    key: "phone",
+                    label: (
+                      <span className={styles.modelTabLabel}>
+                        <Smartphone size={14} />
+                        {t("models.phoneModelsTab")}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
       }
     >
       {enterpriseMode && enterpriseSnapshot && (
@@ -329,103 +429,6 @@ export default function ModelsPage() {
           )}
         </div>
       )}
-      <Tabs
-        activeKey={modelCategory}
-        onChange={setModelCategory}
-        items={[
-          ...(canChat
-            ? [
-                {
-                  key: "chat",
-                  label: (
-                    <span className={styles.modelTabLabel}>
-                      <MessageSquareText size={14} />
-                      {t("models.chatModelsTab")}
-                    </span>
-                  ),
-                },
-              ]
-            : []),
-          ...(canEmbedding
-            ? [
-                {
-                  key: "embedding",
-                  label: (
-                    <span className={styles.modelTabLabel}>
-                      <Boxes size={14} />
-                      {t("models.embeddingModelsTab")}
-                    </span>
-                  ),
-                },
-              ]
-            : []),
-          ...(canGeneration
-            ? [
-                {
-                  key: "generation",
-                  label: (
-                    <span className={styles.modelTabLabel}>
-                      <Images size={14} />
-                      {t("models.generationModelsTab")}
-                    </span>
-                  ),
-                },
-              ]
-            : []),
-          ...(canVoice
-            ? [
-                {
-                  key: "voice",
-                  label: (
-                    <span className={styles.modelTabLabel}>
-                      <Mic2 size={14} />
-                      {t("models.voiceModelsTab")}
-                    </span>
-                  ),
-                },
-              ]
-            : []),
-          ...(canDecision
-            ? [
-                {
-                  key: "decision",
-                  label: (
-                    <span className={styles.modelTabLabel}>
-                      <Scale size={14} />
-                      {t("models.decisionModelsTab")}
-                    </span>
-                  ),
-                },
-              ]
-            : []),
-          ...(canSearch
-            ? [
-                {
-                  key: "search",
-                  label: (
-                    <span className={styles.modelTabLabel}>
-                      <Search size={14} />
-                      {t("models.searchModelsTab")}
-                    </span>
-                  ),
-                },
-              ]
-            : []),
-          ...(canPhone
-            ? [
-                {
-                  key: "phone",
-                  label: (
-                    <span className={styles.modelTabLabel}>
-                      <Smartphone size={14} />
-                      {t("models.phoneModelsTab")}
-                    </span>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
       {modelCategory === "phone" ? (
         <PhoneModelSettingsPanel />
       ) : modelCategory === "generation" ? (
@@ -564,6 +567,6 @@ export default function ModelsPage() {
           apiPrefix="/admin/providers"
         />
       )}
-    </PageShell>
+    </PageShell.Tabbed>
   );
 }

@@ -32,6 +32,7 @@ import {
   CRON_SCRIPT_MAX_LEN,
 } from "../constants";
 import { CHANNEL_LABEL_KEYS } from "../../../Agent/Channels/components/constants";
+import ExpertComposerDefaultsFields from "../../../Experts/components/ExpertComposerDefaultsFields";
 import { LATEST_SESSION_TARGET, channelFromSessionKey } from "../cronDisplay";
 import { defaultOnceRunAt, isFutureWallClock } from "../onceSchedule";
 import type { CronJobFormValues } from "../useCronJobs";
@@ -50,10 +51,21 @@ interface JobDrawerProps {
   activeAgentId: string | null;
   /** Expert chooser shown first when creating from 全部专家. */
   expertPicker?: ReactNode;
+  scriptSupported?: boolean;
   cronTimezone: string;
   form: FormInstance<CronJobFormValues>;
   onClose: () => void;
   onSubmit: (values: CronJobFormValues) => void;
+}
+
+const fieldHintStyle = {
+  fontSize: 12,
+  lineHeight: 1.5,
+  color: "var(--fn-text-tertiary)",
+} as const;
+
+function FieldHint({ children }: { children: string }) {
+  return <span style={fieldHintStyle}>{children}</span>;
 }
 
 function SectionHeader({
@@ -84,6 +96,7 @@ export function JobDrawer({
   editingJob,
   activeAgentId,
   expertPicker,
+  scriptSupported = true,
   cronTimezone,
   form,
   onClose,
@@ -107,9 +120,6 @@ export function JobDrawer({
     Array<{ label: string; value: string }>
   >([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
-  const [connectorOptions, setConnectorOptions] = useState<
-    Array<{ label: string; value: string }>
-  >([]);
   const [connectorsLoading, setConnectorsLoading] = useState(false);
   const [mailOptions, setMailOptions] = useState<
     Array<{ label: string; value: string }>
@@ -216,7 +226,7 @@ export function JobDrawer({
 
   useEffect(() => {
     if (!open) {
-      setConnectorOptions([]);
+      setMailOptions([]);
       return;
     }
     setConnectorsLoading(true);
@@ -237,28 +247,8 @@ export function JobDrawer({
               label: i.display_name || i.instance_id,
             })),
         );
-        setConnectorOptions(
-          (instances || [])
-            .filter(
-              (i) =>
-                i.status === "active" &&
-                i.has_credentials &&
-                i.usable !== false,
-            )
-            .map((i) => ({
-              value: i.mcp_server_name,
-              label: i.display_name?.trim()
-                ? `${i.display_name}${
-                    i.shared && i.owner_display_name
-                      ? ` · ${i.owner_display_name}`
-                      : ""
-                  } (${i.mcp_server_name})`
-                : i.mcp_server_name,
-            })),
-        );
       })
       .catch(() => {
-        setConnectorOptions([]);
         setMailOptions([]);
       })
       .finally(() => setConnectorsLoading(false));
@@ -277,6 +267,18 @@ export function JobDrawer({
       open={open}
       onClose={onClose}
       destroyOnHidden
+      footer={
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button
+            type="primary"
+            className="is-cta"
+            onClick={() => form.submit()}
+          >
+            {t("common.save")}
+          </Button>
+        </div>
+      }
     >
       {remote ? (
         <Alert
@@ -409,7 +411,7 @@ export function JobDrawer({
                 },
               },
             ]}
-            extra={t("cronJobs.form.onceHint")}
+            extra={<FieldHint>{t("cronJobs.form.onceHint")}</FieldHint>}
           >
             <DatePicker
               showTime={{ format: "HH:mm" }}
@@ -427,7 +429,7 @@ export function JobDrawer({
                 message: t("cronJobs.form.agentlySelectMailbox"),
               },
             ]}
-            extra={t("cronJobs.form.agentlyHint")}
+            extra={<FieldHint>{t("cronJobs.form.agentlyHint")}</FieldHint>}
           >
             <Select options={mailOptions} loading={connectorsLoading} />
           </Form.Item>
@@ -468,7 +470,7 @@ export function JobDrawer({
                 { required: true, message: t("cronJobs.pleaseInputCron") },
               ]}
               tooltip={t("cronJobs.form.cronTooltip")}
-              extra={t("cronJobs.form.cronExamples")}
+              extra={<FieldHint>{t("cronJobs.form.cronExamples")}</FieldHint>}
             >
               <Input
                 placeholder="0 9 * * *"
@@ -506,11 +508,20 @@ export function JobDrawer({
             <Select.Option value="text">
               {t("cronJobs.form.taskTypeText")}
             </Select.Option>
-            <Select.Option value="script">
+            <Select.Option value="script" disabled={!scriptSupported}>
               {t("cronJobs.form.taskTypeScript")}
             </Select.Option>
           </Select>
         </Form.Item>
+
+        {!scriptSupported && taskType === "script" ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={t("cronJobs.form.scriptBackendUnsupported")}
+          />
+        ) : null}
 
         {taskType === "agent" ? (
           <Form.Item
@@ -646,22 +657,11 @@ export function JobDrawer({
               />
             </Form.Item>
 
-            <Form.Item
-              name="mcp_servers"
-              label={t("cronJobs.form.connectors")}
-              tooltip={t("cronJobs.form.connectorsTooltip")}
-              extra={t("cronJobs.form.connectorsHint")}
-            >
-              <Select
-                mode="multiple"
-                allowClear
-                showSearch
-                loading={connectorsLoading}
-                placeholder={t("cronJobs.form.connectorsPlaceholder")}
-                options={connectorOptions}
-                optionFilterProp="label"
-              />
-            </Form.Item>
+            <ExpertComposerDefaultsFields
+              agentId={remote ? activeAgentId : undefined}
+              knowledgeTooltip={t("cronJobs.form.knowledgeBasesTooltip")}
+              connectorsTooltip={t("cronJobs.form.connectorsTooltip")}
+            />
           </>
         ) : null}
 
@@ -686,7 +686,9 @@ export function JobDrawer({
               label={t("cronJobs.form.sessionKey")}
               tooltip={t("cronJobs.form.sessionKeyTooltip")}
               initialValue={LATEST_SESSION_TARGET}
-              extra={t("cronJobs.form.sessionKeyDefault")}
+              extra={
+                <FieldHint>{t("cronJobs.form.sessionKeyDefault")}</FieldHint>
+              }
             >
               <Select
                 showSearch
@@ -697,22 +699,6 @@ export function JobDrawer({
             </Form.Item>
           </>
         )}
-
-        <Form.Item>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: 8,
-              marginTop: 16,
-            }}
-          >
-            <Button onClick={onClose}>{t("common.cancel")}</Button>
-            <Button type="primary" htmlType="submit" className="is-cta">
-              {t("common.save")}
-            </Button>
-          </div>
-        </Form.Item>
       </Form>
     </Drawer>
   );

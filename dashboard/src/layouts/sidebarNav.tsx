@@ -1,3 +1,4 @@
+import { memoryPaths } from "../routes/memoryPaths";
 import type { ReactNode } from "react";
 import {
   Monitor,
@@ -5,9 +6,8 @@ import {
   Timer,
   Waypoints,
   Link2,
-  Database,
+  ChartNetwork,
   Cpu,
-  Brain,
   Users as UsersIcon,
   Activity,
   Share2,
@@ -43,6 +43,7 @@ const PERSONALIZATION_NAV_TABS = [
   { key: "agent_plugins", path: "/personalization/plugins" },
   { key: "mbti", path: "/personalization/mbti" },
   { key: "memory", path: "/personalization/memory" },
+  { key: "memory_defaults", path: memoryPaths.global },
 ] as const;
 
 function personalizationNavPath(user: OctopUser | null): string {
@@ -79,8 +80,8 @@ export const SIDEBAR_NAV_KEYS = [
   "personalization",
   "channels",
   "connectors",
-  "skill-packages",
   "knowledge-bases",
+  "skill-packages",
   "bridge",
   "workbench",
   "remote-desktop",
@@ -89,7 +90,6 @@ export const SIDEBAR_NAV_KEYS = [
   "apps",
   "admin-users",
   "models",
-  "admin-memory",
   "admin-storage",
   "admin-plugins",
   "admin-security",
@@ -143,8 +143,8 @@ export const SIDEBAR_GROUPED_NAV_KEYS = [
   "personalization",
   "channels",
   "connectors",
-  "skill-packages",
   "knowledge-bases",
+  "skill-packages",
   "bridge",
   "workbench",
   "remote-desktop",
@@ -152,7 +152,6 @@ export const SIDEBAR_GROUPED_NAV_KEYS = [
   "acp",
   "admin-users",
   "models",
-  "admin-memory",
   "admin-storage",
   "admin-plugins",
   "admin-security",
@@ -205,7 +204,7 @@ export function buildNavSections(
     resourceItems.push({
       key: "knowledge-bases",
       path: "/knowledge-bases",
-      icon: <Database size={iconSize} strokeWidth={iconStroke} />,
+      icon: <ChartNetwork size={iconSize} strokeWidth={iconStroke} />,
       labelKey: "nav.knowledgeBases",
     });
   }
@@ -348,14 +347,6 @@ export function buildNavSections(
         path: "/admin/users",
         icon: <UsersIcon size={iconSize} strokeWidth={iconStroke} />,
         labelKey: "nav.adminUsers",
-      });
-    }
-    if (navAllowed(user, "admin-memory")) {
-      adminItems.push({
-        key: "admin-memory",
-        path: "/admin/memory",
-        icon: <Brain size={iconSize} strokeWidth={iconStroke} />,
-        labelKey: "nav.adminMemory",
       });
     }
     if (navAllowed(user, "admin-storage")) {

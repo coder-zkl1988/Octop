@@ -86,6 +86,7 @@ async def seed_openai_provider(
     *,
     name: str = "openai",
     api_key: str = "k",
+    vision: bool = False,
 ) -> None:
     r = await client.post(
         "/api/admin/providers",
@@ -100,7 +101,7 @@ async def seed_openai_provider(
                     "id": "gpt-4o",
                     "name": "GPT-4o",
                     "enabled": True,
-                    "input": ["text"],
+                    "input": ["text", "image"] if vision else ["text"],
                     "thinking": False,
                 }
             ],
