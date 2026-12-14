@@ -87,7 +87,7 @@
     "copied": "Copied to clipboard",
     "copy": "Copy",
     "copyFailed": "Failed to copy to clipboard",
-    "askTabbyHint": "If installation fails, copy the error details below and send them to Tabby for help.",
+    "askOctopHint": "If installation fails, copy the error details below and send them to Tabby for help.",
     "close": "Close",
     "contentPlaceholder": "Enter content...",
     "emojiPick": "Choose emoji",
@@ -116,13 +116,23 @@
       "error": "Error",
       "unknown": "Unknown"
     },
-    "copyErrorForTabby": "Copy error details",
+    "copyErrorForOctop": "Copy error details",
     "installLogEmpty": "(No install log available)",
     "tokenCountPresets": "Quick fill",
     "tokenCountPreview": "About {{label}} tokens ({{exact}})",
     "back": "Back",
     "comingSoon": "Coming soon",
-    "notImplemented": "This page is under construction."
+    "notImplemented": "This page is under construction.",
+    "createSuccess": "Created successfully",
+    "createFailed": "Failed to create",
+    "deleteSuccess": "Deleted successfully",
+    "detail": "View details",
+    "downloadFailed": "Download failed",
+    "loadFailed": "Failed to load",
+    "saved": "Saved",
+    "saving": "Saving…",
+    "search": "Search",
+    "stop": "Stop"
   },
   "apiErrors": {
     "AUTH_FAILED": "Authentication failed.",
@@ -403,7 +413,8 @@
     "chatHistory": "Session list",
     "passkeys": "Passkeys",
     "localSettings": "This device",
-    "frontendThemes": "Themes"
+    "frontendThemes": "Themes",
+    "primary": "Primary navigation"
   },
   "skillPackages": {
     "title": "Skill Packages",
@@ -1051,6 +1062,7 @@
       "install": "Install",
       "installFailed": "Failed to install template",
       "drawerTitle": "Publish expert template",
+      "drawerHint": "Only expert config markdown (SOUL, IDENTITY, …), skills, and sub-agent definitions are included. Runtime data such as memory DB, uploads, and built-in skills is excluded.",
       "fieldName": "Template name",
       "fieldDescription": "Description",
       "fieldWelcomeZh": "Welcome message (Chinese)",
@@ -2236,7 +2248,13 @@
       "sunny": "Sunny",
       "rainy": "Rainy",
       "cloudy": "Cloudy"
-    }
+    },
+    "openExpertProfile": "Expert profile",
+    "projectsTitle": "Projects",
+    "projectFilter": "Filter projects",
+    "projectFilterShow": "Show",
+    "projectFilterSort": "Sort",
+    "projectFilterCreate": "New"
   },
   "tools": {
     "unknown": "Unknown tool",
@@ -2536,11 +2554,13 @@
         "revoked": "Signing key revoked",
         "missingKey": "Signing key missing",
         "unsigned": "Unsigned"
-      }
+      },
+      "author": "Author"
     },
     "turnReview": "View this turn's changes",
     "rewindAction": "Undo this turn's changes",
-    "rewindNoChanges": "This turn has no files that can be rewound. Only files changed by the AI in this turn and untouched since can be restored."
+    "rewindNoChanges": "This turn has no files that can be rewound. Only files changed by the AI in this turn and untouched since can be restored.",
+    "turnDiffLabel": "This turn's changes"
   },
   "backup": {
     "storedTitle": "Backup files",
@@ -5263,6 +5283,8 @@
       "custom": "Custom color",
       "crimson": "Crimson"
     },
+    "currentVersion": "Current version v{{version}}",
+    "currentVersionAdmin": "Current version v{{version}}. Click to open Updates.",
     "versionUpdateAvailable": "v{{current}} installed — v{{latest}} is available. Click to open Updates.",
     "versionUpdateAvailableReadonly": "v{{current}} installed — v{{latest}} is available",
     "newVersionBadge": "New version",
@@ -5736,7 +5758,10 @@
       "copy": "Copy",
       "copied": "Copied",
       "copyFailed": "Copy failed. Select and copy it manually.",
-      "close": "Saved, close"
+      "close": "Saved, close",
+      "aiInstall": "Set up with AI",
+      "connect": "Connect",
+      "manualConfig": "Manual setup"
     },
     "strong": {
       "contextNotice": "Strong memory is loaded once when a session starts and stays in that session's context.",
@@ -6536,7 +6561,8 @@
       "compaction": "Context compaction",
       "manual": "Manual entry",
       "total": "Total {{n}}"
-    }
+    },
+    "conversationSearchPlaceholder": "Search conversation titles or session IDs"
   },
   "personalization": {
     "title": "Personalization",
@@ -7350,7 +7376,7 @@
       "manualDesc": "Run the script in a terminal, or follow the official docs for your platform, then start Docker Desktop / dockerd.",
       "copyScript": "Copy install script",
       "docs": "Official install docs",
-      "sectionTabby": "3. Install via Tabby",
+      "sectionOctop": "3. Install via Tabby",
       "octopDesc": "Copy the prompt below into an Tabby chat and let the agent help install and verify Docker.",
       "copyPrompt": "Copy prompt",
       "copiedScript": "Install script copied to clipboard",
@@ -8677,7 +8703,7 @@
       "checking": "Probing ACP…",
       "sectionAuto": "Automatic install",
       "sectionManual": "Manual install",
-      "sectionTabby": "Install with Tabby",
+      "sectionOctop": "Install with Tabby",
       "autoDesc": "Run the official installer on the machine that runs Tabby, then probe again.",
       "autoDescUnavailable": "This system cannot install without a password prompt. Copy the command for your OS instead.",
       "manualDesc": "Commands are listed per operating system. One-click install only runs on the Tabby host.",
@@ -9359,7 +9385,11 @@
       "helpText": "This view displays live sampled metrics only. No commands, restarts, scaling, or authorization actions are performed on the server.",
       "dismissHint": "Press ESC or click backdrop to close",
       "openFullMonitor": "View Full Monitor"
-    }
+    },
+    "authExpired": "Authorization session expired. Click “Authorize” again.",
+    "syncing": "Syncing",
+    "tccliMirrorFailed": "Authorized, but syncing to the local tccli failed",
+    "tccliMirrorFailedHint": "The ops expert in chat reads ~/.tccli/*.credential. This write did not succeed, so it may still report invalid credentials. Check the directory's permissions and free disk space."
   },
   "textAssist": {
     "hint": "Generate from the name with AI, or polish the current text",
@@ -9824,5 +9854,10 @@
     "applyFailed": "Could not switch theme",
     "envOverride": "OCTOP_THEME={{name}} overrides the config file, so the theme cannot be switched here.",
     "totalCount": "{{count}} themes"
+  },
+  "assistant": {
+    "dockBottom": "Dock to the bottom",
+    "dockRight": "Dock to the right",
+    "undock": "Undock"
   }
 }

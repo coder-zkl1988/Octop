@@ -87,7 +87,7 @@
     "copied": "已复制到剪贴板",
     "copy": "复制",
     "copyFailed": "复制到剪贴板失败",
-    "askTabbyHint": "若安装失败，可复制下方错误信息发给 Tabby 排查。",
+    "askOctopHint": "若安装失败，可复制下方错误信息发给 Tabby 排查。",
     "close": "关闭",
     "contentPlaceholder": "输入内容...",
     "emojiPick": "选择 Emoji",
@@ -116,13 +116,23 @@
       "error": "异常",
       "unknown": "未知"
     },
-    "copyErrorForTabby": "复制错误信息",
+    "copyErrorForOctop": "复制错误信息",
     "installLogEmpty": "（暂无安装日志）",
     "tokenCountPresets": "快速填写",
     "tokenCountPreview": "约 {{label}} tokens（{{exact}}）",
     "back": "返回",
     "comingSoon": "即将上线",
-    "notImplemented": "页面建设中。"
+    "notImplemented": "页面建设中。",
+    "createSuccess": "创建成功",
+    "createFailed": "创建失败",
+    "deleteSuccess": "删除成功",
+    "detail": "查看详情",
+    "downloadFailed": "下载失败",
+    "loadFailed": "加载失败",
+    "saved": "已保存",
+    "saving": "保存中…",
+    "search": "搜索",
+    "stop": "停止"
   },
   "apiErrors": {
     "AUTH_FAILED": "认证失败。",
@@ -403,7 +413,8 @@
     "chatHistory": "会话列表",
     "passkeys": "通行密钥",
     "localSettings": "本机设置",
-    "frontendThemes": "主题"
+    "frontendThemes": "主题",
+    "primary": "主导航"
   },
   "skillPackages": {
     "title": "技能包",
@@ -1051,6 +1062,7 @@
       "install": "安装",
       "installFailed": "安装模板失败",
       "drawerTitle": "发布专家模板",
+      "drawerHint": "仅打包专家配置 Markdown（SOUL / IDENTITY 等）、Skills 与子 Agent 定义；对话记忆、上传文件、内置 Skills 等运行时数据不会包含。",
       "fieldName": "模板名称",
       "fieldDescription": "模板描述",
       "fieldWelcomeZh": "中文引导语",
@@ -2236,7 +2248,13 @@
       "sunny": "晴朗",
       "rainy": "雨天",
       "cloudy": "多云"
-    }
+    },
+    "openExpertProfile": "专家资料",
+    "projectsTitle": "项目",
+    "projectFilter": "筛选项目",
+    "projectFilterShow": "显示",
+    "projectFilterSort": "排序",
+    "projectFilterCreate": "新建"
   },
   "tools": {
     "unknown": "未知工具",
@@ -2536,11 +2554,13 @@
         "revoked": "签名密钥已吊销",
         "missingKey": "缺少签名密钥",
         "unsigned": "未签名"
-      }
+      },
+      "author": "作者"
     },
     "turnReview": "查看本轮改动",
     "rewindAction": "撤销本轮修改",
-    "rewindNoChanges": "本轮没有可回滚的文件更改。此操作只会恢复本轮 AI 修改、且之后未被再次修改的文件。"
+    "rewindNoChanges": "本轮没有可回滚的文件更改。此操作只会恢复本轮 AI 修改、且之后未被再次修改的文件。",
+    "turnDiffLabel": "本轮改动"
   },
   "backup": {
     "storedTitle": "备份文件",
@@ -5263,6 +5283,8 @@
       "custom": "自定义颜色",
       "crimson": "红色"
     },
+    "currentVersion": "当前版本 v{{version}}",
+    "currentVersionAdmin": "当前版本 v{{version}}，点击查看更新",
     "versionUpdateAvailable": "当前 v{{current}}，新版本 v{{latest}} 可用，点击前往更新",
     "versionUpdateAvailableReadonly": "当前 v{{current}}，新版本 v{{latest}} 可用",
     "newVersionBadge": "有新版本",
@@ -5736,7 +5758,10 @@
       "copy": "复制",
       "copied": "已复制",
       "copyFailed": "复制失败，请手动选中后复制",
-      "close": "我已保存，关闭"
+      "close": "我已保存，关闭",
+      "aiInstall": "交给 AI",
+      "connect": "连接",
+      "manualConfig": "手动配置"
     },
     "strong": {
       "contextNotice": "每个会话开始时加载一次强记忆，并持续用于该会话上下文。",
@@ -6536,7 +6561,8 @@
       "compaction": "上下文压缩",
       "manual": "手动录入",
       "total": "{{n}} 条"
-    }
+    },
+    "conversationSearchPlaceholder": "搜索对话标题或会话 ID"
   },
   "personalization": {
     "title": "个性化",
@@ -7350,7 +7376,7 @@
       "manualDesc": "在终端执行下列脚本，或打开官方文档按平台安装后启动 Docker Desktop / dockerd。",
       "copyScript": "复制安装脚本",
       "docs": "官方安装文档",
-      "sectionTabby": "3. Tabby 安装",
+      "sectionOctop": "3. Tabby 安装",
       "octopDesc": "将下列提示词复制到 Tabby 对话，让专家协助安装与验证。",
       "copyPrompt": "复制提示词",
       "copiedScript": "安装脚本已复制到剪贴板",
@@ -8677,7 +8703,7 @@
       "checking": "正在探测 ACP…",
       "sectionAuto": "自动安装",
       "sectionManual": "手动安装",
-      "sectionTabby": "交给 Tabby 安装",
+      "sectionOctop": "交给 Tabby 安装",
       "autoDesc": "在运行 Tabby 的这台机器上执行官方安装脚本，然后重新探测。",
       "autoDescUnavailable": "当前系统不能免密自动安装。可以复制对应系统的命令自己执行。",
       "manualDesc": "按操作系统给出安装命令。一键安装只会装到运行 Tabby 的这台机器。",
@@ -9359,7 +9385,11 @@
       "helpText": "此视图展示该实例的实时采样指标。不会对服务器执行任何命令，也不发起重启、扩缩容或授权请求。",
       "dismissHint": "ESC 关闭 · 点击遮罩关闭",
       "openFullMonitor": "查看完整监控"
-    }
+    },
+    "authExpired": "授权会话已失效，请重新点击「一键授权」",
+    "syncing": "同步中",
+    "tccliMirrorFailed": "已授权，但同步到本机 tccli 失败",
+    "tccliMirrorFailedHint": "对话里的运维专家读的是 ~/.tccli/*.credential，本次没写成功，它可能仍然提示凭据失效。请检查该目录权限与磁盘空间。"
   },
   "textAssist": {
     "hint": "可用 AI 根据名称生成，或润色当前内容",
@@ -9824,5 +9854,10 @@
     "applyFailed": "切换主题失败",
     "envOverride": "环境变量 OCTOP_THEME={{name}} 正在覆盖配置文件，这里不能切换主题。",
     "totalCount": "共 {{count}} 个主题"
+  },
+  "assistant": {
+    "dockBottom": "停靠在底部",
+    "dockRight": "停靠在右侧",
+    "undock": "取消停靠"
   }
 }

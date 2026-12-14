@@ -845,7 +845,7 @@ export default function DesktopPanel({
                 icon={<Copy size={14} />}
                 onClick={() => void handleCopyInstallLog()}
               >
-                {t("common.copyErrorForTabby", "复制错误信息")}
+                {t("common.copyErrorForOctop", "复制错误信息")}
               </Button>
             </div>
             {renderInstallLog(
@@ -862,7 +862,7 @@ export default function DesktopPanel({
               }}
             >
               {t(
-                "common.askTabbyHint",
+                "common.askOctopHint",
                 "若安装失败，可复制下方错误信息发给 Tabby 排查。",
               )}
             </div>
