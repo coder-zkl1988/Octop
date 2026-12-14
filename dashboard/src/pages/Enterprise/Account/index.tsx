@@ -89,89 +89,120 @@ function OverviewTab({ snapshot }: { snapshot: EnterpriseSnapshot }) {
 
   return (
     <div className={styles.stack}>
-      <div className={cx(styles.grid3, !isTenantAdmin && styles.grid2Member)}>
-        <section className={cx(styles.card, styles.cardPad)}>
-          <div className={styles.who}>
-            <span className={styles.whoAv}>{member.name.slice(0, 1)}</span>
-            <div className={styles.whoCopy}>
-              <div>
-                <b className={styles.whoName}>{member.name}</b>{" "}
-                <span className="is-badge is-badge--brand">
-                  {t(`enterprise.core.role.${member.role}`)}
-                </span>
-              </div>
-              <div className={styles.muted}>{member.email}</div>
+      <section className={cx(styles.card, styles.profileCard)}>
+        <div className={styles.who}>
+          <span className={styles.whoAv}>{member.name.slice(0, 1)}</span>
+          <div className={styles.whoCopy}>
+            <div className={styles.whoNameRow}>
+              <b className={styles.whoName}>{member.name}</b>
+              <span className="is-badge is-badge--brand">
+                {t(`enterprise.core.role.${member.role}`)}
+              </span>
+            </div>
+            <div className={styles.whoEmail} title={member.email}>
+              {member.email}
             </div>
           </div>
-          <dl className={styles.kv}>
-            <dt>{t("enterprise.account.loginMethod")}</dt>
-            <dd>{t(`enterprise.core.loginMethod.${member.loginMethod}`)}</dd>
-            <dt>{t("enterprise.account.role")}</dt>
-            <dd>
+        </div>
+        <dl className={styles.metaGrid}>
+          <div className={styles.metaItem}>
+            <dt className={styles.metaLabel}>
+              {t("enterprise.account.loginMethod")}
+            </dt>
+            <dd className={styles.metaValue}>
+              {t(`enterprise.core.loginMethod.${member.loginMethod}`)}
+            </dd>
+          </div>
+          <div className={styles.metaItem}>
+            <dt className={styles.metaLabel}>{t("enterprise.account.role")}</dt>
+            <dd className={styles.metaValue}>
               {t("enterprise.account.roleAssigned", {
                 role: t(`enterprise.core.role.${member.role}`),
               })}
             </dd>
-            <dt>{t("enterprise.account.policyVersion")}</dt>
-            <dd>
+          </div>
+          <div className={styles.metaItem}>
+            <dt className={styles.metaLabel}>
+              {t("enterprise.account.policyVersion")}
+            </dt>
+            <dd className={styles.metaValue}>
               v{policy.version.replace(/^v/i, "")} ·{" "}
               {t("enterprise.account.policyUpdated", {
                 time: relativeTimeLabel(t, policy.updatedAt),
               })}
             </dd>
-            <dt>{t("enterprise.account.appVersion")}</dt>
-            <dd>
+          </div>
+          <div className={styles.metaItem}>
+            <dt className={styles.metaLabel}>
+              {t("enterprise.account.appVersion")}
+            </dt>
+            <dd className={styles.metaValue}>
               {app.version} · {t(`enterprise.core.channel.${app.channel}`)}
             </dd>
-          </dl>
-        </section>
+          </div>
+        </dl>
+      </section>
+
+      <div
+        className={cx(styles.statGrid, !isTenantAdmin && styles.statGridSingle)}
+      >
         {isTenantAdmin ? (
-          <section className={cx(styles.card, styles.cardPad)}>
-            <span className={styles.statLabel}>
-              {t("enterprise.account.balance.label")}
-              <span
-                className={cx(
-                  "is-badge is-badge--dot",
-                  balanceOk ? "is-badge--success" : "is-badge--danger",
-                )}
-              >
-                {balanceOk
-                  ? t("enterprise.account.balance.ok")
-                  : t("enterprise.account.balance.exhausted")}
+          <section className={cx(styles.card, styles.statCard)}>
+            <div className={styles.statTop}>
+              <span className={styles.statLabel}>
+                {t("enterprise.account.balance.label")}
+                <span
+                  className={cx(
+                    "is-badge is-badge--dot",
+                    balanceOk ? "is-badge--success" : "is-badge--danger",
+                  )}
+                >
+                  {balanceOk
+                    ? t("enterprise.account.balance.ok")
+                    : t("enterprise.account.balance.exhausted")}
+                </span>
               </span>
+              <div className={styles.statValue}>
+                <span className={styles.statNum}>
+                  {formatPoints(tenant.balancePoints)}
+                </span>
+                <span className={styles.statUnit}>
+                  {t("enterprise.core.points")}
+                </span>
+              </div>
+            </div>
+            <div className={styles.statMeta}>
+              <div>
+                {t("enterprise.account.balance.account", {
+                  tenant: tenant.name,
+                })}
+              </div>
+              <div>{t("enterprise.account.balance.hint")}</div>
+            </div>
+          </section>
+        ) : null}
+        <section className={cx(styles.card, styles.statCard)}>
+          <div className={styles.statTop}>
+            <span className={styles.statLabel}>
+              {t("enterprise.account.quota.label")}
             </span>
             <div className={styles.statValue}>
-              {formatPoints(tenant.balancePoints)}
+              <span className={styles.statNum}>
+                {formatPoints(quota.usedPoints)}
+              </span>
               <span className={styles.statUnit}>
+                / {formatPoints(quota.quotaPoints)}{" "}
                 {t("enterprise.core.points")}
               </span>
             </div>
-            <span className={styles.muted}>
-              {t("enterprise.account.balance.account", {
-                tenant: tenant.name,
-              })}
-              <br />
-              {t("enterprise.account.balance.hint")}
-            </span>
-          </section>
-        ) : null}
-        <section className={cx(styles.card, styles.cardPad)}>
-          <span className={styles.statLabel}>
-            {t("enterprise.account.quota.label")}
-          </span>
-          <div className={styles.statValue}>
-            {formatPoints(quota.usedPoints)}
-            <span className={styles.statUnit}>
-              / {formatPoints(quota.quotaPoints)} {t("enterprise.core.points")}
-            </span>
           </div>
           <Meter pct={pct} />
-          <span className={styles.muted}>
+          <div className={styles.statMeta}>
             {t("enterprise.account.quotaFoot", {
               date: formatServerYmd(quota.resetAt, timeZone),
               tokens: formatTokens(usage.local.tokens),
             })}
-          </span>
+          </div>
         </section>
       </div>
 
@@ -626,7 +657,11 @@ function DevicesTab({ snapshot }: { snapshot: EnterpriseSnapshot }) {
   );
 }
 
-export default function AccountPage() {
+export default function AccountPage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const { t } = useTranslation();
   const { snapshot, refresh } = useEnterprise();
   const location = useLocation();
@@ -644,45 +679,62 @@ export default function AccountPage() {
       </div>
     );
   const { tenant, member } = snapshot;
+  const tabList = (
+    <div
+      className={cx(styles.ltabs, embedded && styles.ltabsBorderless)}
+      role="tablist"
+    >
+      {TABS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={tab === key}
+          className={cx(styles.ltab, tab === key && styles.ltabActive)}
+          onClick={() =>
+            navigate({ hash: key === "overview" ? "" : key }, { replace: true })
+          }
+        >
+          {t(`enterprise.account.tabs.${key}`)}
+        </button>
+      ))}
+    </div>
+  );
+  const tenantBadge = (
+    <span className={styles.tenant}>
+      <span className={styles.tenantMark}>{tenant.mark}</span>
+      {tenant.name}
+    </span>
+  );
   return (
     <div className="page-container">
       <div className="page-content account-page-content">
         <div className={styles.page}>
-          <header className={styles.head}>
-            <div className={styles.titleRow}>
-              <h1 className={styles.title}>{t("enterprise.account.title")}</h1>
-              <span className={styles.tenant}>
-                <span className={styles.tenantMark}>{tenant.mark}</span>
-                {tenant.name}
-              </span>
+          {embedded ? (
+            <div className={styles.ltabsBar}>
+              {tabList}
+              {tenantBadge}
             </div>
-            <p className={styles.sub}>
-              {t(
-                member.role === "admin"
-                  ? "enterprise.account.subtitleAdmin"
-                  : "enterprise.account.subtitleMember",
-              )}
-            </p>
-          </header>
-          <div className={styles.ltabs} role="tablist">
-            {TABS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={tab === key}
-                className={cx(styles.ltab, tab === key && styles.ltabActive)}
-                onClick={() =>
-                  navigate(
-                    { hash: key === "overview" ? "" : key },
-                    { replace: true },
-                  )
-                }
-              >
-                {t(`enterprise.account.tabs.${key}`)}
-              </button>
-            ))}
-          </div>
+          ) : (
+            <>
+              <header className={styles.head}>
+                <div className={styles.titleRow}>
+                  <h1 className={styles.title}>
+                    {t("enterprise.account.title")}
+                  </h1>
+                  {tenantBadge}
+                </div>
+                <p className={styles.sub}>
+                  {t(
+                    member.role === "admin"
+                      ? "enterprise.account.subtitleAdmin"
+                      : "enterprise.account.subtitleMember",
+                  )}
+                </p>
+              </header>
+              {tabList}
+            </>
+          )}
           {tab === "overview" ? <OverviewTab snapshot={snapshot} /> : null}
           {tab === "policy" ? <PolicyTab snapshot={snapshot} /> : null}
           {tab === "devices" ? <DevicesTab snapshot={snapshot} /> : null}

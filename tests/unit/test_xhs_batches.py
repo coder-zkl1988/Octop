@@ -277,3 +277,81 @@ async def test_last_post_waiting_for_verification_holds_phone_after_batch_cancel
     assert len(ctx.phone_calls) == 1
     await verify(ctx, 0)
     assert domain.batches.reserved_device_ids(ctx.doc) == set()
+
+
+@pytest.mark.asyncio
+async def test_run_verify_marks_published_draft_and_batch_precheck_enforces_approval() -> None:
+    ctx = FakeContext(base_doc())
+    ctx.doc["member_settings"] = {"automation_level": "semi", "publish_window": "00:00-23:59"}
+    ctx.doc["drafts"][0]["review_status"] = "pending_review"
+    ctx.doc["drafts"][0]["nature"] = "life"
+    await domain.command(
+        ctx,
+        "batch.save",
+        {
+            "id": "b-gate",
+            "project_id": "p1",
+            "name": "拦截未审核",
+            "items": [{"id": "i1", "draft_id": "d1", "account_id": "a1"}],
+        },
+    )
+    with pytest.raises(domain.PluginAppError, match="draft_approval_required"):
+        await domain.command(ctx, "batch.precheck", {"id": "b-gate", "version": 1})
+
+    ctx.doc["drafts"][0]["review_status"] = "approved"
+    ctx.doc["drafts"][0]["images"][0]["origin"] = "upload"
+    await domain.command(ctx, "batch.precheck", {"id": "b-gate", "version": 1})
+    batch = ctx.doc["batches"][0]
+    ctx.receipts = [proof()]
+    await domain.command(
+        ctx,
+        "batch.start",
+        {
+            "id": "b-gate",
+            "version": batch["version"],
+            "confirmed": True,
+            "confirm_digest": batch["precheck"]["digest"],
+            "idempotency_key": "batch-pub-1",
+        },
+    )
+    await ctx.drain()
+    assert ctx.doc["drafts"][0].get("review_status") == "approved"
+    await verify(ctx, 0)
+    assert ctx.doc["drafts"][0]["review_status"] == "published"
+    assert ctx.doc["drafts"][0]["post_id"] == "post1"
+
+
+@pytest.mark.asyncio
+async def test_batch_advance_retry_once_retries_pre_dispatch_error_never_unknown() -> None:
+    doc = base_doc()
+    doc["member_settings"] = {"on_publish_failure": "retry_once"}
+    ctx = FakeContext(doc)
+    ctx.doc["batches"] = [
+        {"id": "b1", "project_id": "p1", "status": "running", "runtime_id": ctx.host.instance_id}
+    ]
+    ctx.doc["runs"] = [
+        {
+            "id": "r-err",
+            "batch_id": "b1",
+            "account_id": "a1",
+            "device_id": "phone-1",
+            "draft_id": "d1",
+            "kind": "publish",
+            "status": "error",
+            "error": "media_upload_failed",
+        },
+        {
+            "id": "r-unk",
+            "batch_id": "b1",
+            "account_id": "a2",
+            "device_id": "phone-2",
+            "draft_id": "d2",
+            "kind": "publish",
+            "status": "unknown",
+            "error": "timeout",
+        },
+    ]
+    await domain.batches.advance(ctx, domain, "b1")
+    runs_by_id = {r["id"]: r for r in ctx.doc["runs"]}
+    assert runs_by_id["r-err"]["status"] == "queued" and runs_by_id["r-err"]["retries"] == 1
+    assert runs_by_id["r-unk"]["status"] == "unknown"

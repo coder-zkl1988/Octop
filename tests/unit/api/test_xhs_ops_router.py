@@ -11,6 +11,7 @@ from octop.api.routers.xhs_ops import (
     XhsDiagnosisResource,
     XhsIdentityTaskResponse,
     XhsProjectResource,
+    XhsRunChunk,
     XhsRunResource,
     XhsRunResponse,
     XhsScheduleRunNowResponse,
@@ -407,3 +408,17 @@ def test_xhs_profile_readback_exposes_field_level_diffs() -> None:
     }
     assert fields[1]["differs"] is False
     assert fields[3]["comparable"] is False
+
+
+def test_xhs_run_chunk_accepts_home_null_keyword_and_string_anomalies() -> None:
+    chunk = XhsRunChunk.model_validate(
+        {
+            "index": 1,
+            "mode": "home",
+            "keyword": None,
+            "anomalies": ["no_results"],
+        }
+    )
+    assert chunk.mode == "home"
+    assert chunk.keyword is None
+    assert chunk.anomalies == ["no_results"]

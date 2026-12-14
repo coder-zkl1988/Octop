@@ -70,7 +70,9 @@ class InteractionConfig(Input):
         default_factory=lambda: InteractionRule(enabled=True, daily_cap=5, ratio_percent=10)
     )
     collect: InteractionRule = Field(
-        default_factory=lambda: InteractionRule(enabled=False, daily_cap=2, ratio_percent=3)
+        default_factory=lambda: InteractionRule(
+            enabled=False, daily_cap=2, ratio_percent=3, target_types=["core"]
+        )
     )
     follow: InteractionRule = Field(
         default_factory=lambda: InteractionRule(enabled=False, daily_cap=0, ratio_percent=0)
@@ -95,7 +97,7 @@ class BrowseDefaults(Input):
         default=5, ge=1, le=8, validation_alias=AliasChoices("posts_per_keyword", "postsPerKeyword")
     )
     home_feed_count: int = Field(
-        default=6, ge=0, le=12, validation_alias=AliasChoices("home_feed_count", "homeFeedCount")
+        default=6, ge=0, le=20, validation_alias=AliasChoices("home_feed_count", "homeFeedCount")
     )
     daily_target_posts: int = Field(
         default=90,
@@ -117,6 +119,8 @@ class BrowseDefaults(Input):
 
     @model_validator(mode="after")
     def ordered_gap(self) -> BrowseDefaults:
+        if self.dwell_sec_max < self.dwell_sec_min:
+            raise ValueError("dwell max below min")
         if self.open_gap_sec_max < self.open_gap_sec_min:
             raise ValueError("open gap max below min")
         return self
@@ -155,7 +159,7 @@ class RunPlan(Input):
     )
     keywords: list[Keyword] = Field(max_length=8)
     home_feed_count: int = Field(
-        ge=0, le=12, validation_alias=AliasChoices("home_feed_count", "homeFeedCount")
+        ge=0, le=20, validation_alias=AliasChoices("home_feed_count", "homeFeedCount")
     )
     dwell_sec_min: int = Field(ge=1, validation_alias=AliasChoices("dwell_sec_min", "dwellSecMin"))
     dwell_sec_max: int = Field(ge=1, validation_alias=AliasChoices("dwell_sec_max", "dwellSecMax"))
@@ -184,8 +188,8 @@ def home_feed_from_ratio(search_total: int, percent: int, fallback: int) -> int:
     if ratio >= 1:
         return 0
     if ratio <= 0:
-        return max(0, min(12, fallback))
-    return max(0, min(12, _round(search_total * (1 - ratio) / ratio)))
+        return max(0, min(20, fallback))
+    return max(0, min(20, _round(search_total * (1 - ratio) / ratio)))
 
 
 def budget_issues(target: int, percent: int, word_count: int) -> list[str]:
@@ -193,9 +197,36 @@ def budget_issues(target: int, percent: int, word_count: int) -> list[str]:
     issues = []
     if math.ceil(search / 8) > word_count:
         issues.append("operation_interest_pool_insufficient")
-    if target - search > 12:
+    if target - search > 20:
         issues.append("operation_home_budget_exceeded")
     return issues
+
+
+def _apply_feedback_order(
+    words: list[str],
+    *,
+    forbidden: set[str],
+    penalized: set[str],
+    boosted: list[str],
+    as_core: bool = False,
+) -> list[str]:
+    filtered = (
+        [w for w in words if not any(bad in w for bad in forbidden)] if forbidden else list(words)
+    )
+    if as_core and not filtered and words:
+        filtered = list(words)
+    if penalized:
+        filtered = [w for w in filtered if w not in penalized] + [
+            w for w in filtered if w in penalized
+        ]
+    if as_core and boosted:
+        boost = [
+            w for w in boosted if w and w not in filtered and not any(bad in w for bad in forbidden)
+        ]
+        existing_boost = [w for w in filtered if w in boosted]
+        rest = [w for w in filtered if w not in boosted]
+        filtered = [*boost, *existing_boost, *rest]
+    return _uniq(filtered)
 
 
 def _suggest(
@@ -205,9 +236,30 @@ def _suggest(
     round_number: int,
     last: set[str],
     segment: Segment | None,
+    *,
+    ops_notes: dict[str, Any] | None = None,
+    feedback: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     pool = account.get("interest_pool", account.get("interestPool", {}))
     core, extended, general = (_uniq(pool.get(key, [])) for key in ("core", "extended", "general"))
+    forbidden = {
+        str(x).strip() for x in (ops_notes or {}).get("forbidden_topics", []) if str(x).strip()
+    }
+    boosted = _uniq([str(x) for x in (ops_notes or {}).get("boost_keywords", []) if str(x)])
+    penalized = {
+        str(x).strip() for x in (feedback or {}).get("penalize_keywords", []) if str(x).strip()
+    }
+    drift = str((feedback or {}).get("coldstart_drift") or "").strip()
+    if forbidden or penalized or boosted:
+        core = _apply_feedback_order(
+            core, forbidden=forbidden, penalized=penalized, boosted=boosted, as_core=True
+        )
+        extended = _apply_feedback_order(
+            extended, forbidden=forbidden, penalized=penalized, boosted=[]
+        )
+        general = _apply_feedback_order(
+            general, forbidden=forbidden, penalized=penalized, boosted=[]
+        )
     offset = round_number % len(core) if core else 0
     picks = _rotate(core, offset, 3)
     rationale: list[str] = []
@@ -215,13 +267,22 @@ def _suggest(
         offset = (offset + 1) % len(core)
         picks = _rotate(core, offset, 3)
         rationale.append("与上一轮关键词完全相同，核心词前移一位")
-    extra, broad = _rotate(extended, round_number, 1), _rotate(general, round_number, 1)
+    extra = _rotate(extended, round_number, 1)
+    broad = (
+        []
+        if (drift == "away" and len(core) + len(extended) >= 3)
+        else _rotate(general, round_number, 1)
+    )
     preferred = _uniq(picks + extra + broad)
     available = _uniq(
         preferred
         + _rotate(core, offset, len(core))
         + _rotate(extended, round_number, len(extended))
-        + _rotate(general, round_number, len(general))
+        + (
+            []
+            if drift == "away" and len(core) + len(extended) >= 3
+            else _rotate(general, round_number, len(general))
+        )
     )[:8]
     words = preferred
     counts: list[int] | None = None
@@ -265,6 +326,18 @@ def _suggest(
         rationale.append("扩展兴趣补 " + "、".join(extra))
     if broad:
         rationale.append("泛内容补 " + "、".join(broad))
+    if forbidden:
+        rationale.append("已避开运营禁选词：" + "、".join(sorted(forbidden)[:3]))
+    if boosted:
+        rationale.append("重点倾斜运营关键词：" + "、".join(boosted[:3]))
+    if penalized:
+        rationale.append("近期无结果或内容不匹配词已延后：" + "、".join(sorted(penalized)[:3]))
+    if drift:
+        rationale.append(
+            "冷启动观察提示偏移，收紧聚焦核心兴趣词"
+            if drift == "away"
+            else f"已参考冷启动观察结论（{drift}）"
+        )
     if segment:
         rationale.insert(0, f"第 {segment.index}/{segment.count} 段（当日多段串行执行）")
     return RunPlan(
@@ -281,7 +354,12 @@ def _suggest(
 
 
 def build_plans(
-    account: dict[str, Any], date: str, *, previous_runs: list[dict[str, Any]] | None = None
+    account: dict[str, Any],
+    date: str,
+    *,
+    previous_runs: list[dict[str, Any]] | None = None,
+    ops_notes: dict[str, Any] | None = None,
+    feedback: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     config = BrowseDefaults.model_validate(
         account.get("browse_defaults", account.get("browseDefaults", {}))
@@ -295,7 +373,18 @@ def build_plans(
     round_number = len(previous)
     if config.daily_segments <= 1:
         return _top_up(
-            [_suggest(account, config, interaction, round_number, last, None)],
+            [
+                _suggest(
+                    account,
+                    config,
+                    interaction,
+                    round_number,
+                    last,
+                    None,
+                    ops_notes=ops_notes,
+                    feedback=feedback,
+                )
+            ],
             config,
             previous,
             date,
@@ -318,6 +407,8 @@ def build_plans(
             round_number,
             last,
             Segment(index=index, count=config.daily_segments),
+            ops_notes=ops_notes,
+            feedback=feedback,
         )
         suggestions.append(plan)
         round_number += 1
@@ -341,7 +432,7 @@ def _top_up(
     ]
     planned = sum(int(s.get("planned", 0)) for s in done)
     missing = math.ceil(planned * 0.8) - sum(int(s.get("browsed", 0)) for s in done)
-    extra = min(missing, 12 - plans[0]["home_feed_count"])
+    extra = min(missing, 20 - plans[0]["home_feed_count"])
     if extra > 0:
         plans[0]["home_feed_count"] += extra
         plans[0]["rationale"] = [

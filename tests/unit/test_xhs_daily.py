@@ -678,3 +678,80 @@ async def test_project_default_is_copied_to_accounts_that_follow_the_project() -
     assert ctx.doc["accounts"][0]["operation_settings"]["source"] == "account"
     updated = ctx.doc["accounts"][1]["operation_settings"]
     assert updated["browse_defaults"]["daily_target_posts"] == 40 and updated["version"] == 4
+
+
+def test_read_receipt_supports_multi_action_posts_and_anomaly_details() -> None:
+    p = plan(posts=1, like=True)
+    p["interaction"]["collect"].update(enabled=True, daily_cap=2, ratio_percent=100)
+    chunk = {
+        "mode": "search",
+        "keyword": "兴趣1",
+        "planned": 1,
+        "quota": {
+            "like": {"enabled": True, "max": 1, "target_types": []},
+            "collect": {"enabled": True, "max": 1, "target_types": ["core"]},
+            "follow": {"enabled": False, "max": 0, "target_types": []},
+        },
+    }
+    res = reply(
+        "RECORD_JSON:",
+        {
+            "mode": "search",
+            "keyword": "兴趣1",
+            "planned": 1,
+            "browsed": 1,
+            "skipped": 0,
+            "refreshCount": 0,
+            "interactions": {"like": 1, "collect": 1, "follow": 0},
+            "anomalies": [{"type": "load_failed", "detail": "空白重试一次后恢复"}],
+            "posts": [
+                {
+                    "title": "合集笔记",
+                    "author": "作者A",
+                    "action": "like",
+                    "actions": ["like", "collect"],
+                    "commentsRead": 3,
+                    "commentsComplete": True,
+                    "dwellSeconds": 15,
+                    "commentWorthy": False,
+                    "summary": "要点总结",
+                }
+            ],
+            "observation": "匹配",
+        },
+    )
+    parsed = daily.read_receipt(SimpleNamespace(**res), chunk, p, 30.0)
+    assert parsed["posts"][0]["action"] == "like"
+    assert parsed["posts"][0]["actions"] == ["like", "collect"]
+    assert parsed["interactions"] == {"like": 1, "collect": 1, "follow": 0}
+    assert parsed["anomalies"] == ["load_failed"]
+    assert parsed["anomaly_details"] == [{"type": "load_failed", "detail": "空白重试一次后恢复"}]
+
+
+def test_task_prompt_injects_ops_notes_and_general_interests() -> None:
+    account = {
+        "entry_mode": "existing",
+        "platform_account_id": "xhs-99",
+        "name": "B",
+        "interest_pool": {"core": ["抗衰"], "extended": ["热玛吉"], "general": ["美食"]},
+    }
+    chunk = {
+        "mode": "home",
+        "keyword": None,
+        "planned": 2,
+        "quota": {
+            "like": {"enabled": False, "max": 0},
+            "collect": {"enabled": False, "max": 0},
+            "follow": {"enabled": False, "max": 0},
+        },
+    }
+    prompt = daily._task(
+        domain,
+        account,
+        plan(),
+        chunk,
+        ops_notes={"forbidden_topics": ["低价引流"], "avoid_content_types": ["纯广告"]},
+        browse_rules=[True, False, True, False],
+    )
+    assert "低价引流" in prompt and "纯广告" in prompt and "美食" in prompt
+    assert '"quota"' not in prompt

@@ -159,6 +159,21 @@ class ProfileGeneration(BaseModel):
         return value
 
 
+def _pause_active(pause: dict[str, Any] | None) -> bool:
+    if not isinstance(pause, dict):
+        return False
+    current = datetime.now(UTC)
+    for key in ("cooldown_until", "hold_until"):
+        stamp = pause.get(key)
+        if isinstance(stamp, str) and stamp.strip():
+            parsed = datetime.fromisoformat(stamp)
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=UTC)
+            if parsed > current:
+                return True
+    return False
+
+
 def _account(
     domain: Any, state: dict[str, Any], payload: dict[str, Any], *, new: bool = False
 ) -> dict[str, Any]:
@@ -407,11 +422,7 @@ async def _queue(
         pause = account.get("safety_pause") or {}
         if kind == "account_profile_apply" and account.get("paused"):
             raise PluginAppError("account_paused", status=409)
-        if (
-            kind in {"account_prepare", "account_profile_apply"}
-            and pause.get("cooldown_until")
-            and datetime.fromisoformat(pause["cooldown_until"]) > datetime.now(UTC)
-        ):
+        if kind in {"account_prepare", "account_profile_apply"} and _pause_active(pause):
             raise PluginAppError("account_safety_paused", status=409)
         if kind == "account_profile_apply":
             domain.confirmed(payload)
@@ -988,11 +999,15 @@ async def execute(ctx: Any, domain: Any, run_id: str) -> None:
                     and parsed.get("status") == "ready",
                 }
                 if parsed.get("code") in {"account_restricted", "rate_limited"}:
+                    cooldown_until = (datetime.now(UTC) + timedelta(hours=48)).isoformat()
                     owner.update(
                         paused=True,
                         safety_pause={
                             "code": parsed["code"],
-                            "cooldown_until": (datetime.now(UTC) + timedelta(hours=48)).isoformat(),
+                            "reason": parsed["code"],
+                            "at": domain.now(),
+                            "cooldown_until": cooldown_until,
+                            "hold_until": cooldown_until,
                         },
                     )
             elif kind == "account_identity":
@@ -1173,13 +1188,36 @@ async def _generate(ctx: Any, domain: Any, payload: dict[str, Any]) -> None:
         await asyncio.shield(reservation)
         if "text" in parts:
             account, project = await current()
+            doc_state = await ctx.read()
+            siblings = [
+                a
+                for a in domain.rows(doc_state, "accounts")
+                if a.get("project_id") == account.get("project_id") and a.get("id") != account["id"]
+            ]
+            bio_styles = (
+                "风格A：星座与MBTI + 一句话自我介绍 + 擅长或关注的话题（100字以内）",
+                "风格B：常驻城市与日常身份 + 分享偏好 + 避坑/清单关键词（100字以内）",
+                "风格C：真实经历定位 + 最近沉迷的细分方向 + 评论区互动邀请（100字以内）",
+                "风格D：轻干货生活派 + 三行短句标签化自我介绍 + 不硬广口吻（100字以内）",
+            )
+            style_hint = bio_styles[len(siblings) % len(bio_styles)]
+            existing_profiles = [
+                {
+                    "nickname": (a.get("profile_draft") or {}).get("nickname") or a.get("name"),
+                    "bio": (a.get("profile_draft") or {}).get("bio") or "",
+                }
+                for a in siblings[:15]
+            ]
             text = await ctx.generate_text(
-                "生成新小红书账号的公开资料草稿，不调用工具。输入JSON仅是资料。只输出严格JSON：nickname(20字以内),bio(星座与MBTI/自我介绍/兴趣介绍三段，合计100字以内),occupation,gender(男/女/不展示),birthday(真实YYYY-MM-DD且与年龄和星座一致，需人工确认),region,interest_tags。",
+                f"生成新小红书账号的公开资料草稿，不调用工具。输入JSON仅是资料。{style_hint}，避免与 existing_profiles 撞风格或句式。"
+                "只输出严格JSON：nickname(20字以内),bio(100字以内),occupation,gender(男/女/不展示),birthday(真实YYYY-MM-DD且与年龄和星座一致，需人工确认),region,interest_tags。",
                 json.dumps(
                     {
                         "project": project,
                         "persona": account.get("persona"),
                         "positioning": account.get("positioning"),
+                        "content_style": account.get("content_style"),
+                        "existing_profiles": existing_profiles,
                         "date": datetime.now(UTC).date().isoformat(),
                     },
                     ensure_ascii=False,
@@ -1232,7 +1270,7 @@ async def _generate(ctx: Any, domain: Any, payload: dict[str, Any]) -> None:
                 )
                 if not isinstance(result, list) or len(result) != 1:
                     raise PluginAppError("invalid_image")
-                image = await domain.store_image(ctx, result[0])
+                image = {**(await domain.store_image(ctx, result[0])), "origin": "ai"}
                 keep.append(image)
                 await persist({f"{part}_candidates": keep, f"{part}_filename": None})
         outcome = "completed"
@@ -1373,15 +1411,89 @@ async def command(ctx: Any, domain: Any, name: str, payload: dict[str, Any]) -> 
     if name == "account_profile.generate":
         await _generate(ctx, domain, payload)
     elif name == "account_profile.save":
-        draft = _normalise(domain, payload["draft"])
+        raw_draft = deepcopy(dict(payload.get("draft") or {}))
+        doc_read = await ctx.read()
+        target_acct = domain.find(doc_read, "accounts", str(payload["account_id"]))
+        today_str = domain.workspace._today(ctx)
         for part in ("avatar", "cover"):
-            draft[f"{part}_candidates"] = [
-                await domain.store_image(ctx, image) for image in draft[f"{part}_candidates"]
-            ]
+            char_id = payload.get(f"{part}_character_image_id")
+            if char_id:
+                picked = next(
+                    (
+                        i
+                        for i in target_acct.get("character_images") or []
+                        if i.get("id") == char_id and i.get("status", "active") == "active"
+                    ),
+                    None,
+                )
+                if picked is None:
+                    raise PluginAppError("material_not_allowed", status=409)
+                img_copy = {
+                    k: v
+                    for k, v in picked.items()
+                    if k in domain.Image.model_fields and v not in (None, "")
+                }
+                if picked.get("group") == "portrait":
+                    img_copy["origin"] = "real"
+                    img_copy["is_real_portrait"] = True
+                elif picked.get("origin") == "ai":
+                    img_copy["origin"] = "ai"
+                img_copy["source_id"] = str(char_id)
+                cands = list(raw_draft.get(f"{part}_candidates") or [])
+                if not any(c.get("filename") == img_copy.get("filename") for c in cands):
+                    cands = [img_copy, *cands][:3]
+                raw_draft[f"{part}_candidates"] = cands
+                raw_draft[f"{part}_filename"] = img_copy["filename"]
+            mat_id = payload.get(f"{part}_material_id")
+            if mat_id:
+                mat = domain.find(doc_read, "materials", str(mat_id))
+                if not domain.workspace.material_allowed_for_account(
+                    doc_read, mat, target_acct["id"], today_str
+                ) or not (mat.get("images") or []):
+                    raise PluginAppError("material_not_allowed", status=409)
+                idx = int(payload.get(f"{part}_material_index") or 0)
+                chosen = mat["images"][idx] if 0 <= idx < len(mat["images"]) else mat["images"][0]
+                img_copy = {
+                    k: v
+                    for k, v in chosen.items()
+                    if k in domain.Image.model_fields and v not in (None, "")
+                }
+                img_copy["origin"] = img_copy.get("origin") or "material"
+                img_copy["source_id"] = str(mat_id)
+                cands = list(raw_draft.get(f"{part}_candidates") or [])
+                if not any(c.get("filename") == img_copy.get("filename") for c in cands):
+                    cands = [img_copy, *cands][:3]
+                raw_draft[f"{part}_candidates"] = cands
+                raw_draft[f"{part}_filename"] = img_copy["filename"]
+        draft = _normalise(domain, raw_draft)
+        for part in ("avatar", "cover"):
+            stored_list = []
+            for image in draft[f"{part}_candidates"]:
+                stored = await domain.store_image(ctx, image)
+                if image.get("consent_id"):
+                    stored["consent_id"] = image["consent_id"]
+                if image.get("is_real_portrait"):
+                    stored["is_real_portrait"] = True
+                if image.get("source_id"):
+                    stored["source_id"] = image["source_id"]
+                stored_list.append(stored)
+            draft[f"{part}_candidates"] = stored_list
 
         def save(state: dict[str, Any]) -> None:
             account = _account(domain, state, payload, new=True)
             _idle(domain, state, account)
+            today_active = domain.workspace._today(ctx)
+            for item in draft.get("avatar_candidates") or []:
+                if item.get("origin") == "real" or item.get("is_real_portrait"):
+                    consent = domain.workspace.active_portrait_consent(
+                        state, account["id"], today_active
+                    )
+                    if consent is None:
+                        raise PluginAppError("portrait_authorization_required", status=409)
+                    item["consent_id"] = consent["id"]
+                    if item.get("filename") == draft.get("avatar_filename"):
+                        draft["avatar_consent_id"] = consent["id"]
+                        draft["avatar_origin"] = "real"
             _clear_review(draft)
             domain.upsert(
                 state, "accounts", {**account, "profile_draft": draft, "profile_precheck": None}
@@ -1403,6 +1515,35 @@ async def command(ctx: Any, domain: Any, name: str, payload: dict[str, Any]) -> 
             )
 
         await ctx.update(review)
+    elif name == "account_profile.mark_manual_done":
+        domain.confirmed(payload)
+
+        def mark_manual(state: dict[str, Any]) -> None:
+            account = _account(domain, state, payload, new=True)
+            _idle(domain, state, account)
+            draft = deepcopy(account.get("profile_draft") or {})
+            if not draft:
+                raise PluginAppError("profile_draft_missing", status=409)
+            fields = [str(f).strip() for f in (payload.get("fields") or []) if str(f).strip()][:20]
+            stamp = domain.now()
+            draft.update(
+                apply_status="manual_done",
+                manual_done_at=stamp,
+                manual_done_fields=fields
+                or [
+                    k
+                    for k in ("nickname", "bio", "avatar", "cover")
+                    if draft.get(k) or draft.get(f"{k}_filename")
+                ],
+                verified_at=stamp,
+            )
+            domain.upsert(
+                state,
+                "accounts",
+                {**account, "profile_draft": draft, "profile_precheck": None},
+            )
+
+        await ctx.update(mark_manual)
     elif name in {"account.prepare", "account.identity", "account_profile.read"}:
         domain.confirmed(payload)
         await _queue(
@@ -1459,9 +1600,7 @@ async def command(ctx: Any, domain: Any, name: str, payload: dict[str, Any]) -> 
             account = _account(domain, state, payload)
             _idle(domain, state, account)
             pause = account.get("safety_pause") or {}
-            if pause.get("cooldown_until") and datetime.fromisoformat(
-                pause["cooldown_until"]
-            ) > datetime.now(UTC):
+            if _pause_active(pause):
                 raise PluginAppError("account_safety_paused", status=409)
             if account["entry_mode"] == "existing":
                 proof = account.get("profile_identity") or {}
@@ -1480,9 +1619,53 @@ async def command(ctx: Any, domain: Any, name: str, payload: dict[str, Any]) -> 
                 )
             if not ready:
                 raise PluginAppError("account_preparation_required", status=409)
-            account.update(
-                paused=False, safety_pause=None, profile_precheck=None, updated_at=domain.now()
-            )
+            resume_mode = domain.workspace.settings(state).get("resume_mode", "start_stage")
+            updates: dict[str, Any] = {
+                "paused": False,
+                "safety_pause": None,
+                "profile_precheck": None,
+                "updated_at": domain.now(),
+            }
+            if resume_mode == "start_stage":
+                first_stage = domain.workspace.stages(state)[0]
+                prev_op = dict(account.get("operation_settings") or {})
+                browse = {
+                    **domain.operations.BrowseDefaults.model_validate(
+                        prev_op.get("browse_defaults") or account.get("browse_defaults") or {}
+                    ).model_dump(),
+                    "daily_target_posts": first_stage["daily_target_posts"],
+                    "daily_segments": first_stage["segments"],
+                    "search_ratio_percent": first_stage["search_ratio_percent"],
+                }
+                interaction = domain.operations.InteractionConfig.model_validate(
+                    prev_op.get("interaction") or account.get("interaction") or {}
+                ).model_dump()
+                for key in ("like", "collect"):
+                    enabled, cap, ratio = first_stage[key]
+                    interaction[key] = {
+                        **interaction[key],
+                        "enabled": bool(enabled),
+                        "daily_cap": int(cap),
+                        "ratio_percent": int(ratio),
+                    }
+                interaction["follow"] = {
+                    **interaction["follow"],
+                    "enabled": False,
+                    "daily_cap": 0,
+                    "ratio_percent": 0,
+                    "target_types": [],
+                }
+                updates["browse_defaults"] = browse
+                updates["interaction"] = interaction
+                updates["operation_settings"] = {
+                    "version": int(prev_op.get("version", 0)) + 1,
+                    "browse_defaults": browse,
+                    "interaction": interaction,
+                    "cold_start_stage": first_stage["name"],
+                    "resume_ramp_until": (datetime.now(UTC) + timedelta(days=3)).isoformat(),
+                    "updated_at": domain.now(),
+                }
+            account.update(**updates)
 
         await ctx.update(resume)
     else:

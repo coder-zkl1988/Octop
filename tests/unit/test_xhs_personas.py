@@ -295,6 +295,46 @@ async def test_persona_candidate_cannot_overwrite_existing_account_or_changed_pr
 
 
 @pytest.mark.asyncio
+async def test_persona_apply_batch_similarity_dedup_and_selective_invalidation() -> None:
+    doc = project_doc()
+    doc["projects"][0]["operation_defaults"] = {
+        "browse_defaults": {"posts_per_keyword": 4, "home_feed_count": 6},
+        "interaction": {"like": {"enabled": True, "daily_cap": 10, "ratio_percent": 50}},
+    }
+    ctx = FakeContext(doc)
+    await generate_personas(ctx, [suggestion(), suggestion("周末穿搭号", "教师")])
+    cids = [c["id"] for c in ctx.doc["persona_candidates"] if c["status"] == "draft"]
+    await domain.command(
+        ctx,
+        "persona.apply_batch",
+        {"project_id": "p1", "version": 2, "candidate_ids": cids, "confirmed": True},
+    )
+    assert len(ctx.doc["accounts"]) == 3
+    assert all(c["status"] == "applied" for c in ctx.doc["persona_candidates"])
+    assert ctx.doc["accounts"][1]["browse_defaults"]["posts_per_keyword"] == 4
+
+    with pytest.raises(domain.PluginAppError, match="duplicate_persona"):
+        domain.unique_personas([suggestion(), suggestion("另一位设计师", "设计师")])
+
+    ctx.doc["accounts"][0]["profile_identity"] = {"status": "visible", "account_id": "xhs-1"}
+    await domain.command(
+        ctx,
+        "account.save",
+        {
+            "id": ctx.doc["accounts"][0]["id"],
+            "version": ctx.doc["accounts"][0]["version"],
+            "project_id": "p1",
+            "name": ctx.doc["accounts"][0]["name"],
+            "device_id": ctx.doc["accounts"][0]["device_id"],
+            "entry_mode": ctx.doc["accounts"][0]["entry_mode"],
+            "platform_account_id": ctx.doc["accounts"][0]["platform_account_id"],
+            "positioning": "更新后的新定位",
+        },
+    )
+    assert ctx.doc["accounts"][0]["profile_identity"]["status"] == "visible"
+
+
+@pytest.mark.asyncio
 async def test_unconfirmed_audience_blocks_persona_generation() -> None:
     doc = project_doc()
     doc["projects"][0]["profile"]["confirmed_at"] = None

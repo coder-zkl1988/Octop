@@ -1549,6 +1549,24 @@ function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef }) {
     });
     await refresh();
   };
+  const draftCandidates = candidates.filter(
+    (c) => c.status === "draft" && c.project_version === project?.version,
+  );
+  const adoptAll = async () => {
+    await host.request("/plugin-apps/xhs-ops/commands", {
+      method: "POST",
+      body: JSON.stringify({
+        command: "persona.apply_batch",
+        payload: {
+          project_id: projectId,
+          version: project.version,
+          candidate_ids: draftCandidates.map((c) => c.id),
+          confirmed: true,
+        },
+      }),
+    });
+    await refresh();
+  };
   const choose = (account, checked) => {
     if (!selected.length) setReviewVersion(project.version);
     setSelected((current) =>
@@ -1653,6 +1671,15 @@ function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef }) {
             },
             "生成候选人设",
           ),
+          draftCandidates.length > 0 &&
+            h(
+              Button,
+              {
+                onClick: adoptAll,
+                disabled: readOnly || !draftCandidates.length,
+              },
+              "一键采用全部草稿人设",
+            ),
           distribution && h("p", null, "候选分布 " + distribution),
           candidates.map((candidate) =>
             h(
@@ -3027,6 +3054,15 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
           },
           "重新独立核验",
         ),
+        h(
+          Button,
+          {
+            onClick: () =>
+              act("account_profile.mark_manual_done", { confirmed: true }),
+            disabled: readOnly || !account.profile_draft,
+          },
+          "已手动在手机完成",
+        ),
         proof &&
           h(
             "div",
@@ -4136,8 +4172,10 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                   h(
                     "span",
                     null,
-                    h(Lock),
-                    " 立即停止，暂停该账号全部自动任务至少 72 小时",
+                    h(
+                      Lock,
+                    ),
+                    " 立即停止，自动风控触发冷却 48 小时；平台违规或受限记录暂停至少 72 小时",
                   ),
                   "本人查看平台通知，人工确认后恢复；不重试、不换设备",
                 ],
@@ -8278,14 +8316,18 @@ function checkPills(checks, short) {
   );
 }
 function draftStatus(snapshot, d) {
-  const failed =
-    rows(snapshot.data.runs).some(
-      (r) =>
-        r.kind === "publish" &&
-        r.draft_id === d.id &&
-        ["error", "failed"].includes(r.status),
-    ) && d.review_status !== "published";
-  return failed ? "failed" : d.review_status || "pending_review";
+  if (d.review_status === "published") return "published";
+  const latest = rows(snapshot.data.runs)
+    .filter((r) => r.kind === "publish" && r.draft_id === d.id)
+    .sort((a, b) =>
+      String(a.updated_at || a.created_at || "").localeCompare(
+        String(b.updated_at || b.created_at || ""),
+      ),
+    )
+    .slice(-1)[0];
+  return latest && ["error", "failed"].includes(latest.status)
+    ? "failed"
+    : d.review_status || "pending_review";
 }
 function stageText(snapshot, a) {
   const stage = (snapshot.data.cold_start_status || {})[a.id];
@@ -9110,6 +9152,23 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
           i.status === "awaiting_verification" &&
             h(Button, { onClick: () => go("publish", "runs") }, "查看截图证据"),
           i.source === "schedule" &&
+            i.status === "awaiting_confirmation" &&
+            h(
+              Button,
+              {
+                primary: true,
+                disabled: readOnly,
+                onClick: async () => {
+                  await send(host, "publish.confirm_scheduled", {
+                    draft_id: i.id,
+                    confirmed: true,
+                  });
+                  await refresh();
+                },
+              },
+              "确认执行",
+            ),
+          i.source === "schedule" &&
             i.kind === "publish" &&
             h(
               Button,
@@ -9701,14 +9760,18 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
     () => setStages(rows((snapshot.data.member_settings || {}).cold_start)),
     [JSON.stringify((snapshot.data.member_settings || {}).cold_start)],
   );
+  const allAccounts = rows(snapshot.data.accounts);
+  const fresh = allAccounts.filter((a) => a.entry_mode === "new");
   const status = snapshot.data.cold_start_status || {};
   const last = snapshot.data.coldstart_observation || {};
-  const [obs, setObs] = useState({ drift: last.drift || "closer", note: "" });
+  const byAccount = snapshot.data.coldstart_observations_by_account || {};
+  const [obsAccountId, setObsAccountId] = useState(
+    fresh[0]?.id || allAccounts[0]?.id || "",
+  );
+  const activeObs = (obsAccountId && byAccount[obsAccountId]) || last;
+  const [obs, setObs] = useState({ drift: activeObs.drift || "closer", note: "" });
   const set = (i, key, value) =>
     setStages(stages.map((s, j) => (j === i ? { ...s, [key]: value } : s)));
-  const fresh = rows(snapshot.data.accounts).filter(
-    (a) => a.entry_mode === "new",
-  );
   const rate = (t) => (t && t[0] ? `${t[2]}% · 上限 ${t[1]}` : "关闭");
   const num = (i, key) =>
     h("input", {
@@ -9883,6 +9946,16 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
         h(
           Card,
           { title: "运营观察" },
+          allAccounts.length > 0 &&
+            h(Select, {
+              label: "观察账号",
+              value: obsAccountId,
+              onChange: setObsAccountId,
+              options: [
+                ["", "全部/通用"],
+                ...allAccounts.map((a) => [a.id, a.name || a.id]),
+              ],
+            }),
           h(Select, {
             label: "推荐流是否更接近目标兴趣",
             value: obs.drift,
@@ -9899,7 +9972,7 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
             value: obs.note,
             onChange: (v) => setObs({ ...obs, note: v }),
             placeholder:
-              last.note || "例如：“通勤包”回执偏少，换成“托特包通勤”",
+              activeObs.note || "例如：“通勤包”回执偏少，换成“托特包通勤”",
           }),
           h(
             "div",
@@ -9910,7 +9983,10 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
                 primary: true,
                 disabled: readOnly,
                 onClick: async () => {
-                  await send(host, "coldstart.observe", obs);
+                  await send(host, "coldstart.observe", {
+                    ...obs,
+                    ...(obsAccountId ? { account_id: obsAccountId } : {}),
+                  });
                   setObs({ ...obs, note: "" });
                   toast("已记录");
                   await refresh();
@@ -10001,6 +10077,9 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
   );
   const draftsSelected = selected.filter(
     (id) => items.find((i) => i.id === id)?.type === "draft",
+  );
+  const pendingTasks = items.filter(
+    (i) => i.type === "task" && i.status === "to_make",
   );
   const batch = async (action, extra = {}) => {
     await send(host, "plan.update", { action, ids: draftsSelected, ...extra });
@@ -10140,6 +10219,21 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           },
           "批量通过",
         ),
+        pendingTasks.length > 0 &&
+          h(
+            Button,
+            {
+              disabled: readOnly || !pendingTasks.length,
+              onClick: async () => {
+                await send(host, "task.generate_batch", {
+                  task_ids: pendingTasks.map((t) => t.id),
+                  ...(modelRef ? { model_ref: modelRef } : {}),
+                });
+                await refresh();
+              },
+            },
+            "批量生成待制作草稿",
+          ),
         h("input", {
           className: "xhs-input",
           style: { width: 190, marginTop: 0 },
@@ -10741,12 +10835,13 @@ function EditorPanel({
   const generateImage = async () => {
     const saved = await save();
     const template = templates.find((t) => t.id === form.template_id);
+    const roleKind = (data.persona_sources || {})[account?.id]?.kind;
     const persona =
       ai.persona === "account" && account
         ? `人物：${["age", "gender", "region", "occupation"]
             .map((k) => account.persona?.[k])
             .filter(Boolean)
-            .join("、")}的虚拟形象。`
+            .join("、")}${roleKind === "authorized" ? "的实景形象。" : "的虚拟形象。"}`
         : "";
     const prompt = [
       ai.prompt.trim(),
@@ -10762,6 +10857,7 @@ function EditorPanel({
       version: saved.version,
       prompt,
       aspect_ratio: "3:4",
+      ...(ai.persona === "account" ? { use_persona_reference: true } : {}),
       ...(imageModels[0] && ai.model ? { model_ref: ai.model } : {}),
     });
     const next = rows(result.data?.drafts).find((d) => d.id === saved.id);
@@ -11199,6 +11295,28 @@ function EditorPanel({
                         }),
                     },
                     "参考正文自动写描述",
+                  ),
+                  h(
+                    Button,
+                    {
+                      disabled: readOnly || (!form.title && !form.content),
+                      onClick: async () => {
+                        const res = await send(host, "content.image_prompt", {
+                          draft_id: current?.id || "",
+                          title: form.title,
+                          content: form.content,
+                          account_id: form.account_id,
+                          template_id: form.template_id,
+                          ...(modelRef ? { model_ref: modelRef } : {}),
+                        });
+                        const suggested =
+                          res?.data?.image_prompt_suggestion?.cover_prompt;
+                        if (suggested)
+                          setAi((prev) => ({ ...prev, prompt: suggested }));
+                        await refresh();
+                      },
+                    },
+                    "生成配图提示词",
                   ),
                   h(
                     Button,
@@ -12067,6 +12185,7 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
   const [example, setExample] = useState(null);
   const [submit, setSubmit] = useState(null);
   const [suggest, setSuggest] = useState(null);
+  const [extract, setExtract] = useState(null);
   const scopes = [...new Set(templates.map((t) => t.scope).filter(Boolean))];
   const shown = templates.filter(
     (t) =>
@@ -12089,9 +12208,16 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
     (c) => c.status === "active" && rows(c.covers).includes("case"),
   );
   const words = goal.trim();
-  const recommended = words
+  const serverMatches = rows(data.last_template_match?.matches);
+  const recommended = serverMatches.length
+    ? serverMatches
+    : words
     ? templates
-        .filter((t) => t.available !== false && t.kind === "功课类")
+        .filter(
+          (t) =>
+            t.available !== false &&
+            (t.kind === "功课类" || t.kind === "knowledge"),
+        )
         .slice(0, 3)
     : [];
   const caseTemplate = templates.find((t) => t.kind === "效果展示类");
@@ -12202,6 +12328,7 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
               },
             },
             pill(t.kind),
+            pill(t.custom ? "自定义" : t.builtin ? "内置" : "企业"),
             t.compliance &&
               t.compliance !== "通用" &&
               pill(t.compliance, "warn", true),
@@ -12246,6 +12373,24 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
           onChange: setGoal,
           placeholder: "例如：疤痕修复，手术与非手术怎么选",
         }),
+        h(
+          "div",
+          { className: "xhs-actions", style: { marginBottom: 6 } },
+          h(
+            Button,
+            {
+              disabled: readOnly || !goal.trim(),
+              onClick: async () => {
+                await send(host, "template.match", {
+                  query: goal.trim(),
+                  ...(filters.kind ? { kind: filters.kind } : {}),
+                });
+                await refresh();
+              },
+            },
+            "智能匹配母版",
+          ),
+        ),
         h(
           Row,
           { title: "推荐母版" },
@@ -12316,6 +12461,14 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
               onClick: () => setSuggest({ name: "", structure: "" }),
             },
             "建议新母版",
+          ),
+          h(
+            Button,
+            {
+              disabled: readOnly,
+              onClick: () => setExtract({ title: "", content: "" }),
+            },
+            "提取自定义母版",
           ),
         ),
       ),
@@ -12487,6 +12640,48 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
           value: suggest.structure,
           onChange: (v) => setSuggest({ ...suggest, structure: v }),
           placeholder: "例如：场景 → 3–5 条要点 → 收尾提醒",
+        }),
+      ),
+    extract &&
+      h(
+        Dialog,
+        {
+          title: "提取自定义母版",
+          desc: "从现有文案或爆款笔记中提取可复用结构，保存到自定义母版库。",
+          onClose: () => setExtract(null),
+          footer: [
+            h(Button, { key: "c", onClick: () => setExtract(null) }, "取消"),
+            h(
+              Button,
+              {
+                key: "ok",
+                primary: true,
+                disabled: !extract.title.trim() && !extract.content.trim(),
+                onClick: async () => {
+                  await send(host, "template.extract", {
+                    title: extract.title,
+                    content: extract.content,
+                    ...(modelRef ? { model_ref: modelRef } : {}),
+                  });
+                  setExtract(null);
+                  toast("已提取并保存");
+                  await refresh();
+                },
+              },
+              "提取并保存",
+            ),
+          ],
+        },
+        h(Field, {
+          label: "样本标题",
+          value: extract.title,
+          onChange: (v) => setExtract({ ...extract, title: v }),
+        }),
+        h(Field, {
+          label: "样本正文",
+          multiline: true,
+          value: extract.content,
+          onChange: (v) => setExtract({ ...extract, content: v }),
         }),
       ),
   );
@@ -14320,7 +14515,7 @@ function SettingsPanel({ snapshot, host, readOnly, refresh, go }) {
             Row,
             {
               title: "账号受限或平台提示违规",
-              sub: "暂停该账号的养号、发布和评论至少 72 小时",
+              sub: "自动风控触发冷却 48 小时；平台违规/受限记录暂停该账号的养号、发布和评论至少 72 小时",
             },
             h(Lock),
           ),
@@ -16459,8 +16654,8 @@ function XhsOpsPage({ host, license }) {
         ],
       },
       {
-        id: "build",
-        label: "建号",
+        id: "accounts",
+        label: "账号与养号",
         tabs: [
           { id: "projects", label: "项目" },
           { id: "personas", label: "人设规划", feature: "xhs.ops" },
@@ -16468,12 +16663,6 @@ function XhsOpsPage({ host, license }) {
           { id: "profile", label: "账号档案", feature: "xhs.ops" },
           { id: "profiles", label: "新号资料", feature: "xhs.ops" },
           { id: "audits", label: "老号接管", feature: "xhs.takeover" },
-        ],
-      },
-      {
-        id: "nurture",
-        label: "养号",
-        tabs: [
           { id: "operations", label: "日常运营", feature: "xhs.ops" },
           { id: "coldstart", label: "冷启动方案", feature: "xhs.ops" },
           { id: "comments", label: "评论审核", feature: "xhs.comment" },
@@ -16481,19 +16670,13 @@ function XhsOpsPage({ host, license }) {
       },
       {
         id: "content",
-        label: "内容",
+        label: "内容与发布",
         tabs: [
           { id: "plan", label: "内容计划", feature: "xhs.content" },
           { id: "editor", label: "创作编辑器", feature: "xhs.content" },
           { id: "materials", label: "素材库", feature: "xhs.content" },
           { id: "templates", label: "内容母版", feature: "xhs.content" },
           { id: "bizdocs", label: "业务资料", feature: "xhs.content" },
-        ],
-      },
-      {
-        id: "publish",
-        label: "发布",
-        tabs: [
           { id: "calendar", label: "排期日历", feature: "xhs.publish" },
           { id: "batches", label: "批量发布", feature: "xhs.publish" },
           { id: "runs", label: "发布与历史", feature: "runs" },

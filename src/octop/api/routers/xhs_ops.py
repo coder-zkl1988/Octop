@@ -190,7 +190,7 @@ class XhsAccountResource(XhsResourceModel):
 class XhsRunChunk(XhsResourceModel):
     index: int | None = None
     mode: str = ""
-    keyword: str = ""
+    keyword: str | None = ""
     plannedCount: int | None = None
     status: str = ""
     taskId: str | None = None
@@ -200,7 +200,7 @@ class XhsRunChunk(XhsResourceModel):
     skipped: int = 0
     refreshCount: int = 0
     interactions: dict[str, Any] = Field(default_factory=dict)
-    anomalies: list[dict[str, Any]] = Field(default_factory=list)
+    anomalies: list[Any] = Field(default_factory=list)
     observation: Any = None
     posts: list[dict[str, Any]] = Field(default_factory=list)
     commentDraftId: str | None = None
@@ -1191,20 +1191,56 @@ async def generate_project_personas(
     user: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
+    payload = _body(body)
+    if "version" not in payload:
+        current = _snapshot_item(await _snapshot(server, user), "projects", project_id) or {}
+        if "version" in current:
+            payload["version"] = current["version"]
     snapshot = await _command(
-        server, user, "persona.generate", {"project_id": project_id, **_body(body)}
+        server, user, "persona.generate", {"project_id": project_id, **payload}
     )
     project = _snapshot_item(snapshot, "projects", project_id) or {}
     candidates = [
         {
             key: row[key]
-            for key in ("label", "positioning", "persona", "persona_tags", "interest_pool")
+            for key in (
+                "id",
+                "label",
+                "positioning",
+                "persona",
+                "persona_tags",
+                "interest_pool",
+                "content_style",
+                "bio_material",
+            )
             if key in row
         }
+        | {"project_version": project.get("version")}
         for row in _rows(snapshot, "persona_candidates")
         if row.get("project_id") == project_id and row.get("status") == "draft"
     ]
-    distribution = json.dumps(project.get("audience") or {}, ensure_ascii=False)
+    regions: dict[str, int] = {}
+    occupations: dict[str, int] = {}
+    genders: dict[str, int] = {}
+    for row in candidates:
+        p = row.get("persona") or {}
+        if r := str(p.get("region") or "").strip():
+            regions[r] = regions.get(r, 0) + 1
+        if o := str(p.get("occupation") or "").strip():
+            occupations[o] = occupations.get(o, 0) + 1
+        if g := str(p.get("gender") or "").strip():
+            genders[g] = genders.get(g, 0) + 1
+    distribution = json.dumps(
+        {
+            "count": len(candidates),
+            "regions": regions,
+            "occupations": occupations,
+            "genders": genders,
+        }
+        if candidates
+        else (project.get("audience") or {}),
+        ensure_ascii=False,
+    )
     return _camelize({"suggestions": candidates, "distribution": distribution, "project": project})
 
 
@@ -1416,10 +1452,21 @@ async def confirm_account_profile(
 )
 async def readback_account_profile(
     account_id: str,
+    body: CommandBody | None = None,
     user: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
-    snapshot = await _command(server, user, "account_profile.read", {"account_id": account_id})
+    payload = _body(body)
+    if "version" not in payload:
+        current = _snapshot_item(await _snapshot(server, user), "accounts", account_id) or {}
+        if "version" in current:
+            payload["version"] = current["version"]
+    snapshot = await _command(
+        server,
+        user,
+        "account_profile.read",
+        {"account_id": account_id, **payload, "confirmed": True},
+    )
     account = _snapshot_item(snapshot, "accounts", account_id) or {}
     readback = account.get("profile_readback") or {}
     runs = [
@@ -1475,14 +1522,34 @@ async def apply_account_profile(
 )
 async def reconcile_account_profile(
     account_id: str,
+    body: CommandBody | None = None,
     user: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
+    payload = _body(body)
+    if "version" not in payload or "run_id" not in payload:
+        snap = await _snapshot(server, user)
+        current = _snapshot_item(snap, "accounts", account_id) or {}
+        if "version" not in payload and "version" in current:
+            payload["version"] = current["version"]
+        if "run_id" not in payload:
+            hold_run = next(
+                (
+                    row
+                    for row in reversed(_rows(snap, "runs"))
+                    if row.get("account_id") == account_id
+                    and str(row.get("kind") or "").startswith("account_")
+                    and row.get("status") in {"unknown", "interrupted", "running"}
+                ),
+                None,
+            )
+            if hold_run:
+                payload["run_id"] = hold_run["id"]
     return await _command_resource(
         server,
         user,
         "account_profile.reconcile",
-        {"account_id": account_id},
+        {"account_id": account_id, **payload, "confirmed": True},
         collection="accounts",
         response_key="account",
         item_id=account_id,
@@ -1738,36 +1805,113 @@ async def run_daily_now(
     user: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
-    snapshot = await _command(
-        server,
-        user,
-        "ops.start",
-        {"project_id": project_id, **body.model_dump(exclude_none=True), "confirmed": True},
-    )
-    project = _snapshot_item(snapshot, "projects", project_id) or {"id": project_id}
+    extra = body.model_dump(exclude_none=True)
     today = _server_date(server)
-    day_value = next(
-        (
-            row
-            for row in _rows(snapshot, "operation_days")
-            if row.get("project_id") == project_id
-            and str(row.get("date") or row.get("day_id") or "") == today
-        ),
-        None,
-    )
-    day: dict[str, Any] = day_value if isinstance(day_value, dict) else {}
+    snapshot = await _snapshot(server, user)
+    project_accounts = [
+        row for row in _rows(snapshot, "accounts") if row.get("project_id") == project_id
+    ]
+    account_ids = {str(row.get("id") or "") for row in project_accounts}
+    skipped_reasons: list[str] = []
+    for account in project_accounts:
+        account_id = str(account.get("id") or "")
+        if not account.get("device_id"):
+            skipped_reasons.append(f"{account.get('name') or account_id}:account_device_required")
+            continue
+        try:
+            fresh = await _snapshot(server, user)
+            acct = _snapshot_item(fresh, "accounts", account_id) or account
+            existing_day = next(
+                (
+                    row
+                    for row in reversed(_rows(fresh, "operation_days"))
+                    if row.get("account_id") == account_id and str(row.get("date") or "") == today
+                ),
+                None,
+            )
+            if existing_day and existing_day.get("status") in {"queued", "completed"}:
+                continue
+            if not existing_day or existing_day.get("status") == "planned":
+                settings = acct.get("operation_settings") or {}
+                browse = (
+                    extra.get("browse_defaults")
+                    or settings.get("browse_defaults")
+                    or acct.get("browse_defaults")
+                    or {}
+                )
+                interaction = (
+                    extra.get("interaction")
+                    or settings.get("interaction")
+                    or acct.get("interaction")
+                    or {}
+                )
+                saved = await _command(
+                    server,
+                    user,
+                    "ops.save",
+                    {
+                        "account_id": account_id,
+                        "account_version": acct.get("version", 1),
+                        "date": today,
+                        **(
+                            {"id": existing_day["id"], "version": existing_day["version"]}
+                            if existing_day
+                            else {}
+                        ),
+                        "browse_defaults": browse,
+                        "interaction": interaction,
+                    },
+                )
+                existing_day = next(
+                    row
+                    for row in reversed(_rows(saved, "operation_days"))
+                    if row.get("account_id") == account_id and str(row.get("date") or "") == today
+                )
+            day_id = existing_day["id"]
+            prechecked = await _command(
+                server,
+                user,
+                "ops.precheck",
+                {"id": day_id, "version": existing_day.get("version", 1)},
+            )
+            day_row = _snapshot_item(prechecked, "operation_days", day_id) or existing_day
+            check = day_row.get("precheck") or {}
+            snapshot = await _command(
+                server,
+                user,
+                "ops.start",
+                {
+                    "id": day_id,
+                    "version": day_row.get("version", 1),
+                    "confirmed": True,
+                    "confirm_digest": check.get("digest", ""),
+                },
+            )
+        except OctopError as exc:
+            reason = str((exc.details or {}).get("reason") or exc.message)
+            skipped_reasons.append(f"{account.get('name') or account_id}:{reason}")
+    snapshot = await _snapshot(server, user)
+    project = _snapshot_item(snapshot, "projects", project_id) or {"id": project_id}
+    day_rows = [
+        row
+        for row in _rows(snapshot, "operation_days")
+        if row.get("project_id") == project_id and str(row.get("date") or "") == today
+    ]
     runs = [
         row
         for row in _rows(snapshot, "runs")
-        if row.get("account_id")
-        and str(row.get("created_at") or "").startswith(today)
+        if str(row.get("account_id") or "") in account_ids
+        and str(row.get("date") or str(row.get("created_at") or "")[:10]) == today
         and row.get("kind") in {"browse", "nurture"}
     ]
-    summary_value = day.get("summary")
-    summary: dict[str, Any] = summary_value if isinstance(summary_value, dict) else {}
-    planned = int(summary.get("planned") or day.get("planned") or 0)
-    started = sum(1 for row in runs if row.get("status") not in {"queued", "planned"})
-    queued = sum(1 for row in runs if row.get("status") in {"queued", "planned"})
+    planned = sum(
+        sum(int(c.get("planned") or 0) for c in (r.get("chunks") or []))
+        or sum(int(k.get("count") or 0) for k in ((r.get("plan") or {}).get("keywords") or []))
+        + int((r.get("plan") or {}).get("home_feed_count") or 0)
+        for r in runs
+    )
+    started = sum(1 for row in runs if row.get("status") not in {"queued", "waiting", "planned"})
+    queued = sum(1 for row in runs if row.get("status") in {"queued", "waiting", "planned"})
     return _camelize(
         {
             "project": project,
@@ -1777,8 +1921,8 @@ async def run_daily_now(
                 "created": len(runs),
                 "started": started,
                 "queued": queued,
-                "skipped": [],
-                "summary": str(summary.get("summary") or ""),
+                "skipped": skipped_reasons,
+                "summary": f"今日计划 {len(day_rows)} 轮，创建 {len(runs)} 个执行任务",
             },
         }
     )
@@ -1815,12 +1959,24 @@ async def plan_suggest(
             continue
         previous = [
             row
-            for row in _rows(snapshot, "runs")
-            if row.get("account_id") == account_id and row.get("kind") == "browse"
+            for row in reversed(_rows(snapshot, "runs"))
+            if row.get("account_id") == account_id and row.get("kind") in {"nurture", "browse"}
         ]
+        op_settings = account.get("operation_settings") or {}
+        configured = {
+            **account,
+            "browse_defaults": {
+                **(account.get("browse_defaults") or {}),
+                **(op_settings.get("browse_defaults") or {}),
+            },
+            "interaction": {
+                **(account.get("interaction") or {}),
+                **(op_settings.get("interaction") or {}),
+            },
+        }
         try:
             plans.extend(
-                module.daily.operations.build_plans(account, target_date, previous_runs=previous)
+                module.daily.operations.build_plans(configured, target_date, previous_runs=previous)
             )
         except PluginAppError as exc:
             if exc.status != 409:

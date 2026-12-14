@@ -388,3 +388,142 @@ async def test_replacing_a_core_keyword_keeps_the_old_one_in_the_extended_pool()
     assert pool["core"] == ["托特包通勤", "大衣"] and pool["extended"] == ["通勤包"]
     with pytest.raises(domain.PluginAppError, match="keyword_not_in_pool"):
         await domain.command(ctx, "pool.replace_keyword", call)
+
+
+@pytest.mark.asyncio
+async def test_reschedule_failed_only_moves_failed_unpublished_drafts() -> None:
+    ctx = ctx_with(FULL)
+    d1 = ctx.doc["drafts"][0]
+    d1.update(review_status="scheduled", scheduled_at="2026-12-20T12:00:00+00:00")
+    ctx.doc["drafts"].append(
+        {**d1, "id": "d2", "title": "失败待重排", "scheduled_at": "2026-12-19T12:00:00+00:00"}
+    )
+    ctx.doc["drafts"].append(
+        {**d1, "id": "d3", "title": "已发布不动", "review_status": "published"}
+    )
+    ctx.doc["runs"] = [
+        {"id": "r-fail", "kind": "publish", "draft_id": "d2", "status": "unknown"},
+    ]
+    await domain.command(ctx, "plan.reschedule", {"failed": True})
+    assert ctx.doc["drafts"][0]["scheduled_at"] == "2026-12-20T12:00:00+00:00"
+    assert ctx.doc["drafts"][1]["scheduled_at"] != "2026-12-19T12:00:00+00:00"
+    assert ctx.doc["drafts"][2]["review_status"] == "published"
+
+
+@pytest.mark.asyncio
+async def test_phase3_reference_images_image_prompt_reconstruct_and_loops() -> None:
+    ctx = ctx_with(FULL)
+    today = datetime.now(UTC).date()
+    await domain.command(
+        ctx,
+        "consent.save",
+        {
+            "person": "小王",
+            "covers": ["portrait"],
+            "account_ids": ["a1"],
+            "valid_from": today.isoformat(),
+            "valid_to": (today + timedelta(days=5)).isoformat(),
+            "proof_asset": "consent.pdf",
+        },
+    )
+    await domain.command(
+        ctx,
+        "persona_file.image",
+        {
+            "account_id": "a1",
+            "action": "upload",
+            "group": "portrait",
+            "label": "正面",
+            "image": _image(),
+        },
+    )
+    portrait_id = ctx.doc["accounts"][0]["character_images"][0]["id"]
+    refs = domain.studio.resolve_reference_images(ctx, ctx.doc, ctx.doc["accounts"][0])
+    assert refs == [ctx.doc["accounts"][0]["character_images"][0]["asset_id"]]
+
+    img_calls: list[dict[str, Any]] = []
+
+    async def gen_img(_prompt: str, **kwargs: Any) -> list[dict[str, Any]]:
+        img_calls.append(kwargs)
+        return [_image()]
+
+    async def gen_txt(_system: str, _prompt: str, **_kwargs: Any) -> str:
+        return json.dumps(
+            {
+                "cover_prompt": "自然光桌面平铺笔记封面",
+                "slide_prompts": ["细节对比图"],
+                "style_notes": "暖色调低饱和",
+                "aspect_ratio": "3:4",
+            },
+            ensure_ascii=False,
+        )
+
+    ctx.generate_image = gen_img
+    ctx.generate_text = gen_txt
+    await domain.command(ctx, "content.image_prompt", {"draft_id": ctx.doc["drafts"][0]["id"]})
+    assert ctx.doc["image_prompt_suggestion"]["cover_prompt"] == "自然光桌面平铺笔记封面"
+
+    await domain.command(
+        ctx,
+        "image.generate",
+        {
+            "draft_id": ctx.doc["drafts"][0]["id"],
+            "version": ctx.doc["drafts"][0]["version"],
+            "prompt": "换个角度",
+            "use_persona_reference": True,
+        },
+    )
+    assert len(img_calls[-1]["reference_images"]) == 1
+
+    await domain.command(
+        ctx,
+        "material.save",
+        {
+            "id": "mat-src",
+            "kind": "experience",
+            "owner": "account",
+            "account_ids": ["a1"],
+            "title": "旧笔记",
+            "text": "原口述",
+        },
+    )
+    await domain.command(
+        ctx,
+        "material.reconstruct",
+        {
+            "account_id": "a1",
+            "source_material_id": "mat-src",
+            "text": "晨光下试背包",
+            "with_persona": True,
+            "count": 1,
+        },
+    )
+    assert any(m.get("source_material_id") == "mat-src" for m in ctx.doc["materials"])
+    src_mat = next(m for m in ctx.doc["materials"] if m["id"] == "mat-src")
+    assert len(src_mat["images"]) == 1
+
+    await domain.command(
+        ctx, "coldstart.observe", {"account_id": "a1", "drift": "closer", "note": "更准"}
+    )
+    snap = await domain.snapshot(ctx)
+    assert snap["coldstart_observations_by_account"]["a1"]["drift"] == "closer"
+    suggestion_ids = {s["id"] for s in snap["plan_suggestions"]}
+    assert any(sid.startswith("suggest:consent_expiring:") for sid in suggestion_ids)
+    assert any(sid.startswith("suggest:material:") for sid in suggestion_ids)
+
+    ctx.doc["projects"][0]["profile"] = {
+        "confirmed_at": domain.now(),
+        "vertical_interests": ["通勤背包"],
+        "general_interests": ["探店"],
+    }
+    ctx.doc["accounts"][0]["interest_pool"] = {"core": ["旧词"], "extended": [], "general": []}
+    await domain.command(
+        ctx,
+        "profile.sync_personas",
+        {"project_id": "p1", "version": ctx.doc["projects"][0]["version"], "confirmed": True},
+    )
+    assert "通勤背包" in ctx.doc["accounts"][0]["interest_pool"]["core"]
+
+    ctx.doc["accounts"][0]["character_images"][0]["status"] = "frozen"
+    with pytest.raises(domain.PluginAppError, match="portrait_authorization_required"):
+        domain.studio.resolve_reference_images(ctx, ctx.doc, ctx.doc["accounts"][0], [portrait_id])

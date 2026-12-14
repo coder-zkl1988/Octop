@@ -161,3 +161,37 @@ def test_chunk_quota_obeys_both_daily_cap_and_cumulative_ratio() -> None:
     assert operations.compute_chunk_quota(config, {}, 100)["like"]["max"] == 0
     assert operations.compute_chunk_quota(config, {})["like"]["max"] == 5
     assert operations.compute_chunk_quota(config, {}, 100)["collect"]["max"] == 0
+
+
+def test_seventy_percent_search_ratios_and_dwell_bounds() -> None:
+    two_seg = operations.build_plans(
+        account(daily_target_posts=90, daily_segments=2, search_ratio_percent=70), "2026-11-04"
+    )
+    assert [p["home_feed_count"] for p in two_seg] == [14, 14]
+    one_seg = operations.build_plans(
+        account(daily_target_posts=60, daily_segments=1, search_ratio_percent=70), "2026-11-04"
+    )
+    assert one_seg[0]["home_feed_count"] == 18
+    assert operations.InteractionConfig().collect.target_types == ["core"]
+    with pytest.raises(ValidationError):
+        operations.BrowseDefaults.model_validate({"dwell_sec_min": 20, "dwell_sec_max": 10})
+
+
+def test_build_plans_respects_ops_notes_and_feedback_loops() -> None:
+    current = account(daily_target_posts=0, daily_segments=1)
+    current["interest_pool"] = {
+        "core": ["禁词方案", "通勤包", "鞋子", "咖啡"],
+        "extended": ["穿搭"],
+        "general": ["旅行"],
+    }
+    plans = operations.build_plans(
+        current,
+        "2026-11-04",
+        ops_notes={"forbidden_topics": ["禁词"], "boost_keywords": ["加权新词"]},
+        feedback={"penalize_keywords": ["通勤包"], "coldstart_drift": "away"},
+    )
+    words = [item["keyword"] for item in plans[0]["keywords"]]
+    assert all("禁词" not in w for w in words)
+    assert words[0] == "加权新词"
+    assert "旅行" not in words
+    assert any("冷启动观察" in r for r in plans[0]["rationale"])

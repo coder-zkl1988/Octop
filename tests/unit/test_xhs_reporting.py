@@ -224,3 +224,12 @@ def test_project_and_date_windows_filter_every_statistic_and_keep_deleted_accoun
     assert result["projects"]["p2"]["windows"]["30"]["totals"]["runs"] == 1
     assert result["projects"]["p2"]["windows"]["7"]["keywords"] == []
     assert result["projects"]["p2"]["windows"]["30"]["keywords"][0]["browsed"] == 4
+
+
+def test_load_failed_anomaly_is_categorized_explicitly() -> None:
+    state = fixture()
+    state["runs"] = [state["runs"][0]]
+    state["runs"][0]["chunks"][0]["anomalies"] = [{"type": "load_failed", "detail": "超时"}]
+    result = reporting.build(state, "2026-11-04", "Asia/Shanghai", days=14)
+    assert result["anomalies"][0]["type"] == "load_failed"
+    assert result["anomalies"][0]["count"] == 1

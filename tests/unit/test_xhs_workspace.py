@@ -301,6 +301,7 @@ async def test_cold_start_sets_the_stage_budget() -> None:
     settings = ctx.doc["accounts"][0]["operation_settings"]
     assert settings["cold_start_stage"] == "起步"
     assert settings["browse_defaults"]["daily_target_posts"] == 30
+    assert settings["browse_defaults"]["daily_segments"] == 1
     assert settings["interaction"]["like"]["enabled"] is False
     with pytest.raises(domain.PluginAppError, match="stages_invalid"):
         await domain.command(
@@ -522,3 +523,308 @@ async def test_a_photographed_authorization_letter_is_kept_as_a_private_asset() 
     # The enterprise summary says a proof exists, without the file or its name.
     report = json.dumps(domain.studio.enterprise_report(ctx, ctx.doc), ensure_ascii=False)
     assert "letter.png" not in report and saved["proof_image"]["asset_id"] not in report
+
+
+@pytest.mark.asyncio
+async def test_platform_notice_hold_blocks_both_account_and_takeover_resume() -> None:
+    ctx = ctx_with(FULL)
+    ctx.doc["accounts"][0].update(
+        paused=False,
+        preparation={"status": "ready", "identity_checked": True, "account_version": 1},
+        profile_identity={
+            "status": "visible",
+            "account_id": "secret-account",
+            "evidence_url": "/ev",
+            "account_version": 1,
+        },
+    )
+    await domain.command(
+        ctx, "notice.record", {"account_id": "a1", "text": "收到平台限流提醒", "restricted": True}
+    )
+    account = ctx.doc["accounts"][0]
+    assert account["paused"] is True and account["safety_pause"]["hold_until"]
+    with pytest.raises(domain.PluginAppError, match="account_safety_paused"):
+        await domain.command(
+            ctx,
+            "account.resume",
+            {"account_id": "a1", "version": account["version"], "confirmed": True},
+        )
+    with pytest.raises(domain.PluginAppError, match="account_safety_paused"):
+        await domain.command(ctx, "takeover.resume", {"account_id": "a1", "confirmed": True})
+
+
+@pytest.mark.asyncio
+async def test_publish_gate_blocks_unapproved_high_risk_and_frozen_material_and_confirm_scheduled() -> (
+    None
+):
+    ctx = ctx_with(FULL)
+    ctx.doc["member_settings"] = {"automation_level": "full", "publish_window": "00:00-23:59"}
+    ctx.doc["materials"] = [
+        {
+            "id": "mat-1",
+            "kind": "experience",
+            "title": "银杏",
+            "text": "个人真实体验",
+            "owner": "account",
+            "account_ids": ["a1"],
+            "status": "frozen",
+        }
+    ]
+    ctx.doc["drafts"][0].update(
+        nature="life",
+        review_status="pending_review",
+        material_ids=["mat-1"],
+    )
+    with pytest.raises(domain.PluginAppError, match="draft_approval_required"):
+        await domain.command(
+            ctx,
+            "run.precheck",
+            {"kind": "publish", "account_id": "a1", "draft_id": "d1", "confirmed": True},
+        )
+    ctx.doc["drafts"][0]["review_status"] = "approved"
+    with pytest.raises(domain.PluginAppError, match="material_not_allowed"):
+        await domain.command(
+            ctx,
+            "run.precheck",
+            {"kind": "publish", "account_id": "a1", "draft_id": "d1", "confirmed": True},
+        )
+    ctx.doc["materials"][0]["status"] = "active"
+    ctx.doc["drafts"][0].update(content="术后效果对比")
+    with pytest.raises(domain.PluginAppError, match="compliance_review_required"):
+        await domain.command(
+            ctx,
+            "run.precheck",
+            {"kind": "publish", "account_id": "a1", "draft_id": "d1", "confirmed": True},
+        )
+    await domain.command(ctx, "content.precheck", {"id": "d1"})
+    await domain.command(
+        ctx,
+        "compliance.record",
+        {"id": "d1", "reviewer": "法务", "reference": "OK-1", "decision": "approved"},
+    )
+    # Schedule confirmation in full mode (note: high_risk still holds in awaiting_verification)
+    ctx.doc["drafts"][0].update(
+        content="普通日常分享",
+        nature="life",
+        material_ids=["mat-1"],
+        review_status="scheduled",
+        scheduled_at=(datetime.now(UTC) - timedelta(minutes=5)).isoformat(),
+    )
+    ctx.receipts = [
+        {"verified": True, "account_matches": True, "status": "completed", "post_id": "post-99"}
+    ]
+    await domain.command(
+        ctx,
+        "publish.confirm_scheduled",
+        {"draft_id": "d1", "confirmed": True},
+    )
+    await ctx.drain()
+    assert ctx.doc["runs"][-1]["status"] == "operator_verified"
+    assert ctx.doc["drafts"][0]["review_status"] == "published"
+    assert ctx.doc["drafts"][0]["post_id"] == "post-99"
+
+
+@pytest.mark.asyncio
+async def test_batch_schedule_staggers_and_task_generate_injects_biz_docs() -> None:
+    ctx = ctx_with(FULL)
+    ctx.doc["member_settings"] = {
+        "automation_level": "semi",
+        "min_interval_hours": 48,
+        "publish_window": "08:00-22:30",
+    }
+    ctx.doc["biz_docs"] = [
+        {"id": "b1", "kind": "product", "name": "大衣", "fields": {"价格": "899元"}}
+    ]
+    ctx.doc["accounts"][0].update(content_style="知识分享", positioning="通勤穿搭")
+    img = ctx.doc["drafts"][0]["images"][0]
+    ctx.doc["materials"] = [
+        {
+            "id": "mat-ok",
+            "kind": "image",
+            "title": "平铺图",
+            "text": "大衣平铺细节",
+            "owner": "account",
+            "account_ids": ["a1"],
+            "images": [img],
+            "status": "active",
+        }
+    ]
+    await domain.command(
+        ctx,
+        "task.add",
+        {
+            "title": "大衣材质解析",
+            "account_id": "a1",
+            "nature": "knowledge",
+            "material_ids": ["mat-ok"],
+        },
+    )
+    prompts: list[str] = []
+
+    async def gen(_sys: str, prompt: str, **_kw: Any) -> str:
+        prompts.append(prompt)
+        return json.dumps({"title": "大衣指南", "content": "899元羊毛大衣", "hashtags": ["通勤"]})
+
+    ctx.generate_text = gen
+    await domain.command(
+        ctx,
+        "task.generate_batch",
+        {"task_ids": [ctx.doc["content_tasks"][0]["id"]], "auto_image": False},
+    )
+    assert "899元" in prompts[0] and "知识分享" in prompts[0]
+    created_draft_id = ctx.doc["content_tasks"][0]["draft_id"]
+    created = next(d for d in ctx.doc["drafts"] if d["id"] == created_draft_id)
+    assert len(created["images"]) == 1
+    ctx.doc["drafts"][0].update(review_status="approved", nature="life")
+    created["review_status"] = "approved"
+    start_at = (datetime.now(UTC) + timedelta(days=5)).replace(
+        hour=10, minute=0, second=0, microsecond=0
+    )
+    await domain.command(
+        ctx,
+        "plan.update",
+        {
+            "action": "schedule",
+            "ids": ["d1", created_draft_id],
+            "scheduled_at": start_at.isoformat(),
+        },
+    )
+    t1 = datetime.fromisoformat(ctx.doc["drafts"][0]["scheduled_at"])
+    t2 = datetime.fromisoformat(created["scheduled_at"])
+    assert abs(t2 - t1) >= timedelta(hours=48)
+
+
+@pytest.mark.asyncio
+async def test_consent_revoke_freezes_portraits_and_expired_consent_is_rejected() -> None:
+    ctx = ctx_with(FULL)
+    past = datetime.now(UTC).date() - timedelta(days=2)
+    await domain.command(
+        ctx,
+        "consent.save",
+        {
+            "person": "老王",
+            "covers": ["portrait"],
+            "account_ids": ["a1"],
+            "valid_from": (past - timedelta(days=10)).isoformat(),
+            "valid_to": past.isoformat(),
+            "proof_image": {
+                "filename": "p.png",
+                "mime_type": "image/png",
+                "data_base64": ctx.doc["drafts"][0]["images"][0]["data_base64"],
+            },
+        },
+    )
+    expired = ctx.doc["authorizations"][0]
+    assert expired["status"] == "active"
+    with pytest.raises(domain.PluginAppError, match="authorization_not_active"):
+        await domain.command(
+            ctx,
+            "material.save",
+            {
+                "kind": "experience",
+                "text": "个人日记",
+                "owner": "account",
+                "account_ids": ["a1"],
+                "consent_id": expired["id"],
+            },
+        )
+    today = datetime.now(UTC).date()
+    await domain.command(
+        ctx,
+        "consent.save",
+        {
+            "person": "小王",
+            "covers": ["portrait"],
+            "account_ids": ["a1"],
+            "valid_from": today.isoformat(),
+            "valid_to": (today + timedelta(days=30)).isoformat(),
+            "proof_asset": "consent.pdf",
+        },
+    )
+    active_consent = ctx.doc["authorizations"][1]
+    await domain.command(
+        ctx,
+        "persona_file.image",
+        {
+            "account_id": "a1",
+            "action": "upload",
+            "group": "portrait",
+            "label": "正脸",
+            "image": ctx.doc["drafts"][0]["images"][0],
+        },
+    )
+    assert ctx.doc["accounts"][0]["character_images"][0]["consent_id"] == active_consent["id"]
+    await domain.command(ctx, "consent.revoke", {"id": active_consent["id"], "reason": "撤回"})
+    assert ctx.doc["accounts"][0]["character_images"][0]["status"] == "frozen"
+    assert domain.studio.role_source(ctx.doc, ctx.doc["accounts"][0])["kind"] == "existing"
+
+
+@pytest.mark.asyncio
+async def test_builtin_templates_extract_match_proactive_tick_and_daily_minutes_cap() -> None:
+    ctx = ctx_with(FULL)
+    ctx.doc["member_settings"] = {
+        "ai_proactive": "daily",
+        "device_daily_hours": 8,
+        "daily_minutes_cap": 20,
+    }
+    now_dt = datetime.now(UTC)
+    ctx.doc["runs"] = [
+        {
+            "id": "r-cap",
+            "kind": "nurture",
+            "device_id": "phone-1",
+            "account_id": "a1",
+            "status": "success",
+            "created_at": (now_dt - timedelta(minutes=35)).isoformat(),
+            "updated_at": (now_dt - timedelta(minutes=10)).isoformat(),
+        }
+    ]
+    assert (
+        workspace.device_rest_reason(ctx, ctx.doc, "phone-1", "nurture", account_id="a1")
+        == "daily_minutes_cap"
+    )
+    snap = await domain.snapshot(ctx)
+    assert len(snap["catalog_cache"]["templates"]) >= 6
+
+    async def gen(_system: str, prompt: str, **_kw: Any) -> str:
+        if "拆解" in _system:
+            return json.dumps(
+                {
+                    "name": "早八通勤清单",
+                    "kind": "knowledge",
+                    "category": "通勤",
+                    "structure": "痛点->三点清单->收藏提醒",
+                    "visual_guide": "对比清单卡片",
+                    "required_materials": ["体验"],
+                    "compliance": "不夸大",
+                    "tags": ["通勤", "包"],
+                },
+                ensure_ascii=False,
+            )
+        return json.dumps(
+            [
+                {
+                    "account_id": "a1",
+                    "title": "AI主动规划笔记",
+                    "template_id": "tpl_life_diary",
+                    "nature": "life",
+                    "reason": "库存不足自动补位",
+                }
+            ],
+            ensure_ascii=False,
+        )
+
+    ctx.generate_text = gen  # type: ignore[method-assign]
+    await domain.command(
+        ctx, "template.extract", {"title": "通勤包评测", "content": "装下电脑不勒肩的三点秘诀"}
+    )
+    assert len(ctx.doc["custom_templates"]) == 1
+    await domain.command(
+        ctx, "template.match", {"account_id": "a1", "kind": "knowledge", "query": "通勤 清单"}
+    )
+    assert ctx.doc["last_template_match"]["matches"]
+    ctx.doc["content_tasks"] = []
+    ctx.doc["drafts"] = []
+    await domain.tick(ctx)
+    assert [t["title"] for t in ctx.doc["content_tasks"]] == ["AI主动规划笔记"]
+    assert ctx.doc.get("last_proactive_plan_at")

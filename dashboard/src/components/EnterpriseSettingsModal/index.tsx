@@ -379,7 +379,11 @@ export default function EnterpriseSettingsModal() {
                 ]}
               />
             </div>
-            {accountTab === "usage" ? <TokenUsagePage /> : <AccountPage />}
+            {accountTab === "usage" ? (
+              <TokenUsagePage />
+            ) : (
+              <AccountPage embedded />
+            )}
           </div>
         );
       case "personalization":

@@ -16,7 +16,7 @@ import json
 import logging
 import socket
 import sys
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import suppress
 from pathlib import Path
 from typing import Any, cast
@@ -407,8 +407,49 @@ class AppContext:
             )
         return result
 
+    async def _normalize_reference_images(
+        self, reference_images: Sequence[str] | None
+    ) -> list[str]:
+        from octop.infra.gateway.media.attachment_hints import sniff_image_media_type
+
+        if not reference_images:
+            return []
+        if len(reference_images) > 4:
+            raise PluginAppError("invalid_input")
+        normalized: list[str] = []
+        for item in reference_images:
+            if not isinstance(item, str) or not item.strip():
+                raise PluginAppError("invalid_input")
+            val = item.strip()
+            if val.startswith("data:image/") and ";base64," in val:
+                _, b64 = val.split(";base64,", 1)
+                try:
+                    data = base64.b64decode(b64, validate=True)
+                except (ValueError, binascii.Error) as exc:
+                    raise PluginAppError("invalid_input") from exc
+            else:
+                try:
+                    data, _ = await self.read_asset(val)
+                except (PluginAppError, OSError, ValueError) as exc:
+                    raise PluginAppError("invalid_input") from exc
+            mime = sniff_image_media_type(data[:16])
+            if (
+                not data
+                or len(data) > 5 * 1024 * 1024
+                or mime not in {"image/png", "image/jpeg", "image/webp"}
+            ):
+                raise PluginAppError("invalid_input")
+            encoded = base64.b64encode(data).decode("ascii")
+            normalized.append(f"data:{mime};base64,{encoded}")
+        return normalized
+
     async def generate_image(
-        self, prompt: str, *, model_ref: str | None = None, aspect_ratio: str = "3:4"
+        self,
+        prompt: str,
+        *,
+        model_ref: str | None = None,
+        aspect_ratio: str = "3:4",
+        reference_images: Sequence[str] | None = None,
     ) -> list[dict[str, str]]:
         from octop_harness.media import (
             ImageGenerationRequest,
@@ -438,6 +479,7 @@ class AppContext:
         if not feature:
             raise PluginAppError("license_required", status=403)
         await self.require(feature)
+        refs = await self._normalize_reference_images(reference_images)
         enterprise_models = await self._enterprise_image_models()
         selected_enterprise = next(
             (item for item in enterprise_models if item["id"] == model_ref),
@@ -447,19 +489,40 @@ class AppContext:
             selected_enterprise = enterprise_models[0]
         if selected_enterprise is not None:
             alias = selected_enterprise["id"].removeprefix("enterprise-image:")
-            result = await enterprise_request(
-                self.host.server,
-                self.user_id,
-                "POST",
-                "/desktop/v1/models/image",
-                body={
-                    "prompt": prompt.strip(),
-                    "model": alias,
-                    "size": sizes[aspect_ratio],
-                    "count": 1,
-                },
-                timeout=130.0,
-            )
+            req_body: dict[str, Any] = {
+                "prompt": prompt.strip(),
+                "model": alias,
+                "size": sizes[aspect_ratio],
+                "count": 1,
+            }
+            if refs:
+                req_body["reference_images"] = refs
+            try:
+                result = await enterprise_request(
+                    self.host.server,
+                    self.user_id,
+                    "POST",
+                    "/desktop/v1/models/image",
+                    body=req_body,
+                    timeout=130.0,
+                )
+            except OctopError as exc:
+                if refs and exc.status in {400, 422}:
+                    logger.warning(
+                        "Enterprise image endpoint rejected reference_images (%s); retrying text-only.",
+                        exc.status,
+                    )
+                    req_body.pop("reference_images", None)
+                    result = await enterprise_request(
+                        self.host.server,
+                        self.user_id,
+                        "POST",
+                        "/desktop/v1/models/image",
+                        body=req_body,
+                        timeout=130.0,
+                    )
+                else:
+                    raise
             await self.require(feature)
             current_models = await self._enterprise_image_models()
             if not any(item["id"] == selected_enterprise["id"] for item in current_models):
@@ -554,6 +617,7 @@ class AppContext:
                 artifacts = await provider.generate_image(
                     ImageGenerationRequest(
                         prompt=prompt.strip(),
+                        reference_images=tuple(refs),
                         size=aspect_ratio
                         if selected.provider == "minimax"
                         else sizes[aspect_ratio],

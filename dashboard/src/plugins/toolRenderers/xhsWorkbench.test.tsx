@@ -792,4 +792,58 @@ describe("小红薯运营 workbench", () => {
     ).toBeDisabled();
     expect(screen.getByRole("button", { name: "重新预检" })).toBeEnabled();
   });
+
+  it("renders 5 consolidated nav groups and wires scheduled confirm and batch task generation", async () => {
+    const value = fixture();
+    value.snapshot.data.queue = [
+      {
+        source: "schedule",
+        id: "d1",
+        account_id: "a1",
+        device_id: "p1",
+        kind: "publish",
+        at: "2026-12-20T10:00:00+08:00",
+        status: "awaiting_confirmation",
+        title: "定时笔记",
+      },
+    ];
+    value.snapshot.data.content_tasks = [
+      {
+        id: "t-pending",
+        title: "待批量制作",
+        account_id: "a1",
+        status: "to_make",
+      },
+    ];
+    render(<value.Page host={value.host} license={value.snapshot.license} />);
+    for (const groupName of [
+      "工作台",
+      "账号与养号",
+      "内容与发布",
+      "复盘",
+      "设置",
+    ]) {
+      expect(
+        await screen.findByRole("button", { name: groupName }),
+      ).toBeInTheDocument();
+    }
+    await openXhsTab("执行队列");
+    fireEvent.click(await screen.findByRole("button", { name: "确认执行" }));
+    await waitFor(() =>
+      expect(value.posts).toContainEqual({
+        command: "publish.confirm_scheduled",
+        payload: { draft_id: "d1", confirmed: true },
+      }),
+    );
+    await openXhsTab("内容计划");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "批量生成待制作草稿" }),
+    );
+    await waitFor(() =>
+      expect(value.posts).toContainEqual({
+        command: "task.generate_batch",
+        payload: { task_ids: ["t-pending"] },
+      }),
+    );
+  });
 });

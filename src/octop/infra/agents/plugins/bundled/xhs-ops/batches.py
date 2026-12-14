@@ -56,6 +56,9 @@ def _preview(
 ) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     domain.find(doc, "projects", batch["project_id"])
+    policy_active = bool(doc.get("member_settings") or getattr(ctx.license, "policy", None))
+    eff = domain.workspace.effective(ctx, doc) if policy_active else {}
+    seen_accounts: dict[str, int] = {}
     for item in batch["items"]:
         draft = domain.find(doc, "drafts", item["draft_id"])
         account = domain.find(doc, "accounts", item["account_id"])
@@ -69,6 +72,18 @@ def _preview(
         if account.get("paused"):
             raise PluginAppError("account_paused", status=409)
         domain.ready(ctx, account, kind="publish")
+        domain.workspace.publish_gate(
+            ctx,
+            doc,
+            {**draft, "account_id": account["id"]},
+        )
+        seen_accounts[account["id"]] = seen_accounts.get(account["id"], 0) + 1
+        if (
+            policy_active
+            and seen_accounts[account["id"]] > 1
+            and int(eff.get("min_interval_hours") or 0) > 0
+        ):
+            raise PluginAppError("pace_min_interval", status=409)
         if any(
             run["device_id"] == account["device_id"] and run["status"] in HOLD | {"waiting"}
             for run in domain.rows(doc, "runs")
@@ -205,6 +220,11 @@ async def command(ctx: Any, domain: Any, name: str, payload: dict[str, Any]) -> 
             for item, frozen in zip(current["items"], check["items"], strict=True):
                 run_id = uuid4().hex
                 item["run_id"] = run_id
+                draft_snap = deepcopy(domain.find(state, "drafts", item["draft_id"]))
+                if (draft_snap.get("checks") or {}).get("digest") != domain.workspace.draft_digest(
+                    draft_snap
+                ):
+                    draft_snap["checks"] = domain.workspace.check_draft(ctx, state, draft_snap)
                 runs.append(
                     {
                         "id": run_id,
@@ -216,7 +236,7 @@ async def command(ctx: Any, domain: Any, name: str, payload: dict[str, Any]) -> 
                         "account_id": item["account_id"],
                         "device_id": frozen["account_snapshot"]["device_id"],
                         "draft_id": item["draft_id"],
-                        "draft_snapshot": deepcopy(domain.find(state, "drafts", item["draft_id"])),
+                        "draft_snapshot": draft_snap,
                         "account_snapshot": deepcopy(frozen["account_snapshot"]),
                         "payload": {},
                         "operation_key": frozen["operation_key"],
@@ -255,6 +275,29 @@ async def advance(ctx: Any, domain: Any, batch_id: str) -> None:
         if batch.get("runtime_id") != ctx.host.instance_id:
             raise PluginAppError("batch_reconciliation_required", status=409)
         runs = [r for r in domain.rows(state, "runs") if r.get("batch_id") == batch_id]
+        on_failure = domain.workspace.settings(state).get("on_publish_failure", "stop")
+        if on_failure == "retry_once":
+            for run in runs:
+                if (
+                    run["status"] == "error"
+                    and int(run.get("retries") or 0) < 1
+                    and (
+                        not run.get("phone_started")
+                        or run.get("error")
+                        in {
+                            "device_busy",
+                            "media_upload_failed",
+                            "network_error",
+                            "dispatch_failed",
+                        }
+                    )
+                ):
+                    run.update(
+                        status="waiting",
+                        retries=int(run.get("retries") or 0) + 1,
+                        error=None,
+                        updated_at=domain.now(),
+                    )
         busy = {r["device_id"] for r in domain.rows(state, "runs") if r["status"] in HOLD}
         for run in runs:
             if run["status"] == "waiting" and run["device_id"] not in busy:

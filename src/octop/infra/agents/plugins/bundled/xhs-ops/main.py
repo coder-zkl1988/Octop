@@ -92,21 +92,22 @@ async def xhs_generate_profile(project: str = "") -> str:
     )
 
 
-async def xhs_generate_personas(project: str = "", count: int = 4) -> str:
+async def xhs_generate_personas(project: str = "", count: int | None = None) -> str:
     ctx = current_context.get()
     doc = await ctx.read()
     found = _pick(doc.get("projects", []), project, "项目")
     if isinstance(found, str):
         return _say(found)
-    _, _, refused = await _run(
-        "persona.generate",
-        {"project_id": found["id"], "version": found["version"], "count": int(count)},
-    )
+    payload: dict[str, Any] = {"project_id": found["id"], "version": found["version"]}
+    if count is not None:
+        payload["count"] = int(count)
+    _, _, refused = await _run("persona.generate", payload)
     if refused:
         return _refused(refused)
+    effective_count = int(count) if count is not None else int(found.get("persona_count") or 10)
     return _card(
         "personas",
-        f"已为「{found['name']}」生成 {count} 个候选人设，等待用户逐个采用。",
+        f"已为「{found['name']}」生成 {effective_count} 个候选人设，等待用户逐个采用。",
         project_id=found["id"],
     )
 

@@ -456,3 +456,100 @@ async def test_app_list_carries_the_tenant_name(paid_app: Any) -> None:
     assert apps.status_code == 200, apps.text
     xhs = next(app for app in apps.json() if app["id"] == "xhs-ops")
     assert xhs["license"]["tenant_name"] == "星河科技"
+
+
+async def test_generate_image_forwards_reference_images_and_retries_on_422(
+    paid_app: Any, monkeypatch: Any
+) -> None:
+    import base64
+
+    import octop.infra.plugin_apps.host as host_mod
+    from octop.infra.errors import ErrorCode, OctopError
+
+    orig_enterprise = host_mod.enterprise_request
+    _client, server, _auth, grant = paid_app
+    grant.update(status="active", features=["xhs.content"])
+    ctx = await server.plugin_apps.context("xhs-ops", 1)
+    await ctx.require("xhs.content")
+    b64_png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+    png_bytes = base64.b64decode(b64_png)
+    saved = await ctx.save_asset(b64_png, "image/png")
+    data_uri = f"data:image/png;base64,{b64_png}"
+
+    calls: list[dict[str, Any]] = []
+
+    async def fake_enterprise(
+        srv: Any,
+        uid: int,
+        method: str,
+        path: str,
+        *,
+        body: dict[str, Any] | None = None,
+        **kw: Any,
+    ) -> Any:
+        if path == "/desktop/v1/models/image" and method == "GET":
+            return {"models": [{"id": "flux-pro", "name": "Flux"}]}
+        if path == "/desktop/v1/models/image" and method == "POST":
+            calls.append(dict(body or {}))
+            if "reference_images" in (body or {}):
+                raise OctopError(ErrorCode.FORBIDDEN, "unsupported", status=422)
+            return {"images": [{"data_base64": b64_png}]}
+        return await orig_enterprise(srv, uid, method, path, body=body, **kw)
+
+    monkeypatch.setattr("octop.infra.plugin_apps.host.enterprise_request", fake_enterprise)
+    out = await ctx.generate_image("日常穿搭", reference_images=[saved["asset_id"], data_uri])
+    assert len(out) == 1
+    assert len(calls) == 2
+    assert len(calls[0]["reference_images"]) == 2
+    assert all(item.startswith("data:image/png;base64,") for item in calls[0]["reference_images"])
+    assert "reference_images" not in calls[1]
+
+    class FakeProvider:
+        def __init__(self) -> None:
+            self.requests: list[Any] = []
+
+        async def generate_image(self, req: Any) -> list[Any]:
+            self.requests.append(req)
+            return [type("Art", (), {"data": png_bytes, "media_type": "image/png"})()]
+
+    fake_provider = FakeProvider()
+
+    async def no_ent(*_args: Any, **_kw: Any) -> list[dict[str, Any]]:
+        return []
+
+    async def allow_personal(*_args: Any, **_kw: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(ctx, "_enterprise_image_models", no_ent)
+    monkeypatch.setattr(ctx, "_allow_personal_images", allow_personal)
+    monkeypatch.setattr(
+        ctx,
+        "_personal_image_models",
+        lambda: (
+            [
+                type(
+                    "M",
+                    (),
+                    {
+                        "id": "p1",
+                        "provider": "openai",
+                        "image_model": "gpt-image-1",
+                        "base_url": "https://api.openai.com/v1",
+                        "api_key": "k",
+                    },
+                )()
+            ],
+            "p1",
+        ),
+    )
+    monkeypatch.setattr(
+        "octop_harness.media.create_media_provider",
+        lambda *_a, **_k: fake_provider,
+    )
+    out2 = await ctx.generate_image(
+        "客厅窗边",
+        model_ref="personal-image:p1/gpt-image-1",
+        reference_images=[saved["asset_id"]],
+    )
+    assert len(out2) == 1 and len(fake_provider.requests[0].reference_images) == 1
+    assert fake_provider.requests[0].reference_images[0].startswith("data:image/png;base64,")

@@ -252,3 +252,44 @@ async def test_generation_cannot_overwrite_concurrent_account_change() -> None:
         )
     assert ctx.doc["accounts"][0]["name"] == "operator edit"
     assert "profile_draft" not in ctx.doc["accounts"][0]
+
+
+@pytest.mark.asyncio
+async def test_manual_done_and_resume_start_stage() -> None:
+    ctx = new_context()
+    ctx.doc["accounts"][0].update(
+        paused=True,
+        profile_draft={"nickname": "小林日常", "bio": "早安", "reviewed_at": domain.now()},
+    )
+    await domain.command(
+        ctx,
+        "account_profile.mark_manual_done",
+        {
+            "account_id": "a1",
+            "version": ctx.doc["accounts"][0]["version"],
+            "fields": ["nickname", "bio"],
+            "confirmed": True,
+        },
+    )
+    draft = ctx.doc["accounts"][0]["profile_draft"]
+    assert draft["apply_status"] == "manual_done"
+    assert draft["manual_done_at"] and draft["verified_at"]
+
+    ctx.doc["accounts"][0]["preparation"] = {
+        "status": "ready",
+        "identity_checked": True,
+        "account_version": ctx.doc["accounts"][0]["version"],
+        "device_id": ctx.doc["accounts"][0]["device_id"],
+        "created_at": domain.now(),
+    }
+    ctx.doc["member_settings"] = {"resume_mode": "start_stage"}
+    await domain.command(
+        ctx,
+        "account.resume",
+        {"account_id": "a1", "version": ctx.doc["accounts"][0]["version"], "confirmed": True},
+    )
+    resumed = ctx.doc["accounts"][0]
+    assert not resumed["paused"]
+    assert resumed["operation_settings"]["cold_start_stage"] == "起步"
+    assert resumed["operation_settings"]["resume_ramp_until"]
+    assert resumed["browse_defaults"]["daily_target_posts"] == 30

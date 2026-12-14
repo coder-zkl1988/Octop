@@ -58,6 +58,7 @@ def _anomaly_type(value: Any) -> str:
         and name
         in {
             "no_results",
+            "load_failed",
             "content_mismatch",
             "login_required",
             "phone_required",
