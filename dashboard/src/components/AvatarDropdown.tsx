@@ -30,6 +30,7 @@ import {
   Github,
   RefreshCw,
   KeyRound,
+  ShieldCheck,
   SlidersHorizontal,
   CircleUserRound,
   Laptop,
@@ -646,8 +647,8 @@ export default function AvatarDropdown({
       </button>
 
       <button type="button" className={styles.menuItem} onClick={openPassword}>
-        <KeyRound size={16} strokeWidth={1.8} />
-        <span>{t("account.changePassword")}</span>
+        <ShieldCheck size={16} strokeWidth={1.8} />
+        <span>{t("account.security")}</span>
       </button>
 
       {userCan(user, "update") && (

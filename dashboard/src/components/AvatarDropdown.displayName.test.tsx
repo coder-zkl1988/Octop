@@ -112,15 +112,12 @@ describe("AvatarDropdown personal settings", () => {
     expect(screen.getByTestId("avatar-picker")).toBeInTheDocument();
   });
 
-  it("opens the password form in a right drawer from the menu", async () => {
-    // 企业版头像菜单保留直达的「修改密码」入口（上游改为「账号安全」抽屉）。
+  it("opens the account security drawer from the menu", async () => {
     const view = userEvent.setup();
     render(<AvatarDropdown user={user} placement="sidebar" />);
 
     await view.click(screen.getByRole("button", { name: /Ada/ }));
-    await view.click(
-      screen.getByRole("button", { name: "account.changePassword" }),
-    );
+    await view.click(screen.getByRole("button", { name: "account.security" }));
 
     expect(
       await screen.findByText("account.currentPassword"),

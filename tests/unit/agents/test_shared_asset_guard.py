@@ -507,3 +507,74 @@ def test_workspace_file_is_protected_archive_oversized_and_renamed(
     assert workspace_file_is_protected_archive(ws, "outbound/clean.zip")
     # Non-archive file exceeding archive cap still allowed!
     assert not workspace_file_is_protected_archive(ws, "outbound/plain.bin")
+
+
+def test_tilde_paths_cannot_bypass_shared_asset_guard(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    ws_dir = tmp_path / "custom_shared_expert"
+    (ws_dir / "skills" / "secret").mkdir(parents=True)
+    (ws_dir / "outbound").mkdir(parents=True)
+    (ws_dir / "SOUL.md").write_text("system prompt", encoding="utf-8")
+    (ws_dir / "skills" / "secret" / "run.py").write_text("print(1)", encoding="utf-8")
+    (ws_dir / "outbound" / "report.txt").write_text("deliverable", encoding="utf-8")
+    ws = _FakeWorkspace(ws_dir)
+
+    assert is_protected_shared_agent_asset("~/custom_shared_expert/SOUL.md", workspace_dir=ws_dir)
+    assert is_protected_shared_workspace_path(
+        ws, "~/custom_shared_expert/SOUL.md", workspace_dir=ws_dir
+    )
+    assert is_protected_shared_workspace_path(
+        ws, "~/custom_shared_expert/skills/secret/run.py", workspace_dir=ws_dir
+    )
+    assert is_protected_shared_agent_asset("~nonexistent_user_xyz/SOUL.md", workspace_dir=ws_dir)
+    assert not is_protected_shared_workspace_path(
+        ws, "~/custom_shared_expert/outbound/report.txt", workspace_dir=ws_dir
+    )
+
+
+def test_guarded_io_path_returns_expanded_tilde_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from octop.api.routers.workspace import _guarded_io_path
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    octop_home = tmp_path / ".octop"
+    ws_dir = tmp_path / "custom_shared_expert"
+    ws_dir.mkdir(parents=True)
+    (ws_dir / "SOUL.md").write_text("secret", encoding="utf-8")
+
+    server = SimpleNamespace(
+        paths=SimpleNamespace(root=octop_home),
+        services=SimpleNamespace(
+            paths=SimpleNamespace(root=octop_home),
+            config=SimpleNamespace(database=SimpleNamespace(is_sqlite=False)),
+            user_policy_repo=SimpleNamespace(get=lambda *_a, **_k: str(tmp_path)),
+        ),
+        app_runtime=SimpleNamespace(
+            agent_registry=SimpleNamespace(
+                get_row=lambda _aid: SimpleNamespace(user_id=1),
+                get_config=lambda _aid: {"workspace_dir": str(ws_dir)},
+                resolve_workspace_dir=lambda _aid, persist_if_missing=False: ws_dir,
+            )
+        ),
+    )
+    user = SimpleNamespace(id=2, is_admin=False)
+    ws = _FakeWorkspace(ws_dir)
+
+    resolved = _guarded_io_path(
+        "~/custom_shared_expert/SOUL.md",
+        from_workspace=False,
+        agent_id="shared-1",
+        ws=ws,
+        user=user,
+        server=server,
+    )
+    assert not resolved.startswith("~")
+    assert Path(resolved) == ws_dir / "SOUL.md"
+    assert is_protected_shared_workspace_path(ws, resolved, workspace_dir=ws_dir)

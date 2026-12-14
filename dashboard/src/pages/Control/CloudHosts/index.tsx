@@ -514,7 +514,7 @@ export default function CloudHostsPage({
     // 提前拦下并引导重新授权，避免用户看到无意义的 409。
     if (!authState) {
       message.warning(
-        t("cloud.authExpired", "授权会话已失效，请重新点击「授权腾讯云」"),
+        t("cloud.authExpired", "授权会话已失效，请重新点击「一键授权」"),
       );
       return;
     }

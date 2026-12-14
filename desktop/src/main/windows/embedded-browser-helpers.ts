@@ -15,13 +15,12 @@ const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 
 /**
  * Web permissions the embedded browser grants to pages. Everything else
- * (camera, microphone, geolocation, notifications, MIDI, HID/USB/serial,
- * clipboard read, openExternal, …) is denied: Electron grants every request
- * by default when a session has no handler, and this view loads arbitrary
- * sites.
+ * (camera, microphone, geolocation, notifications, fullscreen, MIDI,
+ * HID/USB/serial, clipboard read, openExternal, …) is denied: Electron grants
+ * every request by default when a session has no handler, and this view loads
+ * arbitrary sites inside a docked side panel.
  */
 export const EMBEDDED_BROWSER_ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set([
-  "fullscreen",
   "clipboard-sanitized-write",
 ]);
 

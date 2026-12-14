@@ -15,6 +15,7 @@ from octop.infra.gateway.media.backend_files import (
     is_allowed_host_download_abs_path,
     is_allowed_workspace_path,
     is_host_absolute_path,
+    read_file_url_bytes,
     resolve_preview_payload,
 )
 
@@ -425,3 +426,49 @@ async def test_resolve_preview_payload_virtual_root_never_falls_back_to_host(
     )
     assert missed is None
     assert not called_host_fallback
+
+
+@posix_only
+@pytest.mark.asyncio
+async def test_read_file_url_bytes_blocks_outbound_symlink_escape_and_traversal(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    octop_home = tmp_path / ".octop"
+    octop_home.mkdir()
+    monkeypatch.setenv("OCTOP_HOME", str(octop_home))
+    secret_db = octop_home / "octop.db"
+    secret_db.write_bytes(b"sqlite-secret")
+
+    ws_dir = octop_home / "agents" / "A1" / "workspace"
+    outbound = ws_dir / "outbound"
+    outbound.mkdir(parents=True)
+    escape_db_link = outbound / "leak-db.txt"
+    escape_db_link.symlink_to(secret_db)
+    outside_tmp = tmp_path / "outside.txt"
+    outside_tmp.write_bytes(b"outside-ws")
+    escape_rel_link = outbound / "leak-rel.txt"
+    escape_rel_link.symlink_to(outside_tmp)
+    legit = outbound / "ok.txt"
+    legit.write_bytes(b"safe-data")
+
+    class _FakeWorkspace:
+        workspace_dir = ws_dir
+
+        def __init__(self) -> None:
+            self.seen: list[str] = []
+
+        async def adownload_bytes(self, path: str) -> bytes | None:
+            self.seen.append(path)
+            target = Path(path) if os.path.isabs(path) else ws_dir / path
+            return target.read_bytes() if target.is_file() else None
+
+        async def aupload_bytes(self, _path: str, _data: bytes) -> None:
+            raise AssertionError("should not upload denied file")
+
+    ws = _FakeWorkspace()
+    assert await read_file_url_bytes(ws, f"file://{escape_db_link}") is None  # type: ignore[arg-type]
+    assert await read_file_url_bytes(ws, "outbound/leak-rel.txt") is None  # type: ignore[arg-type]
+    assert await read_file_url_bytes(ws, "../secret.txt") is None  # type: ignore[arg-type]
+    assert ws.seen == []
+    assert await read_file_url_bytes(ws, f"file://{legit}") == b"safe-data"  # type: ignore[arg-type]

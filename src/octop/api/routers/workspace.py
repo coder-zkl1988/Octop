@@ -12,7 +12,6 @@ from fastapi.responses import Response, StreamingResponse
 from octop_harness.backends.utils import BackendOperationNotSupportedError
 from pydantic import BaseModel
 
-from octop.api.common.agent import require_agent_row
 from octop.api.common.agent_workspace import resolve_agent_workspace_dir
 from octop.api.common.content_disposition import content_disposition
 from octop.api.common.workspace import (
@@ -391,28 +390,17 @@ def _guarded_io_path(
     ):
         return io_path
 
-    def may_access_agent(other_agent_id: str) -> bool:
-        # Same level as reading that agent's workspace directly: team chats
-        # download files a (possibly shared) member expert wrote.
-        try:
-            require_agent_row(other_agent_id, user=user, as_user=None, server=server)
-        except OctopError:
-            return False
-        return True
-
     home = _octop_home(server)
     try:
-        check_workspace_host_path(
+        return check_workspace_host_path(
             io_path,
             workspace=host_ws,
             octop_home=home,
             protected_files=_protected_host_files(server, home),
             jail_root=_user_jail_root(server, user),
-            may_access_agent=may_access_agent,
         )
     except HostPathDeniedError as exc:
         raise OctopError(ErrorCode.FORBIDDEN, f"cannot access {path!r}: path not allowed") from exc
-    return io_path
 
 
 _FROM_WORKSPACE_DESC = (

@@ -77,12 +77,12 @@ describe("buildElementInspectorScript", () => {
 
 describe("isEmbeddedBrowserPermissionAllowed", () => {
   it("allows only harmless page permissions", () => {
-    assert.equal(isEmbeddedBrowserPermissionAllowed("fullscreen"), true);
     assert.equal(isEmbeddedBrowserPermissionAllowed("clipboard-sanitized-write"), true);
   });
 
-  it("denies device, location, notification and unknown permissions", () => {
+  it("denies fullscreen, device, location, notification and unknown permissions", () => {
     for (const permission of [
+      "fullscreen",
       "media",
       "geolocation",
       "notifications",

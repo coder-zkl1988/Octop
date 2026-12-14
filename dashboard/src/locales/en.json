@@ -7377,7 +7377,7 @@
       "copyScript": "Copy install script",
       "docs": "Official install docs",
       "sectionOctop": "3. Install via Tabby",
-      "octopDesc": "Copy the prompt below into an Tabby chat and let the agent help install and verify Docker.",
+      "octopDesc": "Copy the prompt below into a Tabby chat and let the agent help install and verify Docker.",
       "copyPrompt": "Copy prompt",
       "copiedScript": "Install script copied to clipboard",
       "copiedPrompt": "Prompt copied — paste it into an Tabby chat",

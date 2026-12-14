@@ -140,7 +140,12 @@ def _normalize_posix(raw: str) -> str:
         text = text[len("file://") :]
         if text.startswith("///"):
             text = text[2:]
-    return text.split("?", 1)[0].split("#", 1)[0]
+    text = text.split("?", 1)[0].split("#", 1)[0]
+    if text.startswith("~"):
+        expanded = os.path.expanduser(text)
+        if not expanded.startswith("~"):
+            text = expanded.replace("\\", "/")
+    return text
 
 
 def _is_root_protected_filename(basename: str) -> bool:
@@ -190,7 +195,7 @@ def is_protected_shared_agent_asset(
     if not raw:
         return True
     rel = _strip_workspace_prefix(raw, workspace_dir=workspace_dir)
-    if not rel:
+    if not rel or rel.startswith("~"):
         return True
     norm = posixpath.normpath(rel)
     if norm in {"", ".", ".."} or norm.startswith("../"):

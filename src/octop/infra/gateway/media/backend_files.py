@@ -886,12 +886,15 @@ async def read_file_url_bytes(
         return None
 
     rel = extract_workspace_rel(file_url)
-    if rel:
+    if rel and is_allowed_workspace_path(rel, workspace=workspace.workspace_dir):
         data = await _download_via_workspace(workspace, rel)
         if data is not None:
             return data
 
-    if _is_host_absolute(path) and not _abs_path_allowed(path, workspace=workspace.workspace_dir):
+    if _is_host_absolute(path):
+        if not _abs_path_allowed(path, workspace=workspace.workspace_dir):
+            return None
+    elif not is_allowed_workspace_path(path, workspace=workspace.workspace_dir):
         return None
 
     data = await _download_via_workspace(workspace, path)
@@ -899,7 +902,7 @@ async def read_file_url_bytes(
         return data
 
     imported = await ensure_workspace_media_path(workspace, file_url, filename=filename, mime=mime)
-    if imported:
+    if imported and is_allowed_workspace_path(imported, workspace=workspace.workspace_dir):
         return await _download_via_workspace(workspace, imported)
 
     if _is_host_absolute(path) and _abs_path_allowed(path, workspace=workspace.workspace_dir):
@@ -928,9 +931,13 @@ async def ensure_workspace_media_path(
         return None
 
     existing = extract_workspace_rel(file_url)
-    if existing:
+    if existing and is_allowed_workspace_path(existing, workspace=workspace.workspace_dir):
         data = await _download_via_workspace(workspace, existing)
-        if data is None and _is_host_absolute(abs_path):
+        if (
+            data is None
+            and _is_host_absolute(abs_path)
+            and is_allowed_host_download_abs_path(abs_path, workspace=workspace.workspace_dir)
+        ):
             data = await _download_via_workspace(workspace, abs_path)
         if data is not None:
             return existing
