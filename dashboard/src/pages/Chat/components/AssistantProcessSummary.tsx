@@ -1,14 +1,24 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Scale } from "lucide-react";
+import { ChevronRight, LoaderCircle, Scale } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
 import Markdown from "../../../components/Markdown/LazyMarkdown";
 import type { DecisionNotice } from "../hooks/useChat";
-import type { AssistantTurnSplit } from "../utils/messageContent";
+import type {
+  AssistantTurnSplit,
+  ThinkingProcessItem,
+} from "../utils/messageContent";
 import { countProcessStats } from "../utils/messageContent";
 import { ToolDetailsInline } from "./MessageBubble";
 import { useCollapseThinking } from "../hooks/useCollapseThinking";
+import {
+  isPlaceholderToolName,
+  resolveDeferredToolLabel,
+  resolveToolLabel,
+  useToolDisplayNames,
+} from "../hooks/toolDisplayNames";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import styles from "../index.module.less";
 
 function decisionTitle(notice: DecisionNotice, t: TFunction): string {
@@ -163,7 +173,6 @@ interface AssistantProcessSummaryProps {
    */
   statsSplit?: AssistantTurnSplit;
   isStreaming?: boolean;
-  /** Team rooms default to collapsed thinking; solo stays expanded. */
   isTeam?: boolean;
   onAcpPermissionSelect?: (message: string) => void;
   hideToolMedia?: boolean;
@@ -174,6 +183,7 @@ function resolveLiveProcessHint(
   split: AssistantTurnSplit,
   isStreaming: boolean,
   t: (key: string, opts?: Record<string, unknown>) => string,
+  displayName?: (name?: string) => string,
 ): string | null {
   if (!isStreaming) return null;
 
@@ -181,9 +191,21 @@ function resolveLiveProcessHint(
     (step) =>
       step.kind === "tool" &&
       step.message.status === "streaming" &&
-      !step.message.toolData?.output,
+      !step.message.toolData?.errorCode &&
+      step.message.toolData?.output === undefined,
   );
   if (runningTool && runningTool.kind === "tool") {
+    const data = runningTool.message.toolData;
+    if (
+      displayName &&
+      data &&
+      (!isPlaceholderToolName(data.name) || data.displayName?.trim())
+    ) {
+      const name =
+        resolveDeferredToolLabel(data.name, data.arguments, displayName) ??
+        resolveToolLabel(data.name, data.displayName, displayName);
+      return t("chat.processRunningTool", { name });
+    }
     return t("chat.processRunningTools", {
       defaultValue: "正在调用工具",
     });
@@ -212,6 +234,56 @@ function resolveLiveProcessHint(
   return null;
 }
 
+/** Each step in an expanded activity log opens independently. Classic
+ * chat uses a single shared toggle for all reasoning in the turn. */
+function ThinkingStep({
+  item,
+  streaming,
+  open,
+  onToggle,
+  standalone,
+}: {
+  item: ThinkingProcessItem;
+  streaming: boolean;
+  open: boolean;
+  onToggle?: () => void;
+  standalone: boolean;
+}) {
+  const { t } = useTranslation();
+  const [localOpen, setLocalOpen] = useState(standalone || open);
+  const expanded = standalone || (onToggle ? open : localOpen);
+  const live = streaming && !!item.isStreaming;
+  return (
+    <div className={styles.processThinking}>
+      {!standalone && (
+        <button
+          type="button"
+          className={styles.processThinkingToggle}
+          onClick={onToggle ?? (() => setLocalOpen((v) => !v))}
+          aria-expanded={expanded}
+        >
+          <ChevronRight
+            size={12}
+            aria-hidden
+            className={cx(
+              styles.processSummaryChevron,
+              expanded && styles.processSummaryChevronOpen,
+            )}
+          />
+          {live
+            ? t("chat.processThinkingLive", { defaultValue: "深度思考中" })
+            : t("chat.thinkingProcess", { defaultValue: "思考过程" })}
+        </button>
+      )}
+      {expanded && (
+        <div className={styles.processThinkingItem}>
+          <Markdown content={item.content} isStreaming={live} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Thinking (foldable) + plain tool rows only (no rich plugin UI). */
 function AssistantProcessSummary({
   split,
@@ -223,6 +295,8 @@ function AssistantProcessSummary({
   agentId = null,
 }: AssistantProcessSummaryProps) {
   const { t } = useTranslation();
+  const enterprise = isEnterpriseDesktopShell();
+  const displayName = useToolDisplayNames();
   const [collapseThinking] = useCollapseThinking(isTeam);
   const [expanded, setExpanded] = useState(isStreaming && !collapseThinking);
   const prevStreaming = useRef(isStreaming);
@@ -231,9 +305,11 @@ function AssistantProcessSummary({
     () => countProcessStats(statsSplit ?? split),
     [statsSplit, split],
   );
-  const liveHint = useMemo(
-    () => resolveLiveProcessHint(split, isStreaming, t),
-    [split, isStreaming, t],
+  const liveHint = resolveLiveProcessHint(
+    split,
+    isStreaming,
+    t,
+    enterprise ? displayName : undefined,
   );
   const decisionOnly =
     toolCount === 0 && thinkingCount === 0
@@ -272,59 +348,129 @@ function AssistantProcessSummary({
     ) : null;
   }
 
-  // Design (desk-chat-thread): thinking folds under its own "思考过程" line;
-  // tool calls stay visible as one row each, in the order they ran.
+  // One settled tool is already a disclosure. Keep its details one click away.
+  const singleTool =
+    !isStreaming &&
+    toolCount === 1 &&
+    split.processSteps.length === 1 &&
+    split.processSteps[0].kind === "tool";
+  const grouped = enterprise && !singleTool;
+  const singleThinking =
+    split.processSteps.length === 1 &&
+    split.processSteps[0].kind === "thinking";
+  const failures = grouped
+    ? split.processSteps.filter(
+        (step) =>
+          (step.kind === "tool" &&
+            (step.message.status === "error" ||
+              step.message.toolData?.errorCode)) ||
+          (step.kind === "decision" && step.notice.error === "request_failed"),
+      ).length
+    : 0;
+  const stopped =
+    grouped &&
+    !isStreaming &&
+    split.tools.some((tool) => tool.toolData?.output === undefined);
+  const counts =
+    grouped &&
+    !(singleThinking && !toolCount) &&
+    [
+      thinkingCount > 0 &&
+        (!liveHint || !toolCount) &&
+        t("chat.processThoughts", { count: thinkingCount }),
+      toolCount > 0 && t("chat.processTools", { count: toolCount }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const toggle = () => setExpanded((v) => !v);
+  // Leave tool renderers and markdown unmounted until the log is opened.
+  const steps =
+    (!grouped || expanded) &&
+    split.processSteps.map((step, idx) =>
+      step.kind === "decision" ? (
+        <DecisionToolRow key="decision" notice={step.notice} />
+      ) : step.kind === "thinking" ? (
+        <ThinkingStep
+          key={step.item.messageId + "-thinking-" + idx}
+          item={step.item}
+          streaming={isStreaming}
+          standalone={grouped && singleThinking}
+          open={grouped ? isStreaming && !collapseThinking : expanded}
+          onToggle={grouped ? undefined : toggle}
+        />
+      ) : (
+        <div key={step.message.id} className={styles.processToolItem}>
+          {step.message.toolData && (
+            <ToolDetailsInline
+              toolData={step.message.toolData}
+              failed={step.message.status === "error"}
+              isStreaming={step.message.status === "streaming" && isStreaming}
+              onAcpPermissionSelect={onAcpPermissionSelect}
+              hideMediaPreview={hideToolMedia}
+              agentId={agentId}
+            />
+          )}
+        </div>
+      ),
+    );
   return (
-    <div className={styles.processSummary}>
-      {split.processSteps.map((step, idx) =>
-        step.kind === "decision" ? (
-          <DecisionToolRow key="decision" notice={step.notice} />
-        ) : step.kind === "thinking" ? (
-          <div
-            key={`${step.item.messageId}-thinking-${idx}`}
-            className={styles.processThinking}
-          >
-            <button
-              type="button"
-              className={styles.processThinkingToggle}
-              onClick={() => setExpanded((v) => !v)}
-              aria-expanded={expanded}
-            >
-              <ChevronRight
-                size={12}
-                className={cx(
-                  styles.processSummaryChevron,
-                  expanded && styles.processSummaryChevronOpen,
-                )}
-              />
-              {step.item.isStreaming && isStreaming
-                ? t("chat.processThinkingLive", { defaultValue: "深度思考中" })
-                : t("chat.thinkingProcess", { defaultValue: "思考过程" })}
-            </button>
-            {expanded ? (
-              <div className={styles.processThinkingItem}>
-                <Markdown
-                  content={step.item.content}
-                  isStreaming={!!step.item.isStreaming && isStreaming}
-                />
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <div key={step.message.id} className={styles.processToolItem}>
-            {step.message.toolData && (
-              <ToolDetailsInline
-                toolData={step.message.toolData}
-                isStreaming={step.message.status === "streaming" && isStreaming}
-                onAcpPermissionSelect={onAcpPermissionSelect}
-                hideMediaPreview={hideToolMedia}
-                agentId={agentId}
-              />
-            )}
-          </div>
-        ),
+    <div
+      className={cx(
+        styles.processSummary,
+        enterprise && styles.processActivity,
+        grouped &&
+          !isTeam &&
+          liveHint &&
+          !expanded &&
+          styles.processActivityLive,
       )}
-      {liveHint ? (
+    >
+      {grouped && (
+        <button
+          type="button"
+          className={styles.processSummaryToggle}
+          onClick={toggle}
+          aria-expanded={expanded}
+        >
+          <ChevronRight
+            size={14}
+            aria-hidden
+            className={cx(
+              styles.processSummaryChevron,
+              expanded && styles.processSummaryChevronOpen,
+            )}
+          />
+          {liveHint && (
+            <LoaderCircle
+              size={13}
+              aria-hidden
+              className={styles.processSpinner}
+            />
+          )}
+          <span
+            className={styles.processActivityTitle}
+            role={liveHint ? "status" : undefined}
+            title={liveHint ?? undefined}
+          >
+            {liveHint ??
+              (singleThinking && !toolCount
+                ? t("chat.thinkingProcess")
+                : t("chat.processActivity"))}
+          </span>
+          {failures > 0 ? (
+            <span className={styles.processFailure}>
+              {t("chat.processFailures", { count: failures })}
+            </span>
+          ) : stopped ? (
+            <span>{t("chat.toolStopped")}</span>
+          ) : null}
+          {counts && <span className={styles.processCounts}>{counts}</span>}
+        </button>
+      )}
+      {grouped
+        ? expanded && <div className={styles.processSummaryBody}>{steps}</div>
+        : steps}
+      {!enterprise && liveHint ? (
         <div className={styles.processLiveHint} role="status" aria-busy="true">
           <span className={styles.processLiveLabel}>{liveHint}</span>
           <span className={styles.processLiveDots} aria-hidden="true">

@@ -159,6 +159,9 @@ export default function ChatTitleBar({
     setIsEditing(false);
   }, [editValue, session.id, session.name, onRename, title]);
 
+  const collapseLabel = t(
+    enterpriseShell ? "chat.collapseProcess" : "chat.collapseThinking",
+  );
   const owned = session.owned !== false;
   const canShare = Boolean(onShare) && owned;
   const canContribute = Boolean(onContribute) && owned;
@@ -166,14 +169,18 @@ export default function ChatTitleBar({
     () => [
       {
         key: "collapse-thinking",
-        label: t("chat.collapseThinking"),
-        title: t("chat.collapseThinkingHint"),
+        label: collapseLabel,
+        title: t(
+          enterpriseShell
+            ? "chat.collapseProcessHint"
+            : "chat.collapseThinkingHint",
+        ),
         icon: (
           <Switch
             size="small"
             checked={collapseThinking}
             tabIndex={-1}
-            aria-label={t("chat.collapseThinking")}
+            aria-label={collapseLabel}
           />
         ),
         onClick: () => setCollapseThinking(!collapseThinking),
@@ -260,6 +267,7 @@ export default function ChatTitleBar({
       },
     ],
     [
+      collapseLabel,
       collapseThinking,
       setCollapseThinking,
       session.id,

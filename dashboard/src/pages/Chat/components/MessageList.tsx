@@ -167,8 +167,11 @@ function renderMessageGroup(
   if (!group.isGroup || group.messages.length === 1) {
     const msg = group.messages[0];
     if (msg.role === "assistant") {
+      // Match the multi-message key below so the first tool arriving does
+      // not remount the turn and discard a disclosure the reader just opened.
       return (
         <div
+          key={msg.id}
           data-message-id={msg.id}
           data-role="assistant"
           ref={(el) => {

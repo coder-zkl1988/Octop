@@ -1,5 +1,6 @@
 import type { ChatMessage } from "../../pages/Chat/hooks/useChat";
 import type { AssistantTurnSplit } from "../../pages/Chat/utils/messageContent";
+import { parseAcpPermissionPrompt } from "../../utils/parseAcpPermission";
 import { parseOctopToolOutput } from "./parseToolOutput";
 import { resolveToolRenderer } from "./registry";
 import { lookupPluginIdForTool } from "./toolPluginIndex";
@@ -20,6 +21,12 @@ export function isSilentPluginUiData(data: unknown): boolean {
 export function isPinnedToolUiMessage(message: ChatMessage): boolean {
   const toolData = message.toolData;
   if (!toolData) return false;
+  // Permission actions must remain reachable when the activity log is closed.
+  if (
+    toolData.name === "acp_runner" &&
+    parseAcpPermissionPrompt(toolData.output, toolData.arguments)
+  )
+    return true;
   const parsed = parseOctopToolOutput(toolData.output);
   if (parsed.octopUi) {
     if (isSilentPluginUiData(parsed.data)) return false;

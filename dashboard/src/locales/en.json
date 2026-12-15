@@ -1800,9 +1800,16 @@
     "showThinking": "Show thinking",
     "collapseThinking": "Collapse thinking by default",
     "collapseThinkingHint": "Team chats collapse thinking and tool panels by default; solo chats stay expanded. You can change either anytime. Each preference is saved in this browser.",
-    "processSummary": "Called {{tools}} tools, {{thinking}} deep thoughts",
-    "processSummaryToolsOnly": "Called {{tools}} tools",
-    "processSummaryThinkingOnly": "{{thinking}} deep thoughts",
+    "collapseProcess": "Collapse activity by default",
+    "collapseProcessHint": "Show a progress summary that expands to reveal reasoning and tool calls. Saved separately for direct and team chats.",
+    "processActivity": "Activity",
+    "processTools_one": "{{count}} tool call",
+    "processTools_other": "{{count}} tool calls",
+    "processThoughts_one": "{{count}} reasoning step",
+    "processThoughts_other": "{{count}} reasoning steps",
+    "processFailures_one": "{{count}} failed",
+    "processFailures_other": "{{count}} failed",
+    "toolFailed": "Failed",
     "processRunningTool": "Calling {{name}}",
     "processRunningTools": "Calling tools",
     "processThinkingLive": "Thinking",
@@ -9805,11 +9812,11 @@
       "chatStream": {
         "group": "Basics",
         "processStyle": "Process display",
-        "processStyleDesc": "Choose whether thinking and tool steps expand or collapse by default",
+        "processStyleDesc": "Compact shows current progress. Detailed shows reasoning and tool calls as they happen. Both collapse when the reply finishes.",
         "compact": "Compact (collapsed)",
         "detailed": "Detailed (expanded)",
         "collapseTeam": "Collapse team steps by default",
-        "collapseTeamDesc": "Keep multi-agent intermediate steps folded to highlight outcomes"
+        "collapseTeamDesc": "Show a progress summary for each member. Select it to see their steps."
       },
       "shortcuts": {
         "openSettings": "Open settings",

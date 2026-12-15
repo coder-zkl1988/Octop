@@ -389,6 +389,7 @@ function toolUiDockLabel(
 
 export function ToolDetailsInline({
   toolData,
+  failed = false,
   isStreaming,
   onAcpPermissionSelect,
   hideMediaPreview = false,
@@ -396,6 +397,7 @@ export function ToolDetailsInline({
   forceInline = false,
 }: {
   toolData: NonNullable<ChatMessage["toolData"]>;
+  failed?: boolean;
   isStreaming: boolean;
   onAcpPermissionSelect?: (message: string) => void;
   hideMediaPreview?: boolean;
@@ -431,13 +433,14 @@ export function ToolDetailsInline({
     [toolData.name, pluginId, parsed, rendererVersion],
   );
 
-  const status: ToolRenderStatus = toolData.errorCode
-    ? "error"
-    : toolData.output !== undefined
-    ? "done"
-    : isStreaming
-    ? "running"
-    : "cancelled";
+  const status: ToolRenderStatus =
+    failed || toolData.errorCode
+      ? "error"
+      : toolData.output !== undefined
+      ? "done"
+      : isStreaming
+      ? "running"
+      : "cancelled";
 
   let args: unknown = toolData.arguments;
   if (typeof toolData.arguments === "string") {

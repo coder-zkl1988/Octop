@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import cx from "classnames";
 import type { ChatMessage } from "../hooks/useChat";
 import type { AssistantTurnSplit } from "../utils/messageContent";
 import { countProcessStats } from "../utils/messageContent";
@@ -15,6 +16,7 @@ import {
   isTeamHostSpeaker,
   resolveSpeakerFace,
 } from "../../../utils/teamAgent";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import { rewritePeerSpeakerId } from "../../../utils/remoteExpert";
 import { useTranslation } from "react-i18next";
 import styles from "../index.module.less";
@@ -94,7 +96,12 @@ export function TurnProcessBlocks({
   return (
     <>
       {showFold ? (
-        <div className={styles.processSummaryRow}>
+        <div
+          className={cx(
+            styles.processSummaryRow,
+            isTeamRoom && isEnterpriseDesktopShell() && styles.teamRoomBubble,
+          )}
+        >
           {showAvatar && (expert || shareFace || avatarProfileId) ? (
             <div className={styles.avatarCol}>
               <ExpertMessageAvatar
@@ -128,6 +135,7 @@ export function TurnProcessBlocks({
                 <div key={message.id} className={styles.pinnedToolResultItem}>
                   <ToolDetailsInline
                     toolData={message.toolData}
+                    failed={message.status === "error"}
                     isStreaming={message.status === "streaming" && isStreaming}
                     onAcpPermissionSelect={onAcpPermissionSelect}
                     hideMediaPreview={hideToolMedia}

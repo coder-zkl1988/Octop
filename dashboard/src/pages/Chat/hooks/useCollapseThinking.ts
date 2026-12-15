@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 
-/** Solo / 1:1 chat preference (default: expand while streaming). */
+/** Solo chats start compact in the enterprise shell. */
 export const COLLAPSE_THINKING_SOLO_KEY = "octop:collapse-thinking";
 /** Team room preference (default: collapse while streaming). */
 export const COLLAPSE_THINKING_TEAM_KEY = "octop:collapse-thinking:team";
@@ -32,24 +33,25 @@ export function useCollapseThinking(
   isTeam = false,
 ): readonly [boolean, (next?: SetStateArg) => void] {
   const key = collapseThinkingStorageKey(isTeam);
+  const defaultCollapsed = isTeam || isEnterpriseDesktopShell();
   const [value, setValueState] = useState<boolean>(() =>
-    readStoredBoolean(key, isTeam),
+    readStoredBoolean(key, defaultCollapsed),
   );
 
   useEffect(() => {
-    setValueState(readStoredBoolean(key, isTeam));
-  }, [key, isTeam]);
+    setValueState(readStoredBoolean(key, defaultCollapsed));
+  }, [key, defaultCollapsed]);
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || event.key === key) {
-        setValueState(readStoredBoolean(key, isTeam));
+        setValueState(readStoredBoolean(key, defaultCollapsed));
       }
     };
     const onSync = (event: Event) => {
       const detail = (event as CustomEvent<{ key: string }>).detail;
       if (detail?.key === key) {
-        setValueState(readStoredBoolean(key, isTeam));
+        setValueState(readStoredBoolean(key, defaultCollapsed));
       }
     };
     window.addEventListener("storage", onStorage);
@@ -58,13 +60,13 @@ export function useCollapseThinking(
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(SYNC_EVENT, onSync);
     };
-  }, [key, isTeam]);
+  }, [key, defaultCollapsed]);
 
   const setValue = useCallback(
     (next?: SetStateArg) => {
       setValueState((prev) => {
         const resolved =
-          typeof next === "function" ? next(prev) : next ?? isTeam;
+          typeof next === "function" ? next(prev) : next ?? defaultCollapsed;
         try {
           if (next === undefined) {
             window.localStorage.removeItem(key);
@@ -80,7 +82,7 @@ export function useCollapseThinking(
         return resolved;
       });
     },
-    [key, isTeam],
+    [key, defaultCollapsed],
   );
 
   return [value, setValue] as const;

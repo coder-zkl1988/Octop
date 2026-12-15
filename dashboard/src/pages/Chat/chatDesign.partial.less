@@ -455,3 +455,152 @@
     border-bottom: none;
   }
 }
+
+/* Tabby uses one disclosure per stretch of work between visible replies. */
+.processSummary.processActivity {
+  padding: 0;
+  gap: 0;
+  background: transparent;
+
+  .processSummaryToggle {
+    align-self: flex-start;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 30px;
+    gap: 6px;
+    padding: 4px 7px;
+    margin-inline-start: -7px;
+    font: inherit;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+    color: var(--text-secondary);
+
+    &:focus-visible {
+      outline: 2px solid var(--fn-color-brand);
+      outline-offset: 1px;
+    }
+  }
+
+  .processSummaryChevron {
+    color: var(--text-tertiary);
+  }
+
+  .processActivityTitle,
+  .processCounts {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .processActivityTitle {
+    font-weight: 500;
+  }
+
+  .processCounts {
+    flex: none;
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+    &::before {
+      content: "·";
+      margin-inline-end: 6px;
+    }
+  }
+
+  @container chat-main (max-width: 440px) {
+    .processActivityTitle[role="status"] ~ .processCounts,
+    .processFailure ~ .processCounts {
+      display: none;
+    }
+  }
+
+  @container chat-main (max-width: 345px) {
+    .processCounts {
+      display: none;
+    }
+  }
+
+  .processSpinner {
+    flex: none;
+    color: var(--fn-color-brand);
+    @media (prefers-reduced-motion: no-preference) {
+      animation: entSpin 1.25s linear infinite;
+    }
+  }
+
+  .processSummaryBody {
+    margin: 2px 0 3px 7px;
+    border: 0;
+    border-inline-start: 1px solid var(--border, var(--fn-border-secondary));
+    padding: 0 0 0 6px;
+    gap: 0;
+    min-width: 0;
+  }
+
+  .inlineToolBlock {
+    margin-top: 0;
+  }
+
+  .inlineToolSummary,
+  .processThinkingToggle {
+    min-height: 28px;
+    padding: 3px 6px;
+    border: 0;
+    gap: 6px;
+    color: var(--text-secondary);
+  }
+
+  .processSummaryBody .processFileTarget {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+
+  /* Keep the status in the accessible button name. Emphasize only
+     running, stopped or failed calls in the expanded timeline. */
+  .inlineToolSummary[data-status="done"] .inlineToolStatus {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .processThinkingItem {
+    margin: 0 0 4px;
+    padding: 4px 10px;
+    border: none;
+  }
+
+  @media (max-width: 767px) {
+    .processSummaryToggle,
+    .inlineToolSummary,
+    .processThinkingToggle {
+      min-height: 36px;
+    }
+  }
+}
+
+.processFileTarget {
+  display: none;
+}
+
+.processFailure {
+  flex: none;
+  color: var(--fn-color-error, #b34238);
+}
+
+/* The live row replaces the generic generating footer in solo chat. */
+.messageListWrapper:has(.processActivityLive) .generatingSlot {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  :global(html[data-enterprise-shell="tabby"])
+    .processSummaryRow.teamRoomBubble
+    .avatarCol {
+    display: flex;
+  }
+}

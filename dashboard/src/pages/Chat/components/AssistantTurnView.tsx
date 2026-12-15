@@ -9,6 +9,7 @@ import {
   toAnswerOnlyMessage,
   turnUsedBrowserTool,
 } from "../utils/messageContent";
+import { hasPendingHitl } from "../utils/pendingHitl";
 import { layoutAssistantTurnHitl } from "../utils/layoutAssistantTurnHitl";
 import { useAgent } from "../../../context/AgentContext";
 import MessageBubble from "./MessageBubble";
@@ -174,7 +175,7 @@ export default function AssistantTurnView({
     () => layoutAssistantTurnHitl(messages),
     [messages],
   );
-  const hasPendingHitl = messages.some((m) => m.hitlData?.status === "pending");
+  const awaitingInput = hasPendingHitl(messages);
 
   const splitOpts = useMemo(
     () => ({ joinAnswerFragments: turnStreaming }),
@@ -229,7 +230,7 @@ export default function AssistantTurnView({
   // A decision stamp often lands before the first tool. Showing it on its
   // own, then folding it in, flashes a one-line row. Hold that row until the
   // reply has tools or the turn settles.
-  const deferLoneDecision = turnStreaming && !hasPendingHitl;
+  const deferLoneDecision = turnStreaming && !awaitingInput;
   const firstProcessSegmentIdx = compactProcess
     ? -1
     : segmentProcess.findIndex(({ split }) =>
@@ -271,7 +272,7 @@ export default function AssistantTurnView({
         <>
           <TurnProcessBlocks
             split={trailingSplit}
-            isStreaming={turnStreaming && !hasPendingHitl}
+            isStreaming={turnStreaming && !awaitingInput}
             onAcpPermissionSelect={onAcpPermissionSelect}
             hideToolMedia={hasToolMedia}
             agentId={speakerAgentId}
@@ -383,7 +384,7 @@ export default function AssistantTurnView({
         // Freeze process spinner while a pending approval card is open.
         const processStreaming =
           turnStreaming &&
-          !hasPendingHitl &&
+          !awaitingInput &&
           idx === segmentProcess.length - 1 &&
           hitlLayout.trailingMessages.length === 0;
         return (

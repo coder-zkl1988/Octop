@@ -19,6 +19,7 @@ import {
   buildAcpPermissionRespondMessage,
   parseAcpPermissionPrompt,
 } from "../../../utils/parseAcpPermission";
+import { dockFileBasename } from "../../../pages/Chat/utils/dockFilePath";
 import { MessageFileCard } from "../../../pages/Chat/components/MessageFileCard";
 import { parseKnowledgeCitations } from "../../../utils/parseKnowledgeCitations";
 import styles from "../../../pages/Chat/index.module.less";
@@ -41,6 +42,20 @@ function ImageGallery({
       ))}
     </Image.PreviewGroup>
   );
+}
+
+/** Disambiguate repeated file operations in the expanded activity list.
+ * Only expose the basename here. Full arguments stay behind the tool button. */
+function fileTarget(name: string, args: unknown): string {
+  if (
+    !["read_file", "ls", "edit_file", "write_file"].includes(name) ||
+    !args ||
+    typeof args !== "object"
+  )
+    return "";
+  const record = args as Record<string, unknown>;
+  const path = record.file_path ?? record.path;
+  return typeof path === "string" ? dockFileBasename(path) : "";
 }
 
 /**
@@ -135,15 +150,21 @@ export function DefaultToolRenderer({
         : null,
     [toolData.arguments, toolName, toolData.output],
   );
-  const statusLabel = stopped
-    ? t("chat.toolStopped", "Stopped")
-    : completed
-    ? t("common.done", "Done")
-    : running
-    ? t("common.running", "Running")
-    : t("common.pending", "Pending");
+  const statusLabel =
+    acpPermission && onAcpPermissionSelect && !isStreaming
+      ? t("common.pending", "Pending")
+      : status === "error"
+      ? t("chat.toolFailed")
+      : stopped
+      ? t("chat.toolStopped", "Stopped")
+      : completed
+      ? t("common.done", "Done")
+      : running
+      ? t("common.running", "Running")
+      : t("common.pending", "Pending");
   const deferredLabel = resolveDeferredToolLabel(toolName, args, displayName);
   const deferredTarget = deferredCallTargetName(args);
+  const target = fileTarget(toolName, args);
   const ToolIcon = builtinToolIcon(
     deferredLabel && deferredTarget ? deferredTarget : toolName,
   );
@@ -157,6 +178,7 @@ export function DefaultToolRenderer({
           running && styles.inlineToolSummaryRunning,
         )}
         onClick={() => setExpanded((v) => !v)}
+        data-status={status}
         aria-expanded={expanded}
         aria-busy={running || undefined}
       >
@@ -170,6 +192,7 @@ export function DefaultToolRenderer({
           {deferredLabel ??
             resolveToolLabel(toolName, displayNameProp, displayName)}
         </code>
+        {target && <bdi className={styles.processFileTarget}>{target}</bdi>}
         {running ? (
           <span className={styles.inlineToolLiveDots} aria-hidden>
             <span className={styles.thinkingDot} />
@@ -177,7 +200,13 @@ export function DefaultToolRenderer({
             <span className={styles.thinkingDot} />
           </span>
         ) : null}
-        <span className={styles.inlineToolStatus} aria-live="polite">
+        <span
+          className={cx(
+            styles.inlineToolStatus,
+            status === "error" && styles.processFailure,
+          )}
+          aria-live="polite"
+        >
           {statusLabel}
         </span>
         <ChevronRight
@@ -188,6 +217,33 @@ export function DefaultToolRenderer({
           )}
         />
       </button>
+      {acpPermission && onAcpPermissionSelect && !isStreaming && (
+        <div className={styles.inlineToolSection}>
+          <div className={styles.inlineToolSectionLabel}>
+            {t("acp.chatPermissionTitle", "外部 Agent 需要权限确认")}
+          </div>
+          <p className={styles.inlineToolHint}>{acpPermission.title}</p>
+          <div className={styles.acpPermissionActions}>
+            {acpPermission.options.map((opt) => (
+              <Button
+                key={opt.id}
+                size="small"
+                type="default"
+                onClick={() =>
+                  onAcpPermissionSelect(
+                    buildAcpPermissionRespondMessage(
+                      acpPermission.runner,
+                      opt.id,
+                    ),
+                  )
+                }
+              >
+                {opt.title}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!hideMediaPreview && structuredOutput.images.length > 0 && (
         <div className={styles.inlineToolMediaPreview}>
@@ -245,33 +301,6 @@ export function DefaultToolRenderer({
                   [{t("chatUsage.mediaOutput", "Media output")}]
                 </pre>
               )}
-            </div>
-          )}
-          {acpPermission && onAcpPermissionSelect && !isStreaming && (
-            <div className={styles.inlineToolSection}>
-              <div className={styles.inlineToolSectionLabel}>
-                {t("acp.chatPermissionTitle", "外部 Agent 需要权限确认")}
-              </div>
-              <p className={styles.inlineToolHint}>{acpPermission.title}</p>
-              <div className={styles.acpPermissionActions}>
-                {acpPermission.options.map((opt) => (
-                  <Button
-                    key={opt.id}
-                    size="small"
-                    type="default"
-                    onClick={() =>
-                      onAcpPermissionSelect(
-                        buildAcpPermissionRespondMessage(
-                          acpPermission.runner,
-                          opt.id,
-                        ),
-                      )
-                    }
-                  >
-                    {opt.title}
-                  </Button>
-                ))}
-              </div>
             </div>
           )}
         </div>
