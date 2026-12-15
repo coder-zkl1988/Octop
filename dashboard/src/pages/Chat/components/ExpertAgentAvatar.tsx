@@ -9,6 +9,7 @@ import styles from "../index.module.less";
 export interface ChatAgentOption {
   agent_id: string;
   name: string;
+  description?: string | null;
   icon_name?: string | null;
   icon_url?: string | null;
   color?: string | null;

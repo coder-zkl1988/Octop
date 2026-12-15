@@ -1,3 +1,4 @@
+import styles from "../index.module.less";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import cx from "classnames";
@@ -5,6 +6,8 @@ import type { SlashMenuGroup } from "../../../utils/slashCategories";
 
 export type SlashPickerRow = {
   command: string;
+  roleSkill?: boolean;
+  description?: string;
   label: string;
   icon: LucideIcon;
   tone: string;
@@ -98,7 +101,15 @@ export default function SlashCommandMenu<T extends SlashPickerRow>({
           <Icon size={iconSize} />
           <span>{item.label}</span>
         </span>
-        <span className={cmdClassName}>{item.command}</span>
+        <span
+          className={
+            item.roleSkill && item.description
+              ? styles.roleSkillHint
+              : cmdClassName
+          }
+        >
+          {item.roleSkill && item.description ? item.description : item.command}
+        </span>
       </button>
     );
   };

@@ -119,6 +119,7 @@ describe("projectChatAgentOption", () => {
   it("projects the full OctopAgent down to ChatAgentOption shape", () => {
     const projected = projectChatAgentOption(
       agent("S1", "running", {
+        description: "专注财务和发票",
         icon_name: "cpu",
         icon_url: "https://example/icon.png",
         color: "#0052D9",
@@ -132,6 +133,7 @@ describe("projectChatAgentOption", () => {
     expect(projected).toEqual({
       agent_id: "S1",
       name: "S1",
+      description: "专注财务和发票",
       icon_name: "cpu",
       icon_url: "https://example/icon.png",
       color: "#0052D9",

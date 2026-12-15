@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { KeyboardEvent } from "react";
 import type { SlashCommandSpec } from "../../../api/modules/slash";
 import { resolveSlashIcon } from "../../../utils/slashIcons";
@@ -30,6 +31,7 @@ import {
 import { useWorkspaceFileMention } from "./useWorkspaceFileMention";
 
 export type SlashMenuItem = {
+  roleSkill?: boolean;
   command: string;
   label: string;
   icon: ReturnType<typeof resolveSlashIcon>;
@@ -70,6 +72,7 @@ interface UseSlashMentionInputParams {
   enterToSend?: boolean;
   /** Managed experts keep typed slash text, but do not open the shortcut menu. */
   slashMenuEnabled?: boolean;
+  blockCommands?: boolean;
 }
 
 export function useSlashMentionInput({
@@ -93,7 +96,9 @@ export function useSlashMentionInput({
   onSubmitRef,
   enterToSend = true,
   slashMenuEnabled = true,
+  blockCommands = false,
 }: UseSlashMentionInputParams) {
+  const { t } = useTranslation();
   const skillDisplayName = useSkillDisplayName();
   const skillTokenRefs = useMemo(
     () =>
@@ -182,6 +187,8 @@ export function useSlashMentionInput({
         return {
           // Composer + menu show emoji + friendly label; wire ``/slug`` on send.
           command: token,
+          roleSkill: skill.roleSkill,
+          description: skill.description?.replace(label + " · ", ""),
           label,
           icon: resolveSlashIcon("Sparkles"),
           tone: "violet",
@@ -202,7 +209,11 @@ export function useSlashMentionInput({
           },
         };
       });
-    return [...commands, ...skills];
+    return [
+      ...skills.filter((item) => item.roleSkill),
+      ...commands,
+      ...skills.filter((item) => !item.roleSkill),
+    ];
   }, [
     slashCommands,
     labelFor,
@@ -228,13 +239,21 @@ export function useSlashMentionInput({
     : "";
   const slashMenuGrouped = slashMenuOpen && !slashMenuQuery;
 
-  const slashMenuGroups = useMemo(
-    () =>
-      slashMenuGrouped
-        ? groupSlashByCategory(filteredSlashCommands, locale)
-        : null,
-    [slashMenuGrouped, filteredSlashCommands, locale],
-  );
+  const slashMenuGroups = useMemo(() => {
+    if (!slashMenuGrouped) return null;
+    const first = filteredSlashCommands.filter((item) => item.roleSkill);
+    const groups = groupSlashByCategory(
+      filteredSlashCommands.filter((item) => !item.roleSkill),
+      locale,
+    );
+    if (first.length)
+      groups.unshift({
+        category: "role",
+        label: t("chat.composerRoleSkills"),
+        items: first,
+      });
+    return groups;
+  }, [slashMenuGrouped, filteredSlashCommands, locale, t]);
 
   const slashMenuFlat = useMemo(
     () =>
@@ -266,6 +285,7 @@ export function useSlashMentionInput({
 
   const runSlashCommand = useCallback(
     (item: SlashMenuItem) => {
+      if (blockCommands) return;
       setSlashMenuOpen(false);
       if (item.spec.client_action === "new_chat") {
         onNewChat();
@@ -281,7 +301,7 @@ export function useSlashMentionInput({
         setText("");
       }
     },
-    [onSend, onNewChat, onCancel, setText, focusTextareaEnd],
+    [onSend, onNewChat, onCancel, setText, focusTextareaEnd, blockCommands],
   );
 
   const matchSlashCommand = useCallback(

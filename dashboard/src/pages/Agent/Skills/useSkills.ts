@@ -22,6 +22,8 @@ import { showApiError } from "../../../utils/showApiToast";
  * The optional ``emoji`` from frontmatter is also surfaced for the card.
  */
 export interface SkillSpec {
+  /** Shown first for this expert in the chat composer. */
+  roleSkill?: boolean;
   /** Identifier used in URLs / list keys. Equal to the server's ``name``. */
   slug: string;
   /** Human readable name (server falls back to slug). */

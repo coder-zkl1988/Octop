@@ -329,9 +329,34 @@ function ChatPageInner() {
 
   const { quickCards: expertQuickCards, welcomeSuffix } =
     useExpertChatWelcome(activeAgent);
-  const { skills: chatSkills } = useSkills(
+  const { skills: installedSkills } = useSkills(
     chatSkillCatalogAgentId(resolvedAgentId, agentChatReady, agentsLoading),
   );
+  const chatSkills = useMemo(() => {
+    const template = activeAgent?.template_name;
+    if (!template) return installedSkills;
+    // Match the template's playbook, task skill and actual installed extension.
+    const task =
+      template === "agency-marketing-xiaohongshu-operator"
+        ? "xhs-operations"
+        : "task-" + template;
+    const roles = [task, template, activeAgent.expert_extension?.name];
+    const first = roles.flatMap((slug) =>
+      installedSkills.filter(
+        (skill) => skill.slug === slug && skill.kind === "workspace",
+      ),
+    );
+    return first.length
+      ? [
+          ...first.map((skill) => ({ ...skill, roleSkill: true })),
+          ...installedSkills.filter((skill) => !first.includes(skill)),
+        ]
+      : installedSkills;
+  }, [
+    installedSkills,
+    activeAgent?.template_name,
+    activeAgent?.expert_extension?.name,
+  ]);
   const chatSubagents = useChatSubagents(
     chatSkillCatalogAgentId(resolvedAgentId, agentChatReady, agentsLoading),
   );
@@ -1248,12 +1273,12 @@ function ChatPageInner() {
       if (!trimmed) return;
       if (options?.prefill || promptNeedsUserInput(text)) {
         prefillInputRef.current = trimmed;
-        chatInputRef.current?.setPrefillText(trimmed);
+        chatInputRef.current?.setPrefillText(trimmed, enterpriseShell);
         return;
       }
       wrappedHandleSend(trimmed);
     },
-    [wrappedHandleSend],
+    [wrappedHandleSend, enterpriseShell],
   );
 
   const handleAcpPermissionSelect = useCallback(
@@ -1907,6 +1932,9 @@ function ChatPageInner() {
                   onSelectExpert={navigateToAgent}
                   onBrowseExperts={() => navigate("/experts")}
                   welcomeSuffix={welcomeSuffix}
+                  templateName={
+                    activeAgent?.bridge ? null : activeAgent?.template_name
+                  }
                   quickCards={expertQuickCards}
                   onPromptClick={handlePromptClick}
                   hideMascot={isStreaming || liveSpeakers.length > 0}

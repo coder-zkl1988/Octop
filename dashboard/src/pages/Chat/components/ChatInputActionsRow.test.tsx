@@ -233,7 +233,7 @@ describe("ChatInputActionsRow plus menu", () => {
     );
 
     expect(screen.getByTestId("composer-context-chip")).toHaveTextContent(
-      "chat.contextChip",
+      "chat.contextAdd",
     );
     expect(screen.queryByTestId("composer-model-chip")).not.toBeInTheDocument();
   });
@@ -258,8 +258,8 @@ describe("ChatInputActionsRow plus menu", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByTestId("composer-plus"));
-    expect(await screen.findByText("chat.expertPicker")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("composer-expert"));
+    expect(await screen.findByText("分析师")).toBeInTheDocument();
   });
 
   it("folds shortcut, upload, and polish into the plus menu when the composer is narrow", async () => {
@@ -319,7 +319,9 @@ describe("ChatInputActionsRow plus menu", () => {
         await screen.findByText("chat.polish.tooltip"),
       ).toBeInTheDocument();
       fireEvent.click(screen.getByText("Upload"));
-      fireEvent.click(await screen.findByRole("menuitem", { name: "Files" }));
+      const files = await screen.findByRole("menuitem", { name: "Files" });
+      expect(screen.queryByText("chat.polish.tooltip")).not.toBeInTheDocument();
+      fireEvent.click(files);
       expect(onFileSelect).toHaveBeenCalledTimes(1);
     } finally {
       rectSpy.mockRestore();
@@ -465,8 +467,7 @@ describe("ChatInputActionsRow plus menu", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByTestId("composer-plus"));
-    fireEvent.click(await screen.findByText("chat.skillPicker"));
+    fireEvent.click(screen.getByTestId("composer-skill"));
     expect(
       await screen.findByPlaceholderText("Search skills"),
     ).toBeInTheDocument();

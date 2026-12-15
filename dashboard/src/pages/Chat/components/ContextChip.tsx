@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import cx from "classnames";
@@ -34,6 +35,7 @@ export default function ContextChip({
   onRemove,
   compact = false,
 }: ContextChipProps) {
+  const { t } = useTranslation();
   return (
     <div
       className={cx(
@@ -43,13 +45,15 @@ export default function ContextChip({
       )}
     >
       <span className={styles.contextChipIcon}>{icon}</span>
-      <span className={styles.contextChipLabel}>{label}</span>
+      <span className={styles.contextChipLabel} title={label}>
+        {label}
+      </span>
       {onRemove ? (
         <button
           type="button"
           className={styles.contextChipRemove}
           onClick={onRemove}
-          aria-label={label}
+          aria-label={t("chat.composerRemove", { name: label })}
         >
           <X size={12} />
         </button>

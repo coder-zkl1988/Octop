@@ -14,6 +14,14 @@ export interface ExpertMarketQuickPrompt {
   icon_name?: string | null;
 }
 
+export interface ExpertExtension {
+  name: string;
+  url: string;
+  version?: string | null;
+  fallback_url?: string | null;
+  mirrored?: boolean;
+}
+
 export interface MarketExpert {
   id: string;
   slug: string;

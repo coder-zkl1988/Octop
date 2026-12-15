@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { App } from "antd";
+import { Maximize2, Minimize2, Wand2, Loader2 } from "lucide-react";
 import cx from "classnames";
 
 import { useIsMobile } from "../../../hooks/useIsMobile";
@@ -64,11 +65,12 @@ import type {
 } from "../hooks/useChatMessageQueue";
 import type { HitlSessionPolicy } from "../utils/hitlSessionPolicy";
 import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
+import wavingTabby from "../assets/tabby-wave.webp";
 import styles from "../index.module.less";
 
 /** Imperative handle exposed via ref for programmatic text injection. */
 export interface ChatInputHandle {
-  setPrefillText: (text: string) => void;
+  setPrefillText: (text: string, preserveDraft?: boolean) => void;
   setPrefillComposer: (text: string, attachments?: ChatAttachment[]) => void;
   appendPickedElement: (snippet: string, files?: File[]) => void;
   focusComposer: () => void;
@@ -257,6 +259,9 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       () => initialText || readInputDraft(agentId, threadId),
     );
     const [polishing, setPolishing] = useState(false);
+    const [expanded, setExpanded] = useState(false);
+    const shouldQueue = (isStreaming && !isTeam) || holdSend;
+    const busy = isStreaming || holdSend;
     // Track whether the user has manually edited the text after a prefill.
     // Once they start editing, we must not overwrite their input with a new
     // initialText value (e.g. from a parent re-render or a stale effect).
@@ -306,6 +311,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     const {
       attachments,
       uploading,
+      uploadProgress,
       dragOver,
       fileInputRef,
       folderInputRef,
@@ -328,11 +334,23 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     useImperativeHandle(
       ref,
       () => ({
-        setPrefillText: (newText: string) => {
-          userHasEditedRef.current = false;
+        setPrefillText: (newText: string, preserveDraft = false) => {
+          // A second example may replace an untouched suggestion, never a user's draft.
+          const draft = textRef.current.trimEnd();
+          const keep =
+            preserveDraft &&
+            !!draft &&
+            (userHasEditedRef.current || draft !== prevInitialTextRef.current);
+          userHasEditedRef.current = keep;
           ignoreInitialTextRef.current = null;
           prevInitialTextRef.current = newText;
-          setText(newText);
+          setText(
+            keep
+              ? draft.endsWith(newText)
+                ? draft
+                : draft + "\n\n" + newText
+              : newText,
+          );
           setTimeout(() => {
             const el = textareaRef.current;
             if (el) {
@@ -438,6 +456,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       userHasEditedRef.current = false;
       ignoreInitialTextRef.current = null;
       prevInitialTextRef.current = "";
+      setExpanded(false);
       setText(readInputDraft(agentId, threadId));
       const pendingAttachments = consumePendingPrefillAttachments();
       if (pendingAttachments.length > 0) {
@@ -488,7 +507,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
             }
           }, 50);
         };
-        if (text.trim() || attachments.length > 0) {
+        if (uploading || text.trim() || attachments.length > 0) {
           modal.confirm({
             title: t("chat.queue.reclaimOverwriteTitle"),
             content: t("chat.queue.reclaimOverwrite"),
@@ -500,7 +519,16 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
         }
         apply();
       });
-    }, [threadId, text, attachments, t, antMessage, modal, restoreAttachments]);
+    }, [
+      threadId,
+      text,
+      attachments,
+      uploading,
+      t,
+      antMessage,
+      modal,
+      restoreAttachments,
+    ]);
 
     // Persist draft while typing so leaving /chat and returning keeps content.
     useEffect(() => {
@@ -512,9 +540,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     }, [text, agentId, threadId]);
     const submitRef = useRef<() => void>(() => {});
 
-    // One text line is 14px * 1.6. Desktop floor is two lines under the old
-    // 78px box (34px still fits one line plus the 4px vertical padding).
-    // The script, not CSS min-height, sets the live box.
+    // Keep the inline height small enough for the responsive CSS minimum.
     const MIN_TEXTAREA_HEIGHT = isMobile ? 42 : 34;
 
     const {
@@ -559,8 +585,9 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       onCancel,
       isStreaming,
       onSubmitRef: submitRef,
-      enterToSend: !isMobile,
+      enterToSend: !isMobile && !expanded,
       slashMenuEnabled: !managed,
+      blockCommands: uploading || disabled || busy,
     });
 
     const skillTokenRefs = useMemo<SkillTokenRef[]>(
@@ -629,6 +656,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
 
     const resetComposerAfterSubmit = useCallback(
       (prevHeight: number, submittedText: string) => {
+        setExpanded(false);
         setText("");
         writeInputDraft(agentId, threadId, "");
         clearAttachments();
@@ -662,7 +690,8 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
 
     const submitMessage = useCallback(() => {
       const trimmed = text.trim();
-      if ((!trimmed && attachments.length === 0) || disabled) return;
+      if ((!trimmed && attachments.length === 0) || disabled || uploading)
+        return;
       const wireText = materializeSkillSlashes(trimmed, skillTokenRefs).trim();
       const slashItem = matchSlashCommand(wireText);
       if (slashItem && slashItem.spec.client_action !== "none") {
@@ -674,7 +703,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       const ta = textareaRef.current;
       const prevHeight = ta ? ta.getBoundingClientRect().height : 0;
 
-      if ((isStreaming && !isTeam) || holdSend) {
+      if (shouldQueue) {
         if (!onQueue) return;
         const result = onQueue({
           text: wireText,
@@ -706,9 +735,11 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       onSend,
       onQueue,
       disabled,
+      uploading,
+      shouldQueue,
       isStreaming,
       holdSend,
-      isTeam,
+      antMessage,
       matchSlashCommand,
       runSlashCommand,
       resetComposerAfterSubmit,
@@ -769,7 +800,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
           }, 50);
         };
 
-        if (text.trim() || attachments.length > 0) {
+        if (uploading || text.trim() || attachments.length > 0) {
           modal.confirm({
             title: t("chat.queue.reclaimOverwriteTitle"),
             content: t("chat.queue.reclaimOverwrite"),
@@ -783,6 +814,8 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       },
       [
         onReclaimQueued,
+        uploading,
+        modal,
         restoreAttachments,
         text,
         attachments.length,
@@ -804,7 +837,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
 
     const adjustHeight = useCallback(() => {
       const ta = textareaRef.current;
-      if (!ta) return;
+      if (!ta || expanded) return;
       // Measure the content height on a detached clone instead of collapsing
       // the live textarea to height:"auto". That transient shrink reflows the
       // flex layout and makes the message list viewport (a sibling above the
@@ -840,11 +873,25 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       // eslint-disable-next-line @typescript-eslint/no-unused-expressions
       ta.offsetHeight; // force reflow
       ta.style.transition = "";
-    }, [MIN_TEXTAREA_HEIGHT]);
+    }, [MIN_TEXTAREA_HEIGHT, expanded]);
 
     useEffect(() => {
       adjustHeight();
     }, [text, adjustHeight]);
+
+    // A dock panel or another font size can change line wrapping without editing.
+    useEffect(() => {
+      const input = textareaRef.current;
+      if (!input || expanded) return;
+      let width = input.clientWidth;
+      const observer = new ResizeObserver(() => {
+        if (input.clientWidth === width) return;
+        width = input.clientWidth;
+        adjustHeight();
+      });
+      observer.observe(input);
+      return () => observer.disconnect();
+    }, [adjustHeight, expanded]);
 
     const handlePolish = useCallback(async () => {
       const draft = text.trim();
@@ -857,6 +904,9 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
         disabled
       )
         return;
+      const key = prevComposerKeyRef.current;
+      const isCurrentDraft = () =>
+        key === prevComposerKeyRef.current && textRef.current === text;
       setPolishing(true);
       try {
         const modelOverride = resolveTurnModelRef(selectedModel, defaultModel);
@@ -867,6 +917,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
           // Omit model for automatic routing; pass only an explicit picker choice.
           ...(modelOverride ? { default_model: modelOverride } : {}),
         });
+        if (!isCurrentDraft()) return;
         const polished = stripThinkingTags(result.text?.trim() ?? "");
         if (!polished) {
           antMessage.error(t("chat.polish.emptyResult"));
@@ -882,6 +933,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
           }
         }, 50);
       } catch (err: unknown) {
+        if (!isCurrentDraft()) return;
         antMessage.error(
           err instanceof Error ? err.message : t("chat.polish.failed"),
         );
@@ -891,6 +943,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     }, [
       text,
       agentId,
+      antMessage,
       polishing,
       isStreaming,
       holdSend,
@@ -901,9 +954,24 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     ]);
 
     const canSend = Boolean(
-      (text.trim() || attachments.length > 0) && !disabled,
+      (text.trim() || attachments.length > 0) && !disabled && !uploading,
     );
     const showDrop = dragOver || nativeDropActive;
+    const expandLabel = t(
+      expanded ? "chat.composerCollapse" : "chat.composerExpand",
+    );
+    const enterprise = isEnterpriseDesktopShell();
+    const promptHint = shouldQueue
+      ? t("chat.steer.placeholder")
+      : busy && isTeam
+      ? t("chat.composerTeamReply")
+      : enterprise
+      ? t(
+          isMobile
+            ? "chat.composerMobilePlaceholder"
+            : "enterpriseShell.composer.placeholder",
+        )
+      : t("chatWelcome.inputPlaceholder", "Message Tabby...");
 
     return (
       <div
@@ -924,9 +992,15 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
           <div className={styles.composerTaskDock}>{taskDock}</div>
         ) : null}
         <div className={styles.inputWrapper}>
-          {showPeekingMascot && !isMobile ? (
+          {showPeekingMascot &&
+          !disabled &&
+          !isMobile &&
+          !expanded &&
+          !showDrop &&
+          !leading &&
+          !taskDock ? (
             <img
-              src="/octop-mascot-peek.webp"
+              src={wavingTabby}
               alt=""
               aria-hidden
               draggable={false}
@@ -949,6 +1023,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
           <ChatInputPreviewBar
             attachments={attachments}
             uploading={uploading}
+            uploadProgress={uploadProgress}
             selectedConnectors={selectedConnectors}
             selectedModel={selectedModel}
             availableModels={availableModels}
@@ -959,71 +1034,109 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
             selectedKnowledgeBaseIds={selectedKnowledgeBaseIds}
             onKnowledgeBaseIdsChange={onKnowledgeBaseIdsChange}
             onModelChange={onModelChange}
-            attachmentsOnly={!isMobile}
+            hideModel={enterprise || !isMobile}
           />
 
-          <div className={styles.inputRow} style={{ position: "relative" }}>
+          <div className={styles.inputRow}>
             <textarea
               ref={textareaRef}
-              className={styles.textarea}
+              className={cx(
+                styles.textarea,
+                expanded && styles.textareaExpanded,
+                expanded &&
+                  (mentionMenuOpen || slashMenuOpen) &&
+                  styles.textareaWithMenu,
+              )}
+              aria-label={t("chat.composerLabel")}
               value={text}
               onChange={(e) => {
                 userHasEditedRef.current = true;
                 handleTextChange(e.target.value);
               }}
-              onKeyDown={handleKeyDown}
+              onKeyDown={(event) => {
+                if (
+                  expanded &&
+                  !event.nativeEvent.isComposing &&
+                  event.keyCode !== 229 &&
+                  !mentionMenuOpen &&
+                  !slashMenuOpen
+                ) {
+                  if (
+                    event.key === "Enter" &&
+                    (event.ctrlKey || event.metaKey)
+                  ) {
+                    event.preventDefault();
+                    submitMessage();
+                    return;
+                  }
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setExpanded(false);
+                    return;
+                  }
+                }
+                handleKeyDown(event);
+              }}
               onPaste={handlePaste}
-              placeholder={
-                isStreaming || holdSend
-                  ? t(
-                      "chat.steer.placeholder",
-                      "Keep typing to queue a mid-turn steer…",
-                    )
-                  : isEnterpriseDesktopShell()
-                  ? t(
-                      "enterpriseShell.composer.placeholder",
-                      "今天帮你做些什么？@ 添加上下文，/ 调用技能与指令",
-                    )
-                  : t("chatWelcome.inputPlaceholder", "Message Tabby...")
-              }
+              placeholder={promptHint}
               rows={1}
               disabled={disabled}
               enterKeyHint={isMobile ? "enter" : undefined}
             />
-            {/*
-            Slash badge (plan §14.5): octop's HarnessProcessor handles slash
-            commands server-side. The composer doesn't intercept them — it
-            just surfaces a small inline pill so the user sees they're
-            issuing a command, not a regular message.
-          */}
-            {isSlashCommandText(text) && (
-              <span
-                data-testid="slash-badge"
-                style={{
-                  position: "absolute",
-                  top: 6,
-                  right: 8,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  padding: "2px 8px",
-                  background: "var(--fn-color-brand-bg)",
-                  color: "var(--fn-color-brand)",
-                  border: "1px solid var(--fn-color-brand)",
-                  borderRadius: 999,
-                  fontSize: 11,
-                  fontWeight: 600,
-                  lineHeight: "16px",
-                  pointerEvents: "none",
-                  userSelect: "none",
-                  letterSpacing: 0.2,
-                }}
-              >
-                /<span style={{ fontWeight: 500 }}>slash</span>
-              </span>
+            {(!enterprise || expanded || text.trim()) && (
+              <div className={styles.editorTools}>
+                {isSlashCommandText(text) && (
+                  <span
+                    className={styles.commandMark}
+                    data-testid="slash-badge"
+                  >
+                    {t("chat.composerCommand")}
+                  </span>
+                )}
+                {text.trim() &&
+                  agentId &&
+                  !busy &&
+                  !slashMenuOpen &&
+                  !mentionMenuOpen &&
+                  !isSlashCommandText(text) && (
+                    <button
+                      type="button"
+                      className={styles.editorTool}
+                      aria-label={t("chat.polish.tooltip")}
+                      title={t("chat.polish.tooltip")}
+                      disabled={polishing || disabled}
+                      onClick={() => void handlePolish()}
+                    >
+                      {polishing ? (
+                        <Loader2 className={styles.spinIcon} size={16} />
+                      ) : (
+                        <Wand2 size={16} />
+                      )}
+                    </button>
+                  )}
+
+                <button
+                  type="button"
+                  className={styles.editorTool}
+                  aria-expanded={expanded}
+                  aria-label={expandLabel}
+                  title={expandLabel}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setExpanded((v) => !v);
+                    textareaRef.current?.focus();
+                  }}
+                >
+                  {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                </button>
+              </div>
             )}
           </div>
 
+          {expanded && !isMobile && !mentionMenuOpen && !slashMenuOpen && (
+            <div className={styles.expandedHint}>{t("chat.expandedHint")}</div>
+          )}
           {mentionMenuOpen && (
             <MentionPickerMenu
               items={mentionItems}
@@ -1047,7 +1160,7 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
                 groups={slashMenuGroups}
                 flatItems={slashMenuFlat}
                 activeIndex={slashMenuIndex}
-                disabled={isStreaming || disabled}
+                disabled={busy || uploading || disabled}
                 variant="inline"
                 itemsGridClassName={styles.slashMenuGrid}
                 itemClassName={styles.slashMenuItem}
@@ -1071,7 +1184,8 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
 
           <ChatInputActionsRow
             isMobile={isMobile}
-            isStreaming={isStreaming || holdSend}
+            isStreaming={busy}
+            shouldQueue={shouldQueue}
             isTeam={isTeam}
             disabled={disabled}
             canSend={canSend}

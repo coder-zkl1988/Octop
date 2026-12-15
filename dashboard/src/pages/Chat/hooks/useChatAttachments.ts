@@ -26,52 +26,82 @@ export function useChatAttachments(agentId: string | null | undefined) {
   const { t } = useTranslation();
   const { maxUploadBytes, maxUploadMb } = useServerUploadLimit();
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
-  const [uploading, setUploading] = useState(false);
+  // A drop can still be enumerating files when another upload starts.
+  // Replacing the draft invalidates both stages, including results still in flight.
+  const pending = useRef({ batches: 0, total: 0, done: 0 });
+  const [progress, setProgress] = useState({ ...pending.current });
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
 
   const processFiles = useCallback(
-    async (files: FileList | File[]) => {
-      const incoming = Array.from(files);
-      const capped =
-        incoming.length > MAX_CHAT_UPLOAD_FILES
-          ? incoming.slice(0, MAX_CHAT_UPLOAD_FILES)
-          : incoming;
-      if (incoming.length > MAX_CHAT_UPLOAD_FILES) {
-        antMessage.warning(
-          t(
-            "upload.tooMany",
-            "Only the first {{max}} files can be uploaded at once",
-            { max: MAX_CHAT_UPLOAD_FILES },
-          ),
-        );
-      }
-      const fileArr = capped.filter((f) => {
-        if (f.size > maxUploadBytes) {
-          antMessage.error(
-            t("upload.tooLarge", "File too large (max {{maxMb}}MB): {{name}}", {
-              name: f.name,
-              maxMb: maxUploadMb,
-            }),
-          );
-          return false;
-        }
-        return true;
-      });
-
-      if (fileArr.length === 0) return;
-
-      if (!agentId) {
-        antMessage.error(t("upload.failed", "Upload failed"));
-        return;
-      }
-
-      setUploading(true);
+    async (files: FileList | File[] | Promise<CollectedDrop>) => {
+      const batch = pending.current;
+      const update = () => {
+        if (pending.current === batch) setProgress({ ...batch });
+      };
+      batch.batches++;
+      update();
       try {
-        const results = await Promise.all(
+        let incoming: File[];
+        let truncated = false;
+        if (files instanceof Promise) {
+          const collected = await files;
+          if (batch !== pending.current) return;
+          incoming = collected.files;
+          truncated = collected.truncated;
+          if (!incoming.length) {
+            antMessage.warning(t("upload.emptyDrop", "No files to upload"));
+            return;
+          }
+        } else {
+          incoming = Array.from(files);
+        }
+        const capped =
+          incoming.length > MAX_CHAT_UPLOAD_FILES
+            ? incoming.slice(0, MAX_CHAT_UPLOAD_FILES)
+            : incoming;
+        if (truncated || incoming.length > MAX_CHAT_UPLOAD_FILES) {
+          antMessage.warning(
+            t(
+              "upload.tooMany",
+              "Only the first {{max}} files can be uploaded at once",
+              { max: MAX_CHAT_UPLOAD_FILES },
+            ),
+          );
+        }
+        const fileArr = capped.filter((f) => {
+          if (f.size > maxUploadBytes) {
+            antMessage.error(
+              t(
+                "upload.tooLarge",
+                "File too large (max {{maxMb}}MB): {{name}}",
+                {
+                  name: f.name,
+                  maxMb: maxUploadMb,
+                },
+              ),
+            );
+            return false;
+          }
+          return true;
+        });
+
+        if (fileArr.length === 0) return;
+
+        if (!agentId) {
+          antMessage.error(t("upload.failed", "Upload failed"));
+          return;
+        }
+
+        batch.total += fileArr.length;
+        update();
+        const results = await Promise.allSettled(
           fileArr.map(async (file) => {
-            const res = await uploadFile(agentId, file);
+            const res = await uploadFile(agentId, file).finally(() => {
+              batch.done++;
+              update();
+            });
             const workspacePath = res.path || res.workspace_path;
             const previewUrl =
               res.access_url ||
@@ -92,13 +122,25 @@ export function useChatAttachments(agentId: string | null | undefined) {
             } satisfies ChatAttachment;
           }),
         );
-        setAttachments((prev) => [...prev, ...results]);
+        if (pending.current !== batch) return;
+        const completed = results.flatMap((result) =>
+          result.status === "fulfilled" ? [result.value] : [],
+        );
+        if (completed.length) setAttachments((prev) => [...prev, ...completed]);
+        const failed = results.find((result) => result.status === "rejected");
+        if (failed) throw failed.reason;
       } catch (err: unknown) {
+        if (batch !== pending.current) return;
         antMessage.error(
           apiErrorMessage(err, t("upload.failed", "Upload failed"), t),
         );
       } finally {
-        setUploading(false);
+        batch.batches--;
+        if (!batch.batches) {
+          batch.total = 0;
+          batch.done = 0;
+        }
+        update();
       }
     },
     [agentId, maxUploadBytes, maxUploadMb, t],
@@ -129,13 +171,15 @@ export function useChatAttachments(agentId: string | null | undefined) {
     setAttachments((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
-  const clearAttachments = useCallback(() => {
-    setAttachments([]);
-  }, []);
-
   const restoreAttachments = useCallback((next: ChatAttachment[]) => {
+    pending.current = { batches: 0, total: 0, done: 0 };
+    setProgress({ ...pending.current });
     setAttachments(next.map((a) => ({ ...a })));
   }, []);
+  const clearAttachments = useCallback(
+    () => restoreAttachments([]),
+    [restoreAttachments],
+  );
 
   const handlePaste = useCallback(
     (e: ClipboardEvent) => {
@@ -187,67 +231,31 @@ export function useChatAttachments(agentId: string | null | undefined) {
       e.preventDefault();
       e.stopPropagation();
       setDragOver(false);
-      return (async () => {
-        let collected: CollectedDrop;
-        try {
-          collected = await filesFromSnapshot(snapshot);
-        } catch {
-          antMessage.error(t("upload.failed", "Upload failed"));
-          return;
-        }
-        if (collected.truncated) {
-          antMessage.warning(
-            t(
-              "upload.tooMany",
-              "Only the first {{max}} files can be uploaded at once",
-              { max: MAX_CHAT_UPLOAD_FILES },
-            ),
-          );
-        }
-        if (collected.files.length === 0) {
-          antMessage.warning(t("upload.emptyDrop", "No files to upload"));
-          return;
-        }
-        await processFiles(collected.files);
-      })();
+      return processFiles(filesFromSnapshot(snapshot));
     },
-    [processFiles, t],
+    [processFiles],
   );
 
   useEffect(() => {
     const onDesktopDrop = (event: Event) => {
       const detail = (event as CustomEvent<DesktopFileDropDetail>).detail;
       setDragOver(false);
-      void (async () => {
-        if (detail?.truncated) {
-          antMessage.warning(
-            t(
-              "upload.tooMany",
-              "Only the first {{max}} files can be uploaded at once",
-              { max: detail.max ?? 500 },
-            ),
-          );
-        }
-        try {
-          const files = await filesFromDesktopDrop(detail);
-          if (files.length === 0) {
-            antMessage.warning(t("upload.emptyDrop", "No files to upload"));
-            return;
-          }
-          await processFiles(files);
-        } catch {
-          antMessage.error(t("upload.failed", "Upload failed"));
-        }
-      })();
+      void processFiles(
+        filesFromDesktopDrop(detail).then((files) => ({
+          files,
+          truncated: Boolean(detail?.truncated),
+        })),
+      );
     };
     window.addEventListener(DESKTOP_FILE_DROP_EVENT, onDesktopDrop);
     return () =>
       window.removeEventListener(DESKTOP_FILE_DROP_EVENT, onDesktopDrop);
-  }, [processFiles, t]);
+  }, [processFiles]);
 
   return {
     attachments,
-    uploading,
+    uploading: progress.batches > 0,
+    uploadProgress: progress,
     dragOver,
     fileInputRef,
     folderInputRef,

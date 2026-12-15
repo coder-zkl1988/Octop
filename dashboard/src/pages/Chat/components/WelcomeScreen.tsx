@@ -1,7 +1,31 @@
 import { useMemo, useState } from "react";
 import { Dropdown } from "antd";
 import type { MenuProps } from "antd";
-import { Check, ChevronDown, Compass } from "lucide-react";
+import {
+  Calendar,
+  ChartColumn,
+  ChartNoAxesColumn,
+  Check,
+  ChevronDown,
+  CircleCheck,
+  ClipboardList,
+  Compass,
+  Copy,
+  FileText,
+  Files,
+  Image,
+  MessageSquare,
+  PenLine,
+  Pencil,
+  Presentation,
+  Receipt,
+  Search,
+  Smile,
+  Sparkle,
+  UserRound,
+  Video,
+  type LucideIcon,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useWelcomeQuickCardsLayout } from "../hooks/useWelcomeQuickCardsLayout";
 import WelcomeQuickCards, { WelcomeQuickCardProbe } from "./WelcomeQuickCards";
@@ -40,7 +64,51 @@ export interface WelcomeExpertOption {
   kind?: string | null;
 }
 
+// Enterprise starters are for the original, single playbook examples only.
+// Keep team mentions and user-authored cards intact.
+const starterTasks: Record<string, string[]> = {
+  "agency-finance-invoice-manager": ["duplicates", "expenses"],
+  "agency-marketing-xiaohongshu-operator": ["xhsWeek", "xhsDraft", "xhsReview"],
+  "agency-marketing-content-creator": ["article", "video", "copy"],
+  "agency-hr-recruiter": ["job", "resume", "interview"],
+  "hr-resume-screening": ["resume", "interview"],
+  "agency-engineering-data-visualization-engineer": ["chart", "outliers"],
+  "agency-data-consolidation-agent": ["mergeData", "outliers"],
+  "business-data-analysis": ["sales", "chart", "outliers"],
+  "sales-data-analysis": ["sales", "chart", "outliers"],
+  "agency-design-image-prompt-engineer": ["image", "expressions"],
+  "agency-product-manager": ["requests", "acceptance"],
+};
+
+const taskIcons: Record<string, LucideIcon> = {
+  xhsWeek: Calendar,
+  xhsDraft: Pencil,
+  xhsReview: ChartNoAxesColumn,
+  duplicates: Copy,
+  expenses: Receipt,
+  article: FileText,
+  video: Video,
+  copy: PenLine,
+  job: ClipboardList,
+  resume: UserRound,
+  interview: MessageSquare,
+  chart: ChartColumn,
+  outliers: Search,
+  mergeData: Files,
+  sales: ChartColumn,
+  image: Image,
+  expressions: Smile,
+  requests: ClipboardList,
+  acceptance: CircleCheck,
+  doc: FileText,
+  data: ChartColumn,
+  ppt: Presentation,
+  research: Search,
+  summary: ClipboardList,
+};
+
 interface WelcomeScreenProps {
+  templateName?: string | null;
   onPromptClick: (text: string, options?: { prefill?: boolean }) => void;
   agentName?: string | null;
   activeAgentId?: string | null;
@@ -55,6 +123,7 @@ interface WelcomeScreenProps {
 
 export default function WelcomeScreen({
   onPromptClick,
+  templateName,
   agentName,
   activeAgentId,
   experts,
@@ -139,69 +208,62 @@ export default function WelcomeScreen({
   ]);
 
   if (enterpriseShell) {
-    const scenarioPills =
-      quickCards.length > 0
-        ? quickCards.slice(0, 6).map((card) => ({
-            label: card.title,
-            prompt: card.expertName
-              ? withExpertMention(card.prompt, card.expertName)
-              : card.prompt,
-            prefill: Boolean(card.expertName),
-          }))
-        : [
-            {
-              label: t("enterpriseShell.welcome.pills.doc", "创作文档"),
-              prompt: t(
-                "enterpriseShell.welcome.prompts.doc",
-                "帮我起草一份结构清晰的文档：",
-              ),
-              prefill: true,
-            },
-            {
-              label: t("enterpriseShell.welcome.pills.data", "分析数据"),
-              prompt: t(
-                "enterpriseShell.welcome.prompts.data",
-                "帮我分析这份数据并输出关键结论与可视化建议：",
-              ),
-              prefill: true,
-            },
-            {
-              label: t("enterpriseShell.welcome.pills.ppt", "制作 PPT"),
-              prompt: t(
-                "enterpriseShell.welcome.prompts.ppt",
-                "帮我规划并制作一份演示文稿大纲与页面内容：",
-              ),
-              prefill: true,
-            },
-            {
-              label: t("enterpriseShell.welcome.pills.research", "深度研究"),
-              prompt: t(
-                "enterpriseShell.welcome.prompts.research",
-                "帮我围绕以下主题做一次带来源引用的深度调研：",
-              ),
-              prefill: true,
-            },
-            {
-              label: t("enterpriseShell.welcome.pills.summary", "总结汇报"),
-              prompt: t(
-                "enterpriseShell.welcome.prompts.summary",
-                "帮我将以下进展整理成一份面向管理层的简洁周报：",
-              ),
-              prefill: true,
-            },
-          ];
+    const [first] = quickCards;
+    const isPlaybook =
+      quickCards.length === 1 &&
+      !first.expertName &&
+      first.description === first.prompt;
+    const starters =
+      !isTeam && templateName && (isPlaybook || quickCards.length === 0)
+        ? starterTasks[templateName]
+        : undefined;
+    const scenarioPills = starters
+      ? starters.map((key) => ({
+          Icon: taskIcons[key],
+          label: t(`chat.starterTasks.${key}.label`),
+          prompt: t(`chat.starterTasks.${key}.prompt`),
+        }))
+      : quickCards.length
+      ? quickCards.map((card) => ({
+          Icon: card.expertName ? UserRound : MessageSquare,
+          label: card.title,
+          prompt: card.expertName
+            ? withExpertMention(card.prompt, card.expertName)
+            : card.prompt,
+        }))
+      : ["doc", "data", "ppt", "research", "summary"].map((key) => ({
+          Icon: taskIcons[key],
+          label: t(`enterpriseShell.welcome.pills.${key}`),
+          prompt: t(`enterpriseShell.welcome.prompts.${key}`),
+        }));
+    const heading = isTeam
+      ? t("chatWelcome.teamHeading", {
+          name: agentName?.trim() || t("chatWelcome.teamNameFallback"),
+        })
+      : t("enterpriseShell.welcome.heading", "Tabby，我帮你");
+    const brand = "Tabby";
+    const limit = scenarioPills.length > 3 ? 2 : 3;
+    const extra = scenarioPills.slice(limit);
+    const prefill = (prompt: string) =>
+      onPromptClick(prompt, { prefill: true });
 
     return (
       <div className={styles.entWelcome} ref={welcomeRef}>
         <div className={styles.entWelcomeInner}>
           <div className={styles.entWelcomeHeading} ref={headingRef}>
             <h1 className={styles.entWelcomeTitle}>
-              {isTeam
-                ? t("chatWelcome.teamHeading", {
-                    name:
-                      agentName?.trim() || t("chatWelcome.teamNameFallback"),
-                  })
-                : t("enterpriseShell.welcome.heading", "Tabby，我帮你")}
+              {!isTeam && heading.startsWith(brand) ? (
+                <>
+                  <span className={styles.entWelcomeBrand}>{brand}</span>
+                  {heading.slice(brand.length)}
+                </>
+              ) : (
+                heading
+              )}
+              <span className={styles.entWelcomeStars} aria-hidden>
+                <Sparkle />
+                <Sparkle />
+              </span>
             </h1>
             {!isTeam && agentName ? (
               expertMenuItems && expertMenuItems.length > 0 ? (
@@ -222,32 +284,47 @@ export default function WelcomeScreen({
                       "切换对话专家",
                     )}
                   >
-                    <span>@{agentName}</span>
+                    <span>{agentName}</span>
                     <ChevronDown size={12} strokeWidth={2} aria-hidden />
                   </button>
                 </Dropdown>
               ) : (
-                <span className={styles.entWelcomeExpertPill}>
-                  @{agentName}
-                </span>
+                <span className={styles.entWelcomeExpertPill}>{agentName}</span>
               )
             ) : null}
           </div>
 
           {scenarioPills.length > 0 && (
             <div className={styles.entScenarioPills}>
-              {scenarioPills.map((pill, i) => (
+              {scenarioPills.slice(0, limit).map((pill, i) => (
                 <button
                   key={`${pill.label}-${i}`}
                   type="button"
                   className={styles.entScenarioPill}
-                  onClick={() =>
-                    onPromptClick(pill.prompt, { prefill: pill.prefill })
-                  }
+                  title={pill.label}
+                  onClick={() => prefill(pill.prompt)}
                 >
-                  {pill.label}
+                  <pill.Icon aria-hidden strokeWidth={1.9} />
+                  <span>{pill.label}</span>
                 </button>
               ))}
+              {extra.length > 0 && (
+                <Dropdown
+                  trigger={["click"]}
+                  menu={{
+                    items: extra.map((pill, i) => ({
+                      key: String(i),
+                      label: pill.label,
+                      onClick: () => prefill(pill.prompt),
+                    })),
+                  }}
+                >
+                  <button type="button" className={styles.entScenarioPill}>
+                    {t("chat.composerMoreExamples")}{" "}
+                    <ChevronDown size={12} aria-hidden />
+                  </button>
+                </Dropdown>
+              )}
             </div>
           )}
         </div>
@@ -294,7 +371,7 @@ export default function WelcomeScreen({
               <>
                 <span className={styles.welcomeAgentLine}>
                   <span className={styles.welcomeAgentMention}>
-                    @{agentName}
+                    {agentName}
                   </span>
                 </span>
                 <span className={styles.welcomeSubtitleText}>

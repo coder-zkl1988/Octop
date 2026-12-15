@@ -40,11 +40,10 @@ export function useExpertChatWelcome(agent: OctopAgent | null): {
     let cancelled = false;
     const locale: "zh" | "en" = i18n.language.startsWith("zh") ? "zh" : "en";
     const agentId = agent?.agent_id;
-    if (!agentId) {
-      setFetchedCards([]);
-      setWelcomeSuffix(null);
-      return;
-    }
+    // Never show the previous expert's tasks while the next welcome loads.
+    setFetchedCards([]);
+    setWelcomeSuffix(null);
+    if (!agentId) return;
 
     void agentChatApi
       .welcome(agentId)
@@ -57,10 +56,7 @@ export function useExpertChatWelcome(agent: OctopAgent | null): {
         );
       })
       .catch(() => {
-        if (!cancelled) {
-          setFetchedCards([]);
-          setWelcomeSuffix(null);
-        }
+        // Leave the default starters available when the welcome is unavailable.
       });
 
     return () => {

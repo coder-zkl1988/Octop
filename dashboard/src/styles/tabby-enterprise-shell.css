@@ -1,78 +1,154 @@
-/* ===================================================================
-   Tabby Enterprise Desktop Shell — WorkBuddy-inspired minimalism
-   with Tabby brand identity:
-     - Warm cream sidebar (#f6f4ee)
-     - Pure white main canvas (#ffffff)
-     - Charcoal primary buttons (#181715)
-     - Restrained Tabby orange (#ee5c2a) focus/brand accents
-     - Clean emerald (#00a86b) toggles & connected states
-
-   Strictly scoped to html[data-enterprise-shell="tabby"] so self-hosted
-   Octop builds remain untouched.
-   =================================================================== */
+/* Tabby desktop. The lilac surfaces and berry accents are scoped to
+   enterprise mode. Keep success, warning and destructive actions semantic. */
+html[data-enterprise-shell="tabby"] {
+  /* Legacy aliases consumed by the shared iSpace skin. */
+  --tabby-orange: var(--accent);
+  --tabby-orange-hover: var(--accent-hover);
+  --tabby-orange-subtle: var(--accent-subtle);
+  --sidebar-width: clamp(240px, 17.8vw, 280px);
+  --tabby-quick-pen: #d107bf;
+  --tabby-quick-chart: #a421ef;
+  --tabby-rail-type: clamp(13px, 1vw, 14px);
+  --tabby-rail-icon: clamp(13.5px, 1.07vw, 17px);
+  --tabby-rail-row: clamp(36px, min(2.9vw, 4.65vh), 45px);
+  --tabby-title-gradient: linear-gradient(
+    105deg,
+    #763bff 3%,
+    #b718f1 56%,
+    #f214bb
+  );
+  --tabby-send-gradient: linear-gradient(115deg, #7335f5, #ac13de 66%, #c413a8);
+  --tabby-frame-gradient: linear-gradient(
+    115deg,
+    #c7a3ff,
+    #e1baff 50%,
+    #ffb3f4
+  );
+}
 
 html[data-enterprise-shell="tabby"]:not([data-theme="dark"]) {
   --surface-canvas: #ffffff;
-  --surface-sidebar: #f6f4ee;
-  --surface-sidebar-hover: #edeae2;
-  --surface-sidebar-active: #e6e2d8;
-  --surface-settings-canvas: #f7f6f2;
+  --surface-sidebar: #f2edff;
+  --surface-sidebar-hover: #ebe2ff;
+  --surface-sidebar-active: #e2d2ff;
+  --surface-settings-canvas: #f9f8fe;
   --surface-1: #ffffff;
-  --surface-2: #f4f2ec;
-  --surface-3: #e8e5dc;
-  --border-tabby: rgba(24, 23, 21, 0.08);
-  --border-subtle: rgba(24, 23, 21, 0.06);
-  --border: rgba(24, 23, 21, 0.1);
-  --border-hover: #d8d3c9;
-  --accent: #181715;
-  --accent-hover: #2c2a27;
+  --surface-2: #f4f0fc;
+  --surface-3: #eae2fa;
+  --text-heading: #161329;
+  --text-primary: #211d39;
+  --text-secondary: #514b69;
+  --text-tertiary: #6a647f;
+  --text-placeholder: #736c86;
+  --border-tabby: #e5dff3;
+  --border-subtle: rgba(79, 43, 151, 0.09);
+  --border: rgba(75, 47, 131, 0.14);
+  --border-hover: #c9b6ee;
+  --accent: #6d35df;
+  --accent-hover: #5925c6;
+  --accent-subtle: rgba(112, 51, 219, 0.075);
   --accent-fg: #ffffff;
+  --cta: var(--accent);
+  --cta-hover: var(--accent-hover);
+  --sel: var(--accent);
+  --link: var(--accent-hover);
+  --brand-wash: #efe7ff;
+  --brand-ink: #6324cc;
+  --seg-bg: #f0ebf9;
+  --prompt-border: #b58af8;
+  --prompt-sh: 0 0 0 3px rgba(137, 72, 250, 0.1);
   --tabby-switch: #00a86b;
   --tabby-switch-hover: #00925c;
-  --tabby-user-bubble: #f4f3ef;
-  --tabby-composer-tray: #f7f5f0;
-  --tabby-frosted-mask: rgba(246, 244, 238, 0.58);
-  --sidebar-width: 240px;
-
-  --fn-bg-primary: #ffffff;
-  --fn-bg-layout: #ffffff;
-  --fn-bg-page: #ffffff;
-  --fn-bg-toolbar: #ffffff;
-  --fn-bg-sidebar: #f6f4ee;
-  --fn-sidebar-bg: #f6f4ee;
-  --fn-sidebar-item-hover: #edeae2;
-  --fn-sidebar-item-active-bg: #e6e2d8;
-  --fn-sidebar-item-active-text: #181715;
-  --fn-sidebar-border: rgba(24, 23, 21, 0.07);
-  --fn-card-border-subtle: rgba(24, 23, 21, 0.06);
-  --fn-card-desc-text: var(--text-tertiary);
+  --tabby-user-bubble: #f3efff;
+  --tabby-composer-tray: #f8f5ff;
+  --tabby-frosted-mask: rgba(242, 237, 255, 0.58);
 }
 
 html[data-enterprise-shell="tabby"][data-theme="dark"] {
-  --surface-canvas: #181715;
-  --surface-sidebar: #201e1c;
-  --surface-sidebar-hover: #2b2825;
-  --surface-sidebar-active: #35312d;
-  --surface-settings-canvas: #1d1b19;
+  --surface-canvas: #191622;
+  --surface-sidebar: #201c2c;
+  --surface-sidebar-hover: #2c263c;
+  --surface-sidebar-active: #413358;
+  --surface-settings-canvas: #1c1926;
+  --surface-1: #242031;
+  --surface-2: #302a41;
+  --surface-3: #403754;
+  --text-heading: #faf8ff;
+  --text-primary: #f0ecfb;
+  --text-secondary: #c3bdd3;
+  --text-tertiary: #aaa1bf;
+  --text-placeholder: #a69dba;
+  --accent: #cbb4ff;
+  --accent-hover: #e2d4ff;
+  --accent-subtle: rgba(184, 146, 255, 0.14);
+  --accent-fg: #241735;
+  --brand-ink: var(--accent);
+  --brand-wash: #3f3259;
+  --cta: #7644d9;
+  --cta-hover: #6535c4;
+  --sel: var(--cta);
+  --link: var(--accent);
+  --prompt-border: #ac84ed;
+  --prompt-sh: 0 0 0 3px var(--accent-subtle);
   --tabby-switch: #12b76a;
   --tabby-switch-hover: #0f9d5a;
-  --tabby-user-bubble: #282522;
-  --tabby-composer-tray: #22201d;
-  --tabby-frosted-mask: rgba(18, 17, 15, 0.68);
-  --sidebar-width: 240px;
+  --tabby-user-bubble: #372e4e;
+  --tabby-composer-tray: #211d2d;
+  --tabby-frosted-mask: rgba(25, 22, 34, 0.68);
+  --tabby-title-gradient: linear-gradient(105deg, #bda2ff, #ff97e4);
+  --tabby-frame-gradient: linear-gradient(115deg, #8552cb, #b059a0);
+  --tabby-quick-pen: #ff8cea;
+  --tabby-quick-chart: #cf91ff;
+}
 
-  --fn-bg-primary: #181715;
-  --fn-bg-layout: #181715;
-  --fn-bg-page: #181715;
-  --fn-bg-toolbar: #181715;
-  --fn-bg-sidebar: #201e1c;
-  --fn-sidebar-bg: #201e1c;
-  --fn-sidebar-item-hover: #2b2825;
-  --fn-sidebar-item-active-bg: #35312d;
-  --fn-sidebar-item-active-text: #f3f1ef;
-  --fn-sidebar-border: rgba(255, 255, 255, 0.07);
-  --fn-card-border-subtle: rgba(255, 255, 255, 0.08);
-  --fn-card-desc-text: var(--text-tertiary);
+/* Keep scrollbar geometry fixed. Reset the color on every element so scrolling
+   a panel doesn't reveal the scrollbars of its children. */
+@media (forced-colors: none) {
+  html[data-enterprise-shell="tabby"],
+  html[data-enterprise-shell="tabby"] * {
+    --tabby-scroll-thumb: transparent;
+  }
+
+  html[data-enterprise-shell="tabby"][data-tabby-scrolling],
+  html[data-enterprise-shell="tabby"] [data-tabby-scrolling] {
+    --tabby-scroll-thumb: var(--text-tertiary);
+  }
+
+  /* Virtualized dropdowns and trees draw their thumb beside the scroller. */
+  html[data-enterprise-shell="tabby"]
+    :is(
+      .rc-virtual-list-holder,
+      .octop-tree-list-holder,
+      .octop-select-tree-list-holder
+    ):not([data-tabby-scrolling])
+    ~ [class*="-scrollbar-vertical"] {
+    visibility: hidden;
+  }
+
+  @supports selector(::-webkit-scrollbar-thumb) {
+    /* Non-auto native colors and widths override Chromium's slim custom bars. */
+    html[data-enterprise-shell="tabby"],
+    html[data-enterprise-shell="tabby"] * {
+      scrollbar-color: auto !important;
+      scrollbar-width: auto;
+    }
+
+    html[data-enterprise-shell="tabby"]::-webkit-scrollbar-thumb,
+    html[data-enterprise-shell="tabby"] ::-webkit-scrollbar-thumb {
+      background: var(--tabby-scroll-thumb) !important;
+    }
+
+    html[data-enterprise-shell="tabby"] ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+  }
+
+  @supports not selector(::-webkit-scrollbar-thumb) {
+    html[data-enterprise-shell="tabby"],
+    html[data-enterprise-shell="tabby"] * {
+      scrollbar-color: var(--tabby-scroll-thumb) transparent !important;
+    }
+  }
 }
 
 /* Pure white ground on enterprise shell pages */
@@ -83,7 +159,7 @@ html[data-enterprise-shell="tabby"] .page-content {
   background: var(--surface-canvas);
 }
 
-/* Crisp charcoal primary buttons */
+/* Primary actions */
 html[data-enterprise-shell="tabby"]
   .octop-btn-primary.octop-btn-primary:not(:disabled) {
   background: var(--accent);

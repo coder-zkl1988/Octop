@@ -68,6 +68,21 @@
   padding: 0 14px 10px;
 }
 
+.newDocForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 8px;
+
+  label {
+    color: var(--text-primary);
+    font-weight: 500;
+    &:not(:first-child) {
+      margin-top: 8px;
+    }
+  }
+}
+
 .quickActions {
   display: flex;
   flex-direction: column;
@@ -441,6 +456,7 @@
 
 .welcomeBtns {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 10px;

@@ -65,6 +65,7 @@ import { sectionsFromLayout, type SidebarNavLayout } from "./sidebarNavLayout";
 import SidebarNavCustomizer from "./SidebarNavCustomizer";
 import {
   SidebarEnterpriseStatus,
+  SidebarSyncButton,
   SidebarTenantChip,
 } from "./SidebarEnterprise";
 import styles from "./Sidebar.module.less";
@@ -581,7 +582,13 @@ export default function Sidebar({
         style={{
           // The Tabby horizontal logo is ~2.6:1; the desktop size still leaves
           // room for the update-available icon that can appear beside it.
-          height: isRailCollapsed ? 32 : isMobile ? 44 : 46,
+          height: isRailCollapsed
+            ? 32
+            : isMobile
+            ? 44
+            : enterpriseShell
+            ? "clamp(46px, 3.6vw, 56px)"
+            : 46,
           width: isRailCollapsed ? 32 : "auto",
           maxWidth: isRailCollapsed ? 32 : isMobile ? 190 : 170,
           objectFit: "contain",
@@ -792,9 +799,12 @@ export default function Sidebar({
                 <button
                   key={item.key}
                   type="button"
-                  className={`${styles.entNavBtn} ${
-                    item.key === "new-task" ? styles.entNavBtnNewTask : ""
-                  } ${active ? styles.entNavBtnActive : ""}`}
+                  className={
+                    active
+                      ? `${styles.entNavBtn} ${styles.entNavBtnActive}`
+                      : styles.entNavBtn
+                  }
+                  aria-current={active ? "page" : undefined}
                   onMouseEnter={() => prefetchRoute(item.path)}
                   onClick={() => handleEnterpriseNavClick(item)}
                 >
@@ -849,6 +859,7 @@ export default function Sidebar({
       </div>
       {!isRailCollapsed ? (
         <div className={styles.entFooterActions}>
+          <SidebarSyncButton onNavigate={handleNavigate} />
           <Tooltip
             title={t("enterpriseShell.settings.sections.devices", "设备连接")}
           >
@@ -958,7 +969,7 @@ export default function Sidebar({
             <X size={16} strokeWidth={1.8} />
           </button>
         </div>
-        <SidebarTenantChip />
+        {!enterpriseShell && <SidebarTenantChip />}
 
         <div
           style={{
@@ -989,7 +1000,7 @@ export default function Sidebar({
   }
 
   const expandedWidth = enterpriseShell
-    ? ENTERPRISE_EXPANDED_WIDTH
+    ? `var(--sidebar-width, ${ENTERPRISE_EXPANDED_WIDTH}px)`
     : EXPANDED_WIDTH;
 
   // Desktop: custom sidebar with icon-only collapsed mode.
@@ -1085,7 +1096,6 @@ export default function Sidebar({
           >
             {brandInner}
           </div>
-          {!isRailCollapsed && <SidebarTenantChip />}
         </>
       ) : (
         <>

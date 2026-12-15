@@ -36,6 +36,7 @@ import { useIsMobile } from "./hooks/useIsMobile";
 import { useUnauthorizedRedirect } from "./hooks/useUnauthorizedRedirect";
 import { ispaceAntdTheme } from "./styles/ispaceTheme";
 import { isEnterpriseDesktopShell } from "./utils/enterpriseShell";
+import { installAutoHideScrollbars } from "./utils/autoHideScrollbars";
 import "@fontsource-variable/manrope/wght.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
@@ -100,6 +101,10 @@ function ThemedApp() {
     return () => {
       delete document.documentElement.dataset.enterpriseShell;
     };
+  }, [enterpriseShell]);
+
+  useEffect(() => {
+    if (enterpriseShell) return installAutoHideScrollbars();
   }, [enterpriseShell]);
 
   const themeConfig = ispaceAntdTheme(isDark, isMobile, enterpriseShell);

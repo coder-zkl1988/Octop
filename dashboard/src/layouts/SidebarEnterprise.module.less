@@ -149,21 +149,44 @@
   flex-shrink: 0;
 }
 
-.syncDotPending {
+.sync[data-tone="pending"] .syncDot {
   background: var(--warning);
 }
 
-.syncDotOffline {
+.sync[data-tone="offline"] .syncDot {
   background: var(--text-tertiary);
 }
 
 /* Compact, border-light footer footprint in Tabby Enterprise Desktop */
 :global(html[data-enterprise-shell="tabby"]) {
   .tenant {
-    margin: 0 10px 4px;
-    padding: 4px 8px;
+    margin: 0;
+    padding: 0;
     border: none;
-    background: rgba(24, 23, 21, 0.04);
+    background: transparent;
+  }
+
+  .tenantName,
+  .balNum {
+    font-size: var(--tabby-rail-type);
+  }
+
+  .tenantTag {
+    font-size: clamp(10px, 0.8vw, 12px);
+    color: var(--brand-ink);
+    background: var(--brand-wash);
+  }
+
+  .balLabel,
+  .balVal {
+    font-size: calc(var(--tabby-rail-type) - 2px);
+  }
+
+  .tenantMark {
+    width: 1.65em;
+    height: 1.65em;
+    font-size: calc(var(--tabby-rail-type) - 2px);
+    color: var(--brand-ink);
   }
 
   .ent {
@@ -172,32 +195,57 @@
   }
 
   .bal {
-    gap: 3px;
-    padding: 6px 9px;
+    gap: clamp(7px, 0.9vh, 10px);
+    padding: clamp(9px, 1.15vh, 12px) 12px;
     border: none;
-    border-radius: 10px;
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.78);
     box-shadow: 0 1px 2px rgba(24, 23, 21, 0.03);
 
     &:hover {
       background: #ffffff;
     }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
   }
 
-  .balRowMeta {
-    display: none;
+  .balRow {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .balVal {
+    margin-inline-start: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .sync {
-    padding: 4px 4px 0;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    justify-content: center;
+    padding: 0;
+    border-radius: 8px;
+
+    &[data-tone="ok"] {
+      color: var(--success);
+    }
+
+    &[data-tone="pending"] {
+      color: var(--warning);
+    }
+
+    &:hover {
+      background: var(--surface-sidebar-hover);
+    }
   }
 }
 
 :global(html[data-enterprise-shell="tabby"][data-theme="dark"]) {
-  .tenant {
-    background: rgba(255, 255, 255, 0.05);
-  }
-
   .bal {
     background: rgba(255, 255, 255, 0.05);
     box-shadow: none;

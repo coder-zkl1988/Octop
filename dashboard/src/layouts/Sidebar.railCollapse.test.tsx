@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Sidebar's import graph reaches pdfjs, which reads DOMMatrix at load time.
 vi.hoisted(() => {
@@ -9,6 +9,9 @@ vi.hoisted(() => {
     globalThis.DOMMatrix = class DOMMatrix {} as unknown as typeof DOMMatrix;
   }
 });
+import { EnterpriseProvider } from "../enterprise/EnterpriseContext";
+import { enterpriseApi } from "../enterprise/api/core";
+import { buildMockSnapshot } from "../enterprise/mock/core";
 import { LayoutModeProvider } from "../context/LayoutModeContext";
 import { LAYOUT_MODE_KEY } from "./layoutModeStorage";
 import Sidebar from "./Sidebar";
@@ -97,4 +100,45 @@ describe("对话行上的会话开关", () => {
       }),
     ).toHaveAttribute("aria-expanded", wasOpen ? "false" : "true");
   });
+});
+
+describe("enterprise sidebar tenant card", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it.each([false, true])(
+    "groups the tenant, edition and balance in one footer button (mobile %s)",
+    async (isMobile) => {
+      vi.stubEnv("VITE_ENTERPRISE_MODE", "1");
+      const snapshot = buildMockSnapshot();
+      vi.spyOn(enterpriseApi, "getSnapshot").mockResolvedValue(snapshot);
+      render(
+        <MemoryRouter initialEntries={["/chat"]}>
+          <EnterpriseProvider>
+            <LayoutModeProvider>
+              <Sidebar
+                selectedKey="chat"
+                collapsed={false}
+                onToggle={vi.fn()}
+                isMobile={isMobile}
+              />
+            </LayoutModeProvider>
+          </EnterpriseProvider>
+        </MemoryRouter>,
+      );
+      const card = await screen.findByRole("button", {
+        name: /enterprise.core.tenantRemaining/,
+      });
+      expect(screen.getAllByText(snapshot.tenant.name)).toHaveLength(1);
+      expect(card).toHaveTextContent(snapshot.tenant.name);
+      expect(card).toHaveTextContent("enterprise.core.edition");
+      expect(card).toHaveTextContent("128,450.00");
+      expect(card).not.toHaveTextContent("enterprise.core.monthUsage");
+      expect(card).not.toContainElement(
+        screen.getByRole("button", { name: "enterprise.core.sync.synced" }),
+      );
+    },
+  );
 });

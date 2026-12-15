@@ -82,6 +82,8 @@ export default function GeneratingIndicator({
   agentId = null,
 }: GeneratingIndicatorProps) {
   const { t } = useTranslation();
+  const { activeAgent } = useAgent();
+  const isTeamRoom = isTeamAgent(activeAgent);
   const elapsedAnchor =
     startedAt != null && startedAt > 0 ? startedAt : Date.now();
   const elapsed = useElapsedSince(elapsedAnchor);
@@ -117,7 +119,13 @@ export default function GeneratingIndicator({
   }
 
   return (
-    <div className={styles.turnInset}>
+    <div
+      className={
+        isTeamRoom
+          ? `${styles.turnInset} ${styles.generatingTeamRoom}`
+          : styles.turnInset
+      }
+    >
       <div className={styles.generatingIndicator}>
         {showAvatar ? <GeneratingAvatar agentId={agentId} /> : null}
         <div

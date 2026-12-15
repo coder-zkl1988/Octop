@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Dropdown, Input, Modal, Spin, Tooltip } from "antd";
-import type { MenuProps } from "antd";
+import { Button, Dropdown, Input, Modal, Select, Spin, Tooltip } from "antd";
+import type { InputRef, MenuProps } from "antd";
 import { message } from "@/utils/antdMessage";
 import {
   BookOpen,
@@ -74,6 +74,7 @@ export default function EnterpriseLibraryView({
 
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [loadingBases, setLoadingBases] = useState(true);
+  const [basesLoadFailed, setBasesLoadFailed] = useState(false);
   const [docsByKb, setDocsByKb] = useState<Record<string, KnowledgeDocument[]>>(
     {},
   );
@@ -110,6 +111,8 @@ export default function EnterpriseLibraryView({
 
   const [createDocOpen, setCreateDocOpen] = useState(false);
   const [newDocName, setNewDocName] = useState("");
+  const [newDocKbId, setNewDocKbId] = useState<string | null>(null);
+  const [firstSpaceName, setFirstSpaceName] = useState("");
   const [creatingDoc, setCreatingDoc] = useState(false);
 
   const [renameDocTarget, setRenameDocTarget] = useState<{
@@ -119,6 +122,7 @@ export default function EnterpriseLibraryView({
   const [renameDocName, setRenameDocName] = useState("");
   const [renamingDoc, setRenamingDoc] = useState(false);
 
+  const docTitleRef = useRef<InputRef>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const startInEditRef = useRef(false);
 
@@ -147,6 +151,7 @@ export default function EnterpriseLibraryView({
 
   const fetchBases = useCallback(async () => {
     setLoadingBases(true);
+    setBasesLoadFailed(false);
     try {
       const list = await knowledgeBasesApi.list();
       const rows = list ?? [];
@@ -161,6 +166,7 @@ export default function EnterpriseLibraryView({
         }
       }
     } catch (err) {
+      setBasesLoadFailed(true);
       message.error(
         apiErrorMessage(err, t("common.loadFailed", "加载失败"), t),
       );
@@ -276,19 +282,24 @@ export default function EnterpriseLibraryView({
     }
   };
 
+  const createSpace = async (name: string, shared: boolean) => {
+    const created = await knowledgeBasesApi.create({ name, shared });
+    setBases((prev) => [created, ...prev]);
+    setExpandedKbs((prev) => new Set(prev).add(created.id));
+    setDocsByKb((prev) => ({ ...prev, [created.id]: [] }));
+    if (shared) setTeamOpen(true);
+    else setMineOpen(true);
+    return created;
+  };
+
   const handleCreateKb = async () => {
     const trimmed = newKbName.trim();
     if (!trimmed || creatingKb) return;
     setCreatingKb(true);
     try {
-      const created = await knowledgeBasesApi.create({
-        name: trimmed,
-        shared: newKbShared,
-      });
-      setBases((prev) => [created, ...prev]);
+      const created = await createSpace(trimmed, newKbShared);
       setActiveKbId(created.id);
-      setExpandedKbs((prev) => new Set(prev).add(created.id));
-      setDocsByKb((prev) => ({ ...prev, [created.id]: [] }));
+      setActiveDoc(null);
       setCreateKbOpen(false);
       setNewKbName("");
       message.success(t("common.createSuccess", "创建成功"));
@@ -301,30 +312,80 @@ export default function EnterpriseLibraryView({
     }
   };
 
-  const resolveWritableKbId = useCallback(() => {
-    if (activeKb && canManageKb(activeKb)) return activeKb.id;
-    const firstWritable = bases.find((b) => canManageKb(b));
-    return firstWritable?.id ?? activeKbId ?? bases[0]?.id ?? null;
-  }, [activeKb, activeKbId, bases, canManageKb]);
+  const writableBases = useMemo(
+    () => bases.filter(canManageKb),
+    [bases, canManageKb],
+  );
+  const writableKb =
+    (canManageKb(activeKb) && activeKb) ||
+    writableBases.find((kb) => !kb.shared) ||
+    writableBases[0];
+
+  // Selecting a destination in the dialog must not change the open document.
+  const openCreateDoc = (kbId: string | null = null) => {
+    setNewDocName("");
+    setNewDocKbId(kbId);
+    setFirstSpaceName(t("enterpriseShell.library.defaultPersonalSpace"));
+    setCreateDocOpen(true);
+  };
+
+  const confirmLeaveDraft = (action: () => void) => {
+    if (!editing || docText === null || draftText === docText) {
+      action();
+      return;
+    }
+    Modal.confirm({
+      title: t("enterpriseShell.library.unsavedTitle", "放弃未保存的修改？"),
+      content: t(
+        "enterpriseShell.library.unsavedDesc",
+        "当前文档有尚未保存的编辑内容，切换文档将丢失这些更改。",
+      ),
+      okText: t("common.confirm", "确认"),
+      cancelText: t("common.cancel", "取消"),
+      onOk: action,
+    });
+  };
+
+  const docTarget =
+    newDocKbId === null
+      ? writableKb
+      : writableBases.find((kb) => kb.id === newDocKbId);
+  const docTitle = newDocName.trim().replace(/\.md$/i, "").trim();
+  const canCreateDoc =
+    !loadingBases &&
+    !basesLoadFailed &&
+    !creatingDoc &&
+    Boolean(
+      docTitle &&
+        (docTarget || (!writableBases.length && firstSpaceName.trim())),
+    );
 
   const handleCreateDoc = async () => {
-    const trimmed = newDocName.trim();
-    const targetKbId = resolveWritableKbId();
-    if (!trimmed || !targetKbId || creatingDoc) return;
     setCreatingDoc(true);
     try {
-      const created = await knowledgeBasesApi.createTextDocument(targetKbId, {
-        name: trimmed.replace(/\.md$/i, ""),
+      let target = docTarget;
+      if (!target) {
+        // Keep the created space selected if the document request needs a retry.
+        target = await createSpace(firstSpaceName.trim(), false);
+        setNewDocKbId(target.id);
+      }
+      const content = `# ${docTitle}\n\n`;
+      const created = await knowledgeBasesApi.createTextDocument(target.id, {
+        name: docTitle,
         format: "md",
-        content: `# ${trimmed.replace(/\.md$/i, "")}\n\n`,
+        content,
       });
-      await loadDocuments(targetKbId);
-      setActiveKbId(targetKbId);
-      setExpandedKbs((prev) => new Set(prev).add(targetKbId));
+      const targetId = target.id;
+      await loadDocuments(targetId);
+      setActiveKbId(targetId);
+      setExpandedKbs((prev) => new Set(prev).add(targetId));
+      if (target.shared) setTeamOpen(true);
+      else setMineOpen(true);
+      setQuery("");
       startInEditRef.current = true;
+      setDraftText(content);
       setActiveDoc(created);
       setCreateDocOpen(false);
-      setNewDocName("");
     } catch (err) {
       message.error(
         apiErrorMessage(err, t("common.createFailed", "创建失败"), t),
@@ -334,9 +395,14 @@ export default function EnterpriseLibraryView({
     }
   };
 
+  const submitNewDoc = () => {
+    if (canCreateDoc) confirmLeaveDraft(handleCreateDoc);
+  };
+
   const handleUploadFile = async (file: File) => {
-    const targetKbId = resolveWritableKbId();
+    const targetKbId = writableKb?.id;
     if (!targetKbId) {
+      setNewKbShared(false);
       setCreateKbOpen(true);
       return;
     }
@@ -610,10 +676,7 @@ export default function EnterpriseLibraryView({
               key: "new-doc",
               icon: <FilePlus2 size={14} />,
               label: t("enterpriseShell.library.newDoc", "新建文档"),
-              onClick: () => {
-                setActiveKbId(kb.id);
-                setCreateDocOpen(true);
-              },
+              onClick: () => openCreateDoc(kb.id),
             },
             {
               key: "rename",
@@ -750,31 +813,10 @@ export default function EnterpriseLibraryView({
                         className={styles.rowMainBtn}
                         onClick={() => {
                           if (selected) return;
-                          const switchDoc = () => {
+                          confirmLeaveDraft(() => {
                             setActiveKbId(kb.id);
                             setActiveDoc(doc);
-                          };
-                          if (
-                            editing &&
-                            docText !== null &&
-                            draftText !== docText
-                          ) {
-                            Modal.confirm({
-                              title: t(
-                                "enterpriseShell.library.unsavedTitle",
-                                "放弃未保存的修改？",
-                              ),
-                              content: t(
-                                "enterpriseShell.library.unsavedDesc",
-                                "当前文档有尚未保存的编辑内容，切换文档将丢失这些更改。",
-                              ),
-                              okText: t("common.confirm", "确认"),
-                              cancelText: t("common.cancel", "取消"),
-                              onOk: switchDoc,
-                            });
-                            return;
-                          }
-                          switchDoc();
+                          });
                         }}
                       >
                         <FileText size={13} className={styles.docIcon} />
@@ -874,13 +916,7 @@ export default function EnterpriseLibraryView({
             <button
               type="button"
               className={styles.quickBtn}
-              onClick={() => {
-                if (!activeKbId && bases.length === 0) {
-                  setCreateKbOpen(true);
-                } else {
-                  setCreateDocOpen(true);
-                }
-              }}
+              onClick={() => openCreateDoc()}
             >
               <FilePlus2 size={15} />
               <span>{t("enterpriseShell.library.newDoc", "新建文档")}</span>
@@ -1136,23 +1172,29 @@ export default function EnterpriseLibraryView({
                 <button
                   type="button"
                   className={styles.primaryCta}
-                  onClick={() =>
-                    bases.length === 0
-                      ? setCreateKbOpen(true)
-                      : setCreateDocOpen(true)
-                  }
+                  onClick={() => openCreateDoc()}
                 >
                   <FilePlus2 size={15} />
-                  <span>
-                    {bases.length === 0
-                      ? t(
-                          "enterpriseShell.library.createMySpace",
-                          "创建第一个资料库",
-                        )
-                      : t("enterpriseShell.library.newDoc", "新建文档")}
-                  </span>
+                  <span>{t("enterpriseShell.library.newDoc", "新建文档")}</span>
                 </button>
-                {bases.length > 0 && (
+                {bases.length === 0 ? (
+                  <button
+                    type="button"
+                    className={styles.secondaryCta}
+                    onClick={() => {
+                      setNewKbShared(false);
+                      setCreateKbOpen(true);
+                    }}
+                  >
+                    <FolderPlus size={15} />
+                    <span>
+                      {t(
+                        "enterpriseShell.library.createMySpace",
+                        "创建第一个资料库",
+                      )}
+                    </span>
+                  </button>
+                ) : (
                   <button
                     type="button"
                     className={styles.secondaryCta}
@@ -1239,21 +1281,80 @@ export default function EnterpriseLibraryView({
       <Modal
         open={createDocOpen}
         title={t("enterpriseShell.library.newDoc", "新建文档")}
-        onCancel={() => setCreateDocOpen(false)}
-        onOk={() => void handleCreateDoc()}
+        afterOpenChange={(open) => {
+          if (open) docTitleRef.current?.focus();
+        }}
+        cancelText={t("common.cancel", "取消")}
+        onCancel={() => {
+          if (!creatingDoc) setCreateDocOpen(false);
+        }}
+        onOk={submitNewDoc}
         confirmLoading={creatingDoc}
-        okButtonProps={{ disabled: !newDocName.trim() }}
+        cancelButtonProps={{ disabled: creatingDoc }}
+        okButtonProps={{ disabled: !canCreateDoc }}
+        okText={t("common.create", "创建")}
+        destroyOnHidden
       >
-        <Input
-          autoFocus
-          value={newDocName}
-          onChange={(e) => setNewDocName(e.target.value)}
-          onPressEnter={() => void handleCreateDoc()}
-          placeholder={t(
-            "enterpriseShell.library.docNamePlaceholder",
-            "输入文档标题（.md）",
+        <div className={styles.newDocForm}>
+          <label htmlFor="library-doc-title">
+            {t("enterpriseShell.library.docTitle")}
+          </label>
+          <Input
+            id="library-doc-title"
+            ref={docTitleRef}
+            maxLength={200}
+            value={newDocName}
+            disabled={creatingDoc}
+            onChange={(e) => setNewDocName(e.target.value)}
+            onPressEnter={submitNewDoc}
+            placeholder={t(
+              "enterpriseShell.library.docNamePlaceholder",
+              "输入文档标题（.md）",
+            )}
+          />
+          {loadingBases ? (
+            <Spin size="small" />
+          ) : basesLoadFailed ? (
+            <Button onClick={() => void fetchBases()}>
+              {t("enterpriseShell.library.reloadSpaces")}
+            </Button>
+          ) : writableBases.length ? (
+            <>
+              <label htmlFor="library-doc-space">
+                {t("enterpriseShell.library.saveTo")}
+              </label>
+              <Select
+                id="library-doc-space"
+                disabled={creatingDoc}
+                value={docTarget?.id}
+                onChange={setNewDocKbId}
+                options={writableBases.map((kb) => ({
+                  value: kb.id,
+                  label: `${t(
+                    kb.shared
+                      ? "enterpriseShell.library.teamSpaces"
+                      : "enterpriseShell.library.myMaterials",
+                  )} / ${kb.name}`,
+                }))}
+              />
+            </>
+          ) : (
+            <>
+              <label htmlFor="library-first-space">
+                {t("enterpriseShell.library.firstSpace")}
+              </label>
+              <Input
+                id="library-first-space"
+                maxLength={200}
+                value={firstSpaceName}
+                disabled={creatingDoc}
+                onChange={(e) => setFirstSpaceName(e.target.value)}
+                onPressEnter={submitNewDoc}
+                placeholder={t("enterpriseShell.library.spaceNamePlaceholder")}
+              />
+            </>
           )}
-        />
+        </div>
       </Modal>
 
       <Modal

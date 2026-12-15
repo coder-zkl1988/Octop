@@ -46,6 +46,16 @@ export function buildMentionItems(
 ): MentionPick[] {
   const q = query.trim().toLowerCase();
   const people: MentionPick[] = [];
+  for (const a of agents) {
+    if (
+      q &&
+      !a.name.toLowerCase().includes(q) &&
+      !a.agent_id.toLowerCase().includes(q) &&
+      !a.description?.toLowerCase().includes(q)
+    )
+      continue;
+    people.push({ kind: "agent", agent_id: a.agent_id, label: a.name });
+  }
   for (const c of connectors) {
     if (
       q &&
@@ -55,15 +65,6 @@ export function buildMentionItems(
       continue;
     }
     people.push({ kind: "connector", name: c.mcp_server_name, label: c.label });
-  }
-  for (const a of agents) {
-    if (
-      q &&
-      !a.name.toLowerCase().includes(q) &&
-      !a.agent_id.toLowerCase().includes(q)
-    )
-      continue;
-    people.push({ kind: "agent", agent_id: a.agent_id, label: a.name });
   }
   for (const s of subagents) {
     const label = s.name || s.slug;
@@ -194,6 +195,7 @@ export default function MentionPickerMenu({
             const idx = flatIndex;
             const active = idx === activeIndex;
             let icon;
+            let expertSummary: string | null | undefined;
             if (item.kind === "connector") {
               const connector = connectors.find(
                 (entry) => entry.mcp_server_name === item.name,
@@ -215,13 +217,14 @@ export default function MentionPickerMenu({
               icon = <span aria-hidden>{sub?.emoji || "🤖"}</span>;
             } else {
               const agent = agents.find((a) => a.agent_id === item.agent_id);
+              expertSummary = agent?.description;
               icon = (
                 <ExpertAgentAvatar
                   iconName={agent?.icon_name}
                   iconUrl={agent?.icon_url}
                   color={agent?.color}
-                  size={20}
-                  iconSize={11}
+                  size={30}
+                  iconSize={16}
                   managedRunner={agent?.managed_runner}
                   {...incomingShareProps(agent)}
                 />
@@ -243,6 +246,14 @@ export default function MentionPickerMenu({
                 <span className={styles.mentionIcon}>{icon}</span>
                 <span className={styles.mentionLabelWrap}>
                   <span className={styles.mentionLabel}>{item.label}</span>
+                  {expertSummary && (
+                    <span
+                      className={styles.expertSummary}
+                      title={expertSummary}
+                    >
+                      {expertSummary}
+                    </span>
+                  )}
                   {pathHint ? (
                     <span className={styles.mentionPath}>{pathHint}</span>
                   ) : null}

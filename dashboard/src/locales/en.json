@@ -1756,6 +1756,110 @@
     "dislike": "Not helpful",
     "selectModel": "Model",
     "modelAuto": "Auto",
+    "composerLabel": "Message",
+    "composerMoreExamples": "More examples",
+    "composerEmptyUsage": "This shows how much of the available context this chat uses. It updates after you send a message.",
+    "starterTasks": {
+      "duplicates": {
+        "label": "Find duplicate invoices",
+        "prompt": "Check the invoices for duplicates. List the file names and explain each match."
+      },
+      "expenses": {
+        "label": "Total expenses",
+        "prompt": "Group these invoices by project and show subtotals and the grand total. Flag possible duplicates and unclear amounts separately."
+      },
+      "xhsWeek": {
+        "label": "Plan this week",
+        "prompt": "Use the account goals and existing schedule in the Xiaohongshu workspace to draft a weekly calendar for my review."
+      },
+      "xhsDraft": {
+        "label": "Draft a post",
+        "prompt": "Draft a Xiaohongshu post in the current account’s style using approved materials. Include a headline, copy and image ideas. Leave it unpublished."
+      },
+      "xhsReview": {
+        "label": "Review performance",
+        "prompt": "Summarize the last seven days of Xiaohongshu post performance, note missing data and suggest topics to try next."
+      },
+      "article": {
+        "label": "Draft an article",
+        "prompt": "Draft a WeChat article from my notes and suggest three headlines."
+      },
+      "video": {
+        "label": "Write a video script",
+        "prompt": "Turn my material into a one-minute script with visuals and narration for each shot."
+      },
+      "copy": {
+        "label": "Improve copy",
+        "prompt": "Write two clearer, more concise versions of this copy while preserving its meaning."
+      },
+      "job": {
+        "label": "Write a job description",
+        "prompt": "Draft a job description with separate sections for duties, requirements and preferred qualifications."
+      },
+      "resume": {
+        "label": "Summarize résumés",
+        "prompt": "Summarize relevant experience against the role requirements. Cite the source text and flag gaps for human review."
+      },
+      "interview": {
+        "label": "Prepare interview questions",
+        "prompt": "Draft interview questions and follow-ups based on the responsibilities of this role."
+      },
+      "chart": {
+        "label": "Create charts",
+        "prompt": "Choose charts that fit my data. Include units, time ranges and key findings."
+      },
+      "outliers": {
+        "label": "Find anomalies",
+        "prompt": "Check for missing values, duplicates and outliers. Show their locations and possible causes."
+      },
+      "mergeData": {
+        "label": "Combine tables",
+        "prompt": "Combine these tables, keep the source of each row and flag conflicting data for my review."
+      },
+      "sales": {
+        "label": "Analyze sales",
+        "prompt": "Analyze sales by product and period. Highlight the largest changes and their likely causes."
+      },
+      "image": {
+        "label": "Describe a reference",
+        "prompt": "Describe the composition, lighting and colors of this reference image in a reusable prompt."
+      },
+      "expressions": {
+        "label": "Vary expressions",
+        "prompt": "Write three prompts for different expressions for the same character, keeping facial features, clothing and style consistent."
+      },
+      "requests": {
+        "label": "Organize feedback",
+        "prompt": "Extract requirements from this feedback and prioritize by impact and urgency, citing the evidence."
+      },
+      "acceptance": {
+        "label": "List acceptance checks",
+        "prompt": "Turn the requirements into testable acceptance checks for normal and unexpected conditions."
+      }
+    },
+    "composerAdvanced": "Advanced settings",
+    "composerAddFile": "Add files",
+    "composerMoreShort": "More",
+    "composerAddKnowledge": "Add from library",
+    "composerPickSkill": "Choose a skill",
+    "composerInvite": "Invite an expert",
+    "composerAutoModel": "Auto model",
+    "composerModel": "Choose a model, currently {{model}}",
+    "composerMobilePlaceholder": "Tell me what you need or add a file",
+    "composerRemove": "Remove {{name}}",
+    "composerExperts": "Experts",
+    "composerSkills": "Skills",
+    "composerRoleSkills": "This expert’s skills",
+    "expandedHint": "Enter for a new line · Ctrl / ⌘ + Enter to submit · Esc to collapse",
+    "composerExpand": "Expand editor",
+    "composerCollapse": "Collapse editor",
+    "composerCommand": "Command",
+    "composerWaitUpload": "Wait for attachments to finish uploading",
+    "composerUploading": "Uploading files {{done}}/{{total}}",
+    "composerPreparing": "Reading attachments…",
+    "composerTeam": "Describe your task, @ a team member to collaborate",
+    "composerTeamReply": "Keep typing to send a new message to the team",
+    "contextAdd": "Add context",
     "contextChip": "Context {{count}}",
     "workspacePanel": "Workspace",
     "modelAutoHint": "Use agent default model",
@@ -1819,9 +1923,9 @@
     "stop": "Stop",
     "composerHint": "Enter to send / Shift+Enter for a new line",
     "steer": {
-      "action": "Steer",
+      "action": "Send now",
       "hint": "Send a mid-turn correction without stopping the current reply",
-      "placeholder": "Keep typing to queue a mid-turn steer…",
+      "placeholder": "Keep typing to queue your next message",
       "withdraw": "Withdraw this correction",
       "withdrawPending": "Still confirming with the server. Try again in a moment.",
       "withdrawn": "Correction withdrawn and put back in the composer",
@@ -9668,6 +9772,11 @@
       "editorPlaceholder": "Write in Markdown…",
       "wordCount": "{{count}} chars",
       "spaceNamePlaceholder": "Enter space name",
+      "docTitle": "Document title",
+      "saveTo": "Save to",
+      "firstSpace": "Create a personal space for this document",
+      "defaultPersonalSpace": "My documents",
+      "reloadSpaces": "Reload spaces",
       "docNamePlaceholder": "Enter document title (.md)",
       "uploadDone": "Uploaded",
       "uploadFailed": "Upload failed",
@@ -9719,7 +9828,7 @@
       }
     },
     "composer": {
-      "placeholder": "What can I help you with today? @ to add context, / for skills & commands"
+      "placeholder": "Tell me what you need or drop files here"
     },
     "chat": {
       "remoteChannelTooltip": "Configure remote messaging channels for this expert"

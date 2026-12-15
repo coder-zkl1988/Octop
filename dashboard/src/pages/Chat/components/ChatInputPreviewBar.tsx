@@ -21,6 +21,7 @@ import styles from "../index.module.less";
 interface ChatInputPreviewBarProps {
   attachments: ChatAttachment[];
   uploading: boolean;
+  uploadProgress?: { done: number; total: number };
   selectedConnectors: string[];
   selectedKnowledgeBaseIds: string[];
   selectedModel?: string | null;
@@ -31,8 +32,8 @@ interface ChatInputPreviewBarProps {
   onConnectorsChange?: (names: string[]) => void;
   onKnowledgeBaseIdsChange?: (ids: string[]) => void;
   onModelChange?: (model: string | null) => void;
-  /** Show attachments only; model / connector / knowledge chips move to the toolbar. */
-  attachmentsOnly?: boolean;
+  /** Desktop already shows the model in its toolbar. */
+  hideModel?: boolean;
 }
 
 function ComposerImagePreview({
@@ -94,6 +95,7 @@ function ComposerImagePreview({
 export default function ChatInputPreviewBar({
   attachments,
   uploading,
+  uploadProgress,
   selectedConnectors,
   selectedKnowledgeBaseIds,
   availableConnectors,
@@ -104,21 +106,16 @@ export default function ChatInputPreviewBar({
   selectedModel,
   availableModels,
   onModelChange,
-  attachmentsOnly = false,
+  hideModel = false,
 }: ChatInputPreviewBarProps) {
   // Show the chip whenever a model is explicitly selected, mirroring how
   // connectors behave — not only when it differs from the
   // agent default (that was the old "override" behavior).
   const selectedModelValue = (selectedModel || "").trim();
   const showModelChip =
-    !attachmentsOnly && selectedModelValue.length > 0 && !!onModelChange;
-  // Desktop composer (design desk-chat-*): model and context live in the
-  // toolbar chips, so only attachments sit above the text.
-  if (attachmentsOnly) {
-    selectedConnectors = [];
-    selectedKnowledgeBaseIds = [];
-  }
-
+    !hideModel && selectedModelValue.length > 0 && !!onModelChange;
+  const { t } = useTranslation();
+  const removeLabel = (name: string) => t("chat.composerRemove", { name });
   const hasContent =
     attachments.length > 0 ||
     uploading ||
@@ -138,158 +135,190 @@ export default function ChatInputPreviewBar({
   );
 
   return (
-    <div className={styles.imagePreviewBar}>
-      {imageAttachments.length > 0 ? (
-        <Image.PreviewGroup>
-          {attachments.map((attachment, idx) =>
-            inferKindFromNameAndMime(
+    <>
+      {(uploading || attachments.length > 0) && (
+        <div className={styles.imagePreviewBar}>
+          {uploading && (
+            <div className={styles.uploadStatus} role="status">
+              <span className={styles.uploadSpinner} aria-hidden />
+              {uploadProgress?.total
+                ? t("chat.composerUploading", {
+                    done: uploadProgress.done,
+                    total: uploadProgress.total,
+                  })
+                : t("chat.composerPreparing")}
+            </div>
+          )}
+          {imageAttachments.length > 0 ? (
+            <Image.PreviewGroup>
+              {attachments.map((attachment, idx) =>
+                inferKindFromNameAndMime(
+                  attachment.mediaType,
+                  attachment.filename,
+                  attachment.kind,
+                ) === "image" ? (
+                  <div
+                    key={`${attachment.url}-${idx}`}
+                    className={styles.imagePreviewItem}
+                  >
+                    <ComposerImagePreview
+                      url={attachment.url}
+                      alt={attachment.filename || "preview"}
+                      className={styles.imagePreviewThumb}
+                    />
+                    <button
+                      className={styles.imagePreviewRemove}
+                      aria-label={removeLabel(
+                        attachment.filename || t("upload.files"),
+                      )}
+                      onClick={() => onRemoveAttachment(idx)}
+                      type="button"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ) : null,
+              )}
+            </Image.PreviewGroup>
+          ) : null}
+          {attachments.map((attachment, idx) => {
+            const kind = inferKindFromNameAndMime(
               attachment.mediaType,
               attachment.filename,
               attachment.kind,
-            ) === "image" ? (
+            );
+            if (kind === "image") return null;
+            if (kind === "video" || kind === "audio") {
+              return (
+                <div
+                  key={`${attachment.url}-${idx}`}
+                  className={
+                    kind === "video"
+                      ? styles.composerMediaItem
+                      : styles.attachmentPreviewCard
+                  }
+                >
+                  <ChatMediaPlayer
+                    url={attachment.url}
+                    filename={attachment.filename}
+                    workspacePath={attachment.workspacePath}
+                    mediaType={attachment.mediaType}
+                    kind={kind}
+                    compact
+                  />
+                  <button
+                    className={styles.imagePreviewRemove}
+                    aria-label={removeLabel(
+                      attachment.filename || t("upload.files"),
+                    )}
+                    onClick={() => onRemoveAttachment(idx)}
+                    type="button"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              );
+            }
+            return (
               <div
                 key={`${attachment.url}-${idx}`}
-                className={styles.imagePreviewItem}
+                className={styles.attachmentPreviewCard}
               >
-                <ComposerImagePreview
-                  url={attachment.url}
-                  alt={attachment.filename || "preview"}
-                  className={styles.imagePreviewThumb}
-                />
+                <div className={styles.attachmentPreviewMeta}>
+                  <FileText
+                    size={14}
+                    className={styles.attachmentPreviewIcon}
+                  />
+                  <span className={styles.attachmentPreviewName}>
+                    {attachment.filename || attachment.url}
+                  </span>
+                </div>
                 <button
                   className={styles.imagePreviewRemove}
+                  aria-label={removeLabel(
+                    attachment.filename || t("upload.files"),
+                  )}
                   onClick={() => onRemoveAttachment(idx)}
                   type="button"
                 >
                   <X size={12} />
                 </button>
               </div>
-            ) : null,
-          )}
-        </Image.PreviewGroup>
-      ) : null}
-      {attachments.map((attachment, idx) => {
-        const kind = inferKindFromNameAndMime(
-          attachment.mediaType,
-          attachment.filename,
-          attachment.kind,
-        );
-        if (kind === "image") return null;
-        if (kind === "video" || kind === "audio") {
-          return (
-            <div
-              key={`${attachment.url}-${idx}`}
-              className={
-                kind === "video"
-                  ? styles.composerMediaItem
-                  : styles.attachmentPreviewCard
-              }
-            >
-              <ChatMediaPlayer
-                url={attachment.url}
-                filename={attachment.filename}
-                workspacePath={attachment.workspacePath}
-                mediaType={attachment.mediaType}
-                kind={kind}
-                compact
-              />
-              <button
-                className={styles.imagePreviewRemove}
-                onClick={() => onRemoveAttachment(idx)}
-                type="button"
-              >
-                <X size={12} />
-              </button>
-            </div>
-          );
-        }
-        return (
-          <div
-            key={`${attachment.url}-${idx}`}
-            className={styles.attachmentPreviewCard}
-          >
-            <div className={styles.attachmentPreviewMeta}>
-              <FileText size={14} className={styles.attachmentPreviewIcon} />
-              <span className={styles.attachmentPreviewName}>
-                {attachment.filename || attachment.url}
-              </span>
-            </div>
-            <button
-              className={styles.imagePreviewRemove}
-              onClick={() => onRemoveAttachment(idx)}
-              type="button"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        );
-      })}
-      {uploading && (
-        <div className={styles.imagePreviewItem}>
-          <div className={styles.imagePreviewLoading}>
-            <div className={styles.uploadSpinner} />
-          </div>
+            );
+          })}
         </div>
       )}
-      {availableConnectors &&
-        onConnectorsChange &&
-        selectedConnectors.map((name) => {
-          const c = availableConnectors.find((x) => x.mcp_server_name === name);
-          if (!c) return null;
-          return (
-            <ContextChip
-              key={name}
-              variant="connector"
-              icon={
-                <ConnectorFace
-                  kind={c.kind}
-                  avatarIcon={c.avatar_icon}
-                  avatarUrl={c.avatar_url}
-                  size={16}
+      {(showModelChip ||
+        selectedConnectors.length > 0 ||
+        selectedKnowledgeBaseIds.length > 0) && (
+        <div className={styles.selectedContext}>
+          {availableConnectors &&
+            onConnectorsChange &&
+            selectedConnectors.map((name) => {
+              const c = availableConnectors.find(
+                (x) => x.mcp_server_name === name,
+              );
+              if (!c) return null;
+              return (
+                <ContextChip
+                  key={name}
+                  variant="connector"
+                  icon={
+                    <ConnectorFace
+                      kind={c.kind}
+                      avatarIcon={c.avatar_icon}
+                      avatarUrl={c.avatar_url}
+                      size={16}
+                    />
+                  }
+                  label={c.label}
+                  onRemove={() =>
+                    onConnectorsChange(
+                      selectedConnectors.filter((n) => n !== name),
+                    )
+                  }
                 />
-              }
-              label={c.label}
-              onRemove={() =>
-                onConnectorsChange(selectedConnectors.filter((n) => n !== name))
-              }
-            />
-          );
-        })}
-      {availableKnowledgeBases &&
-        onKnowledgeBaseIdsChange &&
-        selectedKnowledgeBaseIds.map((id) => {
-          const knowledgeBase = availableKnowledgeBases.find(
-            (base) => base.id === id,
-          );
-          if (!knowledgeBase) return null;
-          return (
-            <ContextChip
-              key={id}
-              variant="knowledge"
-              icon={
-                <KnowledgeBaseAvatar
-                  iconUrl={knowledgeBase.icon_url}
-                  iconName={knowledgeBase.icon_name}
-                  size={knowledgeBase.icon_url?.trim() ? 18 : 12}
+              );
+            })}
+          {availableKnowledgeBases &&
+            onKnowledgeBaseIdsChange &&
+            selectedKnowledgeBaseIds.map((id) => {
+              const knowledgeBase = availableKnowledgeBases.find(
+                (base) => base.id === id,
+              );
+              if (!knowledgeBase) return null;
+              return (
+                <ContextChip
+                  key={id}
+                  variant="knowledge"
+                  icon={
+                    <KnowledgeBaseAvatar
+                      iconUrl={knowledgeBase.icon_url}
+                      iconName={knowledgeBase.icon_name}
+                      size={knowledgeBase.icon_url?.trim() ? 18 : 12}
+                    />
+                  }
+                  label={knowledgeBase.name}
+                  onRemove={() =>
+                    onKnowledgeBaseIdsChange(
+                      selectedKnowledgeBaseIds.filter(
+                        (baseId) => baseId !== id,
+                      ),
+                    )
+                  }
                 />
-              }
-              label={knowledgeBase.name}
-              onRemove={() =>
-                onKnowledgeBaseIdsChange(
-                  selectedKnowledgeBaseIds.filter((baseId) => baseId !== id),
-                )
-              }
+              );
+            })}
+          {showModelChip && (
+            <ContextChip
+              variant="model"
+              icon={<Cpu size={12} strokeWidth={2.2} aria-hidden />}
+              label={modelNameLabel(selectedModelValue, availableModels)}
+              onRemove={() => onModelChange?.(null)}
             />
-          );
-        })}
-      {showModelChip && (
-        <ContextChip
-          variant="model"
-          icon={<Cpu size={12} strokeWidth={2.2} aria-hidden />}
-          label={modelNameLabel(selectedModelValue, availableModels)}
-          onRemove={() => onModelChange?.(null)}
-        />
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }

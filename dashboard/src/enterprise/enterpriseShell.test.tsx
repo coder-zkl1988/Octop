@@ -210,7 +210,7 @@ describe("enterpriseShell helpers", () => {
     expect(result.current.activeTabId).toBe("browser");
   });
 
-  it("renders interactive expert switcher button on enterprise WelcomeScreen", () => {
+  it("shows the expert name without a mention and switches experts", async () => {
     vi.stubEnv("VITE_ENTERPRISE_MODE", "1");
     const onSelectExpert = vi.fn();
     render(
@@ -231,7 +231,11 @@ describe("enterpriseShell helpers", () => {
     const trigger = screen.getByRole("button", {
       name: /切换对话专家|switchExpert/i,
     });
-    expect(trigger).toHaveTextContent("@研究员");
+    expect(trigger).toHaveTextContent(/^研究员$/);
+    const user = userEvent.setup();
+    await user.click(trigger);
+    await user.click(await screen.findByText("写作助手"));
+    expect(onSelectExpert).toHaveBeenCalledWith("exp-2");
   });
 
   it("places owner-created shared knowledge bases under Team spaces", async () => {

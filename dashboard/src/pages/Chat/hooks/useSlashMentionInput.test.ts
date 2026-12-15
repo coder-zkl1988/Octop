@@ -180,3 +180,45 @@ describe("useSlashMentionInput workspace files", () => {
     expect(setText).toHaveBeenCalledWith("@docs/api.md @notes/my file.md ");
   });
 });
+
+it("places the active expert's enabled skills above commands without shadowing reserved names", () => {
+  const { result } = renderHook(() =>
+    useSlashMentionInput({
+      text: "/",
+      setText: vi.fn(),
+      textareaRef: { current: null },
+      slashCommands: [stopCommand],
+      labelFor: (s) => s.name,
+      locale: "zh",
+      availableSkills: [
+        skill(),
+        skill({
+          slug: "task-invoice",
+          name: "Invoice",
+          roleSkill: true,
+          kind: "workspace",
+        }),
+        skill({ slug: "stop", roleSkill: true }),
+        skill({ slug: "disabled", roleSkill: true, enabled: false }),
+      ],
+      availableExperts: [],
+      selectedConnectors: [],
+      onSend: vi.fn(),
+      onNewChat: vi.fn(),
+      onCancel: vi.fn(),
+      isStreaming: false,
+      onSubmitRef: { current: vi.fn() },
+    }),
+  );
+  act(() => result.current.handleTextChange("/"));
+  expect(result.current.slashMenuGroups?.map((g) => g.category)).toEqual([
+    "role",
+    "core",
+    "skills",
+  ]);
+  expect(result.current.slashMenuFlat.map((v) => v.spec.name)).toEqual([
+    "task-invoice",
+    "stop",
+    "web-search",
+  ]);
+});

@@ -1756,6 +1756,110 @@
     "dislike": "没帮助",
     "selectModel": "模型",
     "modelAuto": "自动",
+    "composerLabel": "消息内容",
+    "composerMoreExamples": "更多示例",
+    "composerEmptyUsage": "这里显示当前对话占用的上下文比例。发送消息后会更新。",
+    "starterTasks": {
+      "duplicates": {
+        "label": "查找重复发票",
+        "prompt": "帮我找出重复的发票，列出文件名和重复原因。"
+      },
+      "expenses": {
+        "label": "汇总报销金额",
+        "prompt": "请把这批发票按项目汇总，列出各项金额和合计。疑似重复或金额不清的请单独标注。"
+      },
+      "xhsWeek": {
+        "label": "制定本周计划",
+        "prompt": "请结合小红书运营工作台里的账号定位和已有排期，拟一份本周选题和发布时间表，先给我确认。"
+      },
+      "xhsDraft": {
+        "label": "起草今日笔记",
+        "prompt": "根据小红书运营工作台里当前账号的风格和已授权素材，起草一篇笔记，附标题、正文和配图建议，先不要发布。"
+      },
+      "xhsReview": {
+        "label": "查看账号表现",
+        "prompt": "请从小红书运营工作台汇总近七天的笔记表现，标出数据缺口，并建议下一步可以尝试的选题。"
+      },
+      "article": {
+        "label": "写公众号文章",
+        "prompt": "请根据我提供的素材起草一篇公众号文章，给出三个备选标题。"
+      },
+      "video": {
+        "label": "写短视频脚本",
+        "prompt": "请把这些素材写成一分钟的短视频脚本，分镜列出画面和口播。"
+      },
+      "copy": {
+        "label": "优化文案",
+        "prompt": "请保留原意，把这段文案改得简洁自然，给出两个版本。"
+      },
+      "job": {
+        "label": "写招聘需求",
+        "prompt": "请根据岗位信息起草招聘需求，分开写工作职责、必备条件和加分项。"
+      },
+      "resume": {
+        "label": "整理简历要点",
+        "prompt": "请按岗位要求整理简历中的相关经历和待核实事项，保留原文依据，供人工复核。"
+      },
+      "interview": {
+        "label": "准备面试题",
+        "prompt": "围绕这个岗位的实际工作，准备一组面试问题和可追问的细节。"
+      },
+      "chart": {
+        "label": "制作图表",
+        "prompt": "请根据我提供的数据选择合适的图表，标明单位、时间范围和主要发现。"
+      },
+      "outliers": {
+        "label": "查找异常数据",
+        "prompt": "请检查数据中的缺失、重复和异常值，标明位置和可能的原因。"
+      },
+      "mergeData": {
+        "label": "合并多份表格",
+        "prompt": "请合并这些表格，保留来源，并列出需要我确认的字段和数据冲突。"
+      },
+      "sales": {
+        "label": "分析销售数据",
+        "prompt": "请按产品和时间分析这些销售数据，指出变化最大的项目及可能原因。"
+      },
+      "image": {
+        "label": "分析参考图",
+        "prompt": "请分析这张参考图的构图、光线和色彩，写出能复用的画面描述。"
+      },
+      "expressions": {
+        "label": "设计不同表情",
+        "prompt": "请参照这张图，为同一个角色设计三种不同表情的画面描述，保持五官、服饰和画风一致。"
+      },
+      "requests": {
+        "label": "整理用户需求",
+        "prompt": "请从这些用户反馈中提炼需求，按影响和紧迫程度排序，并注明依据。"
+      },
+      "acceptance": {
+        "label": "制定验收清单",
+        "prompt": "请根据需求整理可逐项验证的验收清单，包含正常流程和异常情况。"
+      }
+    },
+    "composerAdvanced": "高级设置",
+    "composerAddFile": "添加文件",
+    "composerMoreShort": "更多",
+    "composerAddKnowledge": "从资料库添加",
+    "composerPickSkill": "选择技能",
+    "composerInvite": "邀请专家",
+    "composerAutoModel": "自动",
+    "composerModel": "选择模型，当前为{{model}}",
+    "composerMobilePlaceholder": "说说你想做什么，也可以添加文件",
+    "composerRemove": "移除 {{name}}",
+    "composerExperts": "专家",
+    "composerSkills": "技能",
+    "composerRoleSkills": "当前专家技能",
+    "expandedHint": "Enter 换行 · Ctrl / ⌘ + Enter 提交 · Esc 收起",
+    "composerExpand": "展开编辑",
+    "composerCollapse": "收起编辑",
+    "composerCommand": "指令",
+    "composerWaitUpload": "请等待附件上传完成",
+    "composerUploading": "正在上传附件 {{done}}/{{total}}",
+    "composerPreparing": "正在读取附件…",
+    "composerTeam": "描述你的任务，@ 团队成员协作",
+    "composerTeamReply": "继续输入，发送后将直接加入对话",
+    "contextAdd": "添加上下文",
     "contextChip": "上下文 {{count}}",
     "workspacePanel": "工作区",
     "modelAutoHint": "使用智能体默认模型",
@@ -1767,14 +1871,14 @@
     "reasoningEffort": "思考强度",
     "reasoningAlways": "始终推理",
     "conversationMode": {
-      "ask": "Ask模式",
-      "askShort": "Ask",
-      "plan": "Plan模式",
-      "planShort": "Plan",
-      "craft": "Craft模式",
-      "craftShort": "Craft",
-      "askReminder": "Ask 模式 · 只读",
-      "planReminder": "Plan 模式 · 只写计划",
+      "ask": "问答模式",
+      "askShort": "问答",
+      "plan": "规划模式",
+      "planShort": "规划",
+      "craft": "执行模式",
+      "craftShort": "执行",
+      "askReminder": "问答模式 · 只读",
+      "planReminder": "规划模式 · 只写计划",
       "picker": "对话模式",
       "askHint": "只读：可阅读文件与联网检索，不能改文件或使用技能。",
       "planHint": "只读探索，并把计划写入工作区 plans/*.md。",
@@ -1819,9 +1923,9 @@
     "stop": "停止",
     "composerHint": "Enter 发送 / Shift+Enter 换行",
     "steer": {
-      "action": "Steer",
+      "action": "立即补充",
       "hint": "在不打断当前回复的情况下投递纠正指令",
-      "placeholder": "继续输入，插入到当前回复…",
+      "placeholder": "继续输入，下一条将排队发送",
       "withdraw": "撤回这条纠正",
       "withdrawPending": "还在和服务端确认，请稍后再撤回",
       "withdrawn": "已撤回，内容放回输入框",
@@ -1843,7 +1947,7 @@
     },
     "queue": {
       "label": "排队中的消息",
-      "action": "排队",
+      "action": "排队发送",
       "remove": "从队列移除",
       "reclaim": "取回编辑",
       "reclaimOverwriteTitle": "替换当前草稿？",
@@ -9668,6 +9772,11 @@
       "editorPlaceholder": "开始使用 Markdown 撰写内容…",
       "wordCount": "{{count}} 字",
       "spaceNamePlaceholder": "输入资料库名称",
+      "docTitle": "文档标题",
+      "saveTo": "保存到",
+      "firstSpace": "同时创建个人资料库",
+      "defaultPersonalSpace": "我的文档",
+      "reloadSpaces": "重新加载资料库",
       "docNamePlaceholder": "输入文档标题（.md）",
       "uploadDone": "上传成功",
       "uploadFailed": "上传失败",
@@ -9719,7 +9828,7 @@
       }
     },
     "composer": {
-      "placeholder": "今天帮你做些什么？@ 添加上下文，/ 调用技能与指令"
+      "placeholder": "说说你想做什么，也可以直接拖入文件"
     },
     "chat": {
       "remoteChannelTooltip": "配置当前专家的远程消息通道"

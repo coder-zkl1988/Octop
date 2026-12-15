@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import type { ExpertExtension } from "../api/modules/expertMarket";
 import { setActiveAgentId } from "../api/request";
 import { agentApi as legacyAgentApi } from "../api/modules/agent";
 import { useCurrentUser } from "../hooks/useCurrentUser";
@@ -51,6 +52,7 @@ export interface OctopAgent extends AgentRuntimeApiFields {
   default_model: string | null;
   system_prompt: string | null;
   template_name: string | null;
+  expert_extension?: ExpertExtension | null;
   state: "running" | "stopped" | "failed" | "starting" | "stopping" | string;
   last_error: string | null;
   icon: string | null;
@@ -203,6 +205,12 @@ export function agentsSnapshotEqual(
         a.last_active === b.last_active &&
         a.bootstrap_pending === b.bootstrap_pending &&
         a.name === b.name &&
+        a.description === b.description &&
+        a.template_name === b.template_name &&
+        a.expert_extension?.name === b.expert_extension?.name &&
+        a.expert_extension?.url === b.expert_extension?.url &&
+        a.expert_extension?.mirrored === b.expert_extension?.mirrored &&
+        a.expert_extension?.version === b.expert_extension?.version &&
         a.icon === b.icon &&
         a.icon_name === b.icon_name &&
         a.icon_url === b.icon_url &&
@@ -235,6 +243,7 @@ export function agentsSnapshotEqual(
 export function projectChatAgentOption(agent: OctopAgent): {
   agent_id: string;
   name: string;
+  description: string | null;
   icon_name: string | null;
   icon_url: string | null;
   color: string | null;
@@ -252,6 +261,7 @@ export function projectChatAgentOption(agent: OctopAgent): {
   return {
     agent_id: agent.agent_id,
     name: agent.name,
+    description: agent.description,
     icon_name: agent.icon_name,
     icon_url: agent.icon_url,
     color: agent.color,

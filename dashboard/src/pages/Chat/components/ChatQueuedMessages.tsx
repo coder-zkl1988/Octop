@@ -70,12 +70,13 @@ export default function ChatQueuedMessages({
               {canSteer ? (
                 <button
                   type="button"
-                  className={styles.queuedMessageIconBtn}
+                  className={styles.steerQueued}
                   onClick={() => onSteer?.(item.id)}
                   title={t("chat.steer.hint")}
                   aria-label={t("chat.steer.action", "Steer")}
                 >
                   <CornerDownLeft size={14} aria-hidden />
+                  <span>{t("chat.steer.action")}</span>
                 </button>
               ) : null}
               <button

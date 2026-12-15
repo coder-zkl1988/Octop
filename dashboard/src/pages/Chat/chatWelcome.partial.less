@@ -16,95 +16,162 @@
 
 /* ---- Tabby Enterprise Desktop Welcome (WorkBuddy-inspired) ---- */
 
-.chatMainWelcomeCentered {
+.chatMain.chatMainWelcomeCentered {
   position: relative;
   justify-content: center;
+  container-type: size;
+  padding-top: min(4vh, 40px);
 
   .chatTitleBarEmpty {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
+    inset: 0 0 auto;
     z-index: 4;
   }
 
   .chatContent {
-    flex: 0 1 auto !important;
-    min-height: auto;
+    flex: 0 1 auto;
+    min-height: 0;
     overflow: visible;
   }
+}
+
+/* Keep decorative layers behind the form and out of active conversations. */
+.chatMain:has(.entWelcome) {
+  background-image: url("./assets/berry-ribbons.webp");
+  background-position: right bottom;
+  background-repeat: no-repeat;
+  --welcome-ribbon: min(25%, 345px, 32vh) auto;
+  background-size: var(--welcome-ribbon);
+
+  .chatTitleBarEmpty,
+  .chatContent,
+  .chatInput {
+    background: transparent;
+  }
+}
+
+:global(html[data-enterprise-shell="tabby"]:not([data-theme="dark"]))
+  .chatMain:has(.entWelcome) {
+  background-image: url("./assets/berry-ribbons.webp"),
+    url("./assets/berry-glow.webp");
+  background-position:
+    right bottom,
+    center top;
+  background-size:
+    var(--welcome-ribbon),
+    105% 56%;
 }
 
 .entWelcome {
   width: 100%;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0 24px 44px;
+  justify-content: center;
+  padding: 0 24px clamp(56px, 7.1cqi, 94px);
   position: relative;
   z-index: 2;
-
-  @media (max-width: 767px) {
-    padding: 0 16px 18px;
-  }
 }
 
-.entWelcomeInner {
-  width: 100%;
-  max-width: 780px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-}
-
+.entWelcomeInner,
 .entWelcomeHeading {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+.entWelcomeInner {
+  gap: clamp(18px, 2.1cqi, 28px);
+}
+
+.entWelcomeHeading {
+  gap: clamp(10px, 1.2cqi, 16px);
   text-align: center;
 }
 
 .entWelcomeTitle {
+  position: relative;
   margin: 0;
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.25;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(32px, 4.85cqi, 64px);
+  font-weight: 800;
+  line-height: 1.16;
+  letter-spacing: -0.02em;
   color: var(--text-heading);
+}
+
+.entWelcomeBrand {
+  font-size: 1.18em;
+  letter-spacing: -0.01em;
+  font-weight: 800;
+  color: var(--brand-ink);
+  background-image: var(--tabby-title-gradient);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+  @media (forced-colors: active) {
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+.entWelcomeStars {
+  position: absolute;
+  bottom: calc(100% + 0.22em);
+  left: 76%;
+  color: #f20cbc;
+  pointer-events: none;
+  display: flex;
+  align-items: end;
+
+  svg {
+    width: 0.46em;
+    height: 0.46em;
+    stroke-width: 1;
+    fill: currentColor;
+  }
+
+  svg + svg {
+    width: 0.34em;
+    height: 0.34em;
+    margin: 0 0 0.36em -0.16em;
+  }
 }
 
 .entWelcomeExpertPill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 10px 0 11px;
+  gap: 6px;
+  max-width: min(100%, 340px);
+  height: clamp(28px, 3cqi, 38px);
+  padding: 0 14px;
   border-radius: 999px;
   border: 1px solid transparent;
-  background: var(--surface-2);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
+  background: var(--accent-subtle);
+  color: var(--text-heading);
+  font-size: clamp(13px, 1.3cqi, 17px);
+  font-weight: 550;
   transition:
     background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    border-color 0.15s ease;
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
 }
 
 button.entWelcomeExpertPill {
   cursor: pointer;
-
   &:hover {
     background: var(--surface-3);
     border-color: var(--border-subtle);
-    color: var(--text-primary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
   }
 }
 
@@ -125,52 +192,173 @@ button.entWelcomeExpertPill {
 
 .entWelcomeExpertMenuCheck {
   flex-shrink: 0;
-  color: var(--text-primary);
+  color: var(--brand-ink);
 }
 
 .entScenarioPills {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: clamp(10px, 2cqi, 28px);
   width: 100%;
-  max-width: 740px;
+  max-width: 810px;
 }
 
 .entScenarioPill {
-  height: 34px;
-  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(7px, 1cqi, 14px);
+  height: clamp(38px, 4.55cqi, 58px);
+  max-width: min(100%, 294px);
+  min-width: 0;
+  padding: 0 clamp(14px, 1.8cqi, 24px);
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
-  background: var(--surface-2);
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 500;
+  background: var(--surface-1);
+  box-shadow: 0 5px 15px rgba(104, 46, 196, 0.055);
+  color: var(--text-heading);
+  font-size: clamp(13px, 1.53cqi, 20px);
+  font-weight: 550;
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background 0.15s ease,
     border-color 0.15s ease,
-    transform 0.12s ease;
+    box-shadow 0.15s ease;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  svg {
+    flex: none;
+    width: 1.32em;
+    height: 1.32em;
+    color: var(--brand-ink);
+  }
+  &:nth-child(2) svg {
+    color: var(--tabby-quick-pen);
+  }
+  &:nth-child(3) svg {
+    color: var(--tabby-quick-chart);
+  }
 
   &:hover {
-    background: var(--surface-3);
     border-color: var(--border-hover);
-    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(115, 46, 211, 0.12);
   }
 }
 
+.entScenarioPill:focus-visible,
+button.entWelcomeExpertPill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* The illustration's flat base is at y=395 in the 444px asset. Only
+   the paw crosses the frame at any rendered size. */
 .composerPeekingMascot {
   position: absolute;
-  right: 18px;
-  bottom: calc(100% - 14px);
-  width: 76px;
+  right: -0.65cqi;
+  bottom: calc(100% + 0.5px);
+  transform: translateY(11%);
+  width: min(16.5cqi, 216px);
   height: auto;
-  object-fit: contain;
   pointer-events: none;
   user-select: none;
   z-index: 1;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.08));
+}
+
+@container chat-main (max-width: 880px) {
+  .entScenarioPills {
+    gap: 8px;
+  }
+  .entScenarioPill {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .composerPeekingMascot {
+    width: 108px;
+  }
+  .entWelcome {
+    padding-bottom: 68px;
+  }
+}
+
+@container chat-main (max-width: 560px) {
+  .entWelcome {
+    padding: 0 12px 20px;
+  }
+  .entWelcomeTitle {
+    font-size: clamp(23px, 6.7cqi, 31px);
+  }
+  .entScenarioPill {
+    max-width: 100%;
+  }
+  .composerPeekingMascot {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .chatMain:has(.entWelcome) {
+    --welcome-ribbon: 0 0;
+    .chatContent {
+      justify-content: center;
+      overflow: auto;
+    }
+  }
+  .entWelcome {
+    margin-block: auto;
+    padding-block: 32px 12px;
+  }
+  .entWelcomeStars {
+    display: none;
+  }
+}
+
+/* A taller editor or bottom dock needs space for actual input.
+   Keep the expert switch and shortcuts accessible even in a short pane. */
+.chatMainWelcomeCentered:has(.textareaExpanded),
+.chatPageWithBottomDock .chatMainWelcomeCentered {
+  --welcome-ribbon: 0 0;
+  .entWelcomeTitle,
+  .composerPeekingMascot {
+    display: none;
+  }
+  .entWelcome {
+    padding-bottom: 10px;
+  }
+  .entWelcomeInner {
+    gap: 12px;
+  }
+  .chatContent {
+    overflow-y: auto;
+  }
+}
+
+@container chat-main (max-height: 560px) {
+  .entWelcome {
+    padding-bottom: 16px;
+  }
+  .entWelcomeStars,
+  .composerPeekingMascot {
+    display: none;
+  }
+  .entWelcomeTitle {
+    font-size: 30px;
+  }
+  .entWelcomeInner {
+    gap: 12px;
+  }
+}
+@container chat-main (max-height: 430px) {
+  .chatContent:has(.entWelcome) {
+    overflow-y: auto;
+  }
+  .entWelcomeTitle {
+    display: none;
+  }
 }
 
 @keyframes promptCardIn {

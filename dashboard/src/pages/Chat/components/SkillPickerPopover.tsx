@@ -79,7 +79,9 @@ export default function SkillPickerPopover({
       skills
         .filter((skill) => skill.enabled)
         .sort(
-          (a, b) => skillPickerKindRank(a.kind) - skillPickerKindRank(b.kind),
+          (a, b) =>
+            Number(!!b.roleSkill) - Number(!!a.roleSkill) ||
+            skillPickerKindRank(a.kind) - skillPickerKindRank(b.kind),
         ),
     [skills],
   );
@@ -128,6 +130,7 @@ export default function SkillPickerPopover({
       }}
       renderItem={(skill) => {
         const label = skillDisplayName(skill);
+        const description = skill.description?.replace(label + " · ", "");
         const active = activeSet.has(skill.slug.toLowerCase());
         return (
           <button
@@ -146,10 +149,8 @@ export default function SkillPickerPopover({
             <SkillAvatar skill={skill} />
             <span className={pickerStyles.itemText}>
               <span className={pickerStyles.itemName}>{label}</span>
-              {skill.description ? (
-                <span className={pickerStyles.itemDesc}>
-                  {skill.description}
-                </span>
+              {description ? (
+                <span className={pickerStyles.itemDesc}>{description}</span>
               ) : null}
             </span>
             {active ? (

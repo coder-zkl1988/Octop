@@ -33,6 +33,7 @@ function formatTokenK(n: number): string {
 
 interface ContextWindowRingProps {
   usedTokens: number | null;
+  alwaysVisible?: boolean;
   /** No provider usage_metadata — ring/breakdown are local estimates. */
   usageEstimated?: boolean;
   maxTokens: number;
@@ -46,6 +47,7 @@ interface ContextWindowRingProps {
 
 export default function ContextWindowRing({
   usedTokens,
+  alwaysVisible = false,
   usageEstimated = false,
   maxTokens,
   agentId,
@@ -161,7 +163,7 @@ export default function ContextWindowRing({
     const usedPercent = contextUsedPercent(ringUsed, ringMax);
     const r = 13;
     const circ = 2 * Math.PI * r;
-    let color = "var(--fn-color-success, #22c55e)";
+    let color = "var(--fn-text-tertiary)";
     if (usedRatio >= 0.8) {
       color = "var(--fn-color-danger, #ef4444)";
     } else if (usedRatio >= 0.5) {
@@ -210,6 +212,8 @@ export default function ContextWindowRing({
   const savedTokens =
     decisionSaved > 0 ? decisionSaved : breakdown?.decision_saved ?? 0;
 
+  const emptyChat =
+    alwaysVisible && !displayUsed && (!threadId || isPendingThread(threadId));
   const popoverContent = (
     <div className={styles.contextUsagePanel}>
       <div className={styles.contextUsageTitle}>
@@ -219,11 +223,13 @@ export default function ContextWindowRing({
         {t("chat.contextWindow.breakdownPercent", { percent: displayPct })}
       </div>
       <div className={styles.contextUsageHint}>
-        {usageEstimated
+        {emptyChat
+          ? t("chat.composerEmptyUsage")
+          : usageEstimated
           ? t("chat.contextWindow.estimateHint")
           : t("chat.contextWindow.breakdownHint")}
       </div>
-      {loading ? (
+      {emptyChat ? null : loading ? (
         <div className={styles.contextUsageLoading}>
           <Spin size="small" />
         </div>
@@ -303,6 +309,15 @@ export default function ContextWindowRing({
     </div>
   );
 
+  if (!alwaysVisible && ringUsed === 0 && !threadId) return null;
+  const ringClass = [
+    styles.contextRingBtn,
+    usedPct < 50
+      ? styles.contextQuiet
+      : usedPct >= 80
+      ? styles.contextHigh
+      : "",
+  ].join(" ");
   const ringInner = (
     <>
       <svg className={styles.contextRingSvg} viewBox="0 0 32 32" aria-hidden>
@@ -328,13 +343,15 @@ export default function ContextWindowRing({
           transform="rotate(-90 16 16)"
         />
       </svg>
-      <span className={styles.contextRingLabel}>{usedPct}</span>
+      {(alwaysVisible || usedPct >= 50) && (
+        <span className={styles.contextRingLabel}>{usedPct}%</span>
+      )}
     </>
   );
 
   const ring = (
     <div
-      className={styles.contextRingBtn}
+      className={ringClass}
       role="progressbar"
       aria-valuenow={usedPct}
       aria-valuemin={0}
@@ -345,7 +362,7 @@ export default function ContextWindowRing({
     </div>
   );
 
-  if (!agentId || !threadId) {
+  if (!alwaysVisible && (!agentId || !threadId)) {
     return ring;
   }
 
@@ -354,7 +371,7 @@ export default function ContextWindowRing({
       <>
         <button
           type="button"
-          className={styles.contextRingBtn}
+          className={ringClass}
           onClick={() => handleOpenChange(true)}
           aria-label={tooltip}
         >
@@ -389,7 +406,15 @@ export default function ContextWindowRing({
       placement="topRight"
       overlayClassName={styles.contextUsagePopover}
     >
-      {ring}
+      <button
+        type="button"
+        className={ringClass}
+        title={tooltip}
+        aria-label={tooltip}
+        aria-expanded={open}
+      >
+        {ringInner}
+      </button>
     </Popover>
   );
 }

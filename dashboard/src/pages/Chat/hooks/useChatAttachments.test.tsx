@@ -202,3 +202,39 @@ describe("useChatAttachments drop", () => {
     vi.unstubAllGlobals();
   });
 });
+
+it("keeps sending blocked until all overlapping batches settle and ignores results for replaced drafts", async () => {
+  const { result } = renderHook(() => useChatAttachments("agent-1"));
+  const file = new File(["test"], "report.txt", { type: "text/plain" });
+  let resolve!: (data: Awaited<ReturnType<typeof uploadFile>>) => void;
+  vi.mocked(uploadFile).mockImplementationOnce(
+    () =>
+      new Promise((finish) => {
+        resolve = finish;
+      }),
+  );
+  const data = {
+    filename: "report.txt",
+    path: "inbound/report.txt",
+    media_type: "text/plain",
+    url: "",
+    workspace_path: "inbound/report.txt",
+    access_url: "/files/report.txt",
+  };
+  vi.mocked(uploadFile).mockResolvedValueOnce(data);
+  let pending!: Promise<void>;
+  act(() => {
+    pending = result.current.processFiles([file]);
+  });
+  await act(async () => result.current.processFiles([file]));
+  expect(result.current.uploading).toBe(true);
+  expect(result.current.uploadProgress).toMatchObject({ done: 1, total: 2 });
+  expect(result.current.attachments).toHaveLength(1);
+  act(() => result.current.clearAttachments());
+  await act(async () => {
+    resolve(data);
+    await pending;
+  });
+  expect(result.current.attachments).toHaveLength(0);
+  expect(result.current.uploading).toBe(false);
+});

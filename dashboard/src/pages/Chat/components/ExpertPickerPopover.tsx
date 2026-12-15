@@ -63,7 +63,8 @@ export default function ExpertPickerPopover({
   const filterFn = useCallback(
     (agent: ChatAgentOption, query: string) =>
       agent.name.toLowerCase().includes(query) ||
-      agent.agent_id.toLowerCase().includes(query),
+      agent.agent_id.toLowerCase().includes(query) ||
+      Boolean(agent.description?.toLowerCase().includes(query)),
     [],
   );
 
@@ -81,7 +82,7 @@ export default function ExpertPickerPopover({
           ? t("chat.expertPickerHiddenEmpty")
           : t("chat.expertPickerEmpty")
       }
-      width="compact"
+      width="wide"
       getGroupKey={
         showGroups
           ? (agent) =>
@@ -168,7 +169,17 @@ export default function ExpertPickerPopover({
                 {...incomingShareProps(agent)}
               />
               <span className={styles.expertPickerItemText}>
-                <span className={pickerStyles.itemName}>{agent.name}</span>
+                <span className={styles.expertDetails}>
+                  <span className={pickerStyles.itemName}>{agent.name}</span>
+                  {agent.description && (
+                    <span
+                      className={styles.expertSummary}
+                      title={agent.description}
+                    >
+                      {agent.description}
+                    </span>
+                  )}
+                </span>
                 <SharedResourceBadge
                   shared={agent.is_shared}
                   owned={agent.is_owner !== false}

@@ -3,10 +3,8 @@ import { theme as antdTheme, type ThemeConfig } from "antd";
 /**
  * Ant Design theme for the iSpace look (Tabby enterprise desktop).
  *
- * Values mirror ispace-tokens.css so antd's own CSS-in-JS (focus rings,
- * selected options, hover fills…) agrees with the skin overrides in
- * ispace-skin.css. Primary = near-black accent; brand orange is reserved
- * for focus / CTA (`is-cta`).
+ * Match ispace-tokens.css and the enterprise overrides in
+ * tabby-enterprise-shell.css for controls rendered through portals.
  */
 
 const FONT_SANS =
@@ -68,26 +66,64 @@ const DARK: typeof LIGHT = {
   tooltip: "#403c39",
 };
 
+const ENTERPRISE_LIGHT: typeof LIGHT = {
+  ...LIGHT,
+  canvas: "#ffffff",
+  surface2: "#f4f0fc",
+  surface3: "#eae2fa",
+  heading: "#161329",
+  text: "#211d39",
+  textSecondary: "#514b69",
+  textTertiary: "#6a647f",
+  placeholder: "#736c86",
+  accent: "#6d35df",
+  accentHover: "#5925c6",
+  accentSubtle: "rgba(112, 51, 219, 0.075)",
+  border: "rgba(75, 47, 131, 0.14)",
+  borderSubtle: "rgba(79, 43, 151, 0.09)",
+  borderHover: "#c9b6ee",
+  link: "#5925c6",
+  tooltip: "#211d39",
+};
+
+const ENTERPRISE_DARK: typeof LIGHT = {
+  ...DARK,
+  canvas: "#191622",
+  surface1: "#242031",
+  surface2: "#302a41",
+  surface3: "#403754",
+  heading: "#faf8ff",
+  text: "#f0ecfb",
+  textSecondary: "#c3bdd3",
+  textTertiary: "#aaa1bf",
+  placeholder: "#a69dba",
+  accent: "#cbb4ff",
+  accentHover: "#e2d4ff",
+  accentFg: "#241735",
+  accentSubtle: "rgba(184, 146, 255, 0.14)",
+  link: "#cbb4ff",
+  tooltip: "#403754",
+};
+
 export function ispaceAntdTheme(
   isDark: boolean,
   isMobile: boolean,
   enterpriseShell = false,
 ): ThemeConfig {
-  const base = isDark ? DARK : LIGHT;
-  const c =
-    enterpriseShell && !isDark
-      ? {
-          ...base,
-          canvas: "#ffffff",
-          surface2: "#f4f2ec",
-          surface3: "#e8e5dc",
-        }
-      : base;
+  const c = enterpriseShell
+    ? isDark
+      ? ENTERPRISE_DARK
+      : ENTERPRISE_LIGHT
+    : isDark
+    ? DARK
+    : LIGHT;
   const switchColor = enterpriseShell ? SWITCH_EMERALD : SWITCH_BLUE;
   const fieldTokens = {
-    activeBorderColor: FOCUS_ORANGE,
+    activeBorderColor: enterpriseShell ? c.accent : FOCUS_ORANGE,
     hoverBorderColor: c.borderHover,
-    activeShadow: FOCUS_SHADOW,
+    activeShadow: enterpriseShell
+      ? `0 0 0 2px ${c.accentSubtle}`
+      : FOCUS_SHADOW,
   };
   return {
     algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
