@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from octop_harness.plugins.registry import PluginRegistry
 
 from octop.config import OctopConfig, load_config
+from octop.infra.agents.experts.agency import agency_templates
 from octop.infra.agents.experts.catalog import ExpertCatalog, default_library_root
 from octop.infra.agents.manager import AgentManager
 from octop.infra.agents.plugins.manager import PluginManager
@@ -455,13 +456,14 @@ class OctopServer:
         config = ensure_mobile_capabilities_probed(self.paths.config)
         self.config = config
 
+        self.subagent_catalog = SubagentCatalog(default_package_root())
+        self.subagent_catalog.refresh()
         self.expert_catalog = ExpertCatalog(
             default_library_root(),
             extra_roots=[self.paths.expert_market_dir],
+            templates=agency_templates(self.subagent_catalog),
         )
         self.expert_catalog.refresh()
-        self.subagent_catalog = SubagentCatalog(default_package_root())
-        self.subagent_catalog.refresh()
 
         self.plugin_manager = PluginManager(
             plugins_dir=self.paths.plugins_dir,

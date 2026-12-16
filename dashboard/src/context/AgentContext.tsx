@@ -31,6 +31,8 @@ import {
 export interface OctopAgent extends AgentRuntimeApiFields {
   /** Surrogate integer primary key from the database. */
   id: number;
+  /** Unix seconds, available for local agents owned by this user. */
+  created_at?: number;
   /** Public agent id used in API paths and ``X-Octop-Agent-Id``. */
   agent_id: string;
   /** Owning user id (present on list responses). */
@@ -200,6 +202,7 @@ export function agentsSnapshotEqual(
       const b = next[i];
       return (
         a.agent_id === b.agent_id &&
+        a.created_at === b.created_at &&
         a.state === b.state &&
         a.unread_count === b.unread_count &&
         a.last_active === b.last_active &&

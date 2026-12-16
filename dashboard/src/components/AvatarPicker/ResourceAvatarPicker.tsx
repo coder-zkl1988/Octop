@@ -20,6 +20,7 @@ export function ResourceAvatarPicker({
   compact = false,
   renderPreview,
   renderPreset,
+  presetToolbar,
   onPick,
   onSelectPreset,
   onRemove,
@@ -40,6 +41,7 @@ export function ResourceAvatarPicker({
     hasPhoto: boolean;
   }) => ReactNode;
   /** Optional custom tile content for the sample-icon grid. */
+  presetToolbar?: ReactNode;
   renderPreset?: (args: {
     preset: AvatarPreset;
     index: number;
@@ -158,9 +160,13 @@ export function ResourceAvatarPicker({
               {t("adminUsers.avatarSamples")}
             </div>
           )}
+          {presetToolbar && (!compact || presetsOpen) ? presetToolbar : null}
           <div
             id={presetGridId}
-            className={styles.presetGrid}
+            className={cx(
+              styles.presetGrid,
+              presetToolbar && styles.scrollablePresets,
+            )}
             style={compact && !presetsOpen ? { display: "none" } : undefined}
           >
             {presets.map((preset, index) => {
@@ -212,7 +218,7 @@ export function ResourceAvatarPicker({
                   {renderPreset ? (
                     renderPreset({ preset, index, selected })
                   ) : portrait ? (
-                    <img src={preset.src} alt="" />
+                    <img src={preset.src} alt="" loading="lazy" />
                   ) : PresetIcon ? (
                     <PresetIcon size={plain ? 22 : 18} />
                   ) : null}

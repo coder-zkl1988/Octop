@@ -1231,7 +1231,11 @@ class AgentManager:
                     await self._abort_incomplete_create(agent_id)
                     raise
             elif spec.template_name:
-                await self._seed_expert_template(row, spec.template_name)
+                try:
+                    await self._seed_expert_template(row, spec.template_name)
+                except Exception:
+                    await self._abort_incomplete_create(agent_id)
+                    raise
             if workspace_initializer is not None:
                 try:
                     workspace = self._backend_workspace_for_row(row)
@@ -5240,11 +5244,20 @@ class AgentManager:
                 return
         else:
             workspace = self._backend_workspace_for_row(row)
+        locale = resolve_user_locale(user_repo=self._repos.user_repo, user_id=row.user_id or 0)
+        if expert.render_files is not None:
+            files = expert.render_files(locale)
+            await workspace.aupload_many(
+                [(path, content.encode("utf-8")) for path, content in files.items()]
+            )
+            return
         try:
             count = await seed_expert_directory(
                 expert_dir=expert_dir,
                 workspace=workspace,
                 seed_paths=expert.files,
+                profile=expert.summary.skill_profile,
+                locale=locale,
             )
         except Exception as exc:
             logger.warning(
@@ -6191,5 +6204,9 @@ class AgentManager:
         if "todos_enabled" in _HARNESS_AGENT_CONFIG_FIELDS:
             updates["todos_enabled"] = False
         if "system_prompt" in _HARNESS_AGENT_CONFIG_FIELDS:
-            updates["system_prompt"] = host_system_prompt(row, self._repos.user_repo)
+            updates["system_prompt"] = host_system_prompt(
+                row,
+                self._repos.user_repo,
+                members=(self.get_row(mid) for mid in updates.get("team_peers", ())),
+            )
         return replace(cfg, **updates) if updates else cfg

@@ -1,4 +1,6 @@
 # Expert template library
 
-The install tree keeps only the blank `default` template (`AGENTS.md` plus
-`manifest.json`). Other templates are installed from the expert market.
+This tree contains the blank `default` scaffold and the bundled operations
+templates. Reviewed [Agency roles](../../../../../../docs/agency-experts.md)
+are composed from the subagent library when the catalog is loaded. Market
+downloads are cached separately and never replace bundled templates.

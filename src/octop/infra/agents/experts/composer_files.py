@@ -5,12 +5,16 @@ from __future__ import annotations
 import contextlib
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from octop.infra.agents.experts.extensions import download_extension, write_extension
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.skills.skill_packages import validate_skill_slug
+
+if TYPE_CHECKING:
+    from octop.infra.agents.experts.catalog import Expert
 
 logger = logging.getLogger(__name__)
 
@@ -31,11 +35,17 @@ class ComposerHubSkillPick:
 
 @dataclass
 class ComposerApplyReport:
+    installed_extensions: list[str] = field(default_factory=list)
+    extension_errors: list[str] = field(default_factory=list)
     hub_skill_errors: list[str] = field(default_factory=list)
     copy_skill_errors: list[str] = field(default_factory=list)
 
     def as_api_fields(self) -> dict[str, list[str]]:
         out: dict[str, list[str]] = {}
+        if self.installed_extensions:
+            out["installed_extensions"] = self.installed_extensions
+        if self.extension_errors:
+            out["extension_errors"] = self.extension_errors
         if self.hub_skill_errors:
             out["hub_skill_errors"] = list(self.hub_skill_errors)
         if self.copy_skill_errors:
@@ -284,3 +294,55 @@ async def apply_composer_workspace_patch(
             )
             report.hub_skill_errors.append(pick.skill_name)
     return report
+
+
+async def prepare_expert_initializer(
+    expert: Expert,
+    *,
+    install_extension: bool,
+    report: ComposerApplyReport,
+    patch: ComposerWorkspacePatch | None = None,
+    copies: tuple[tuple[str, Any], ...] = (),
+    quick_prompts: list[dict[str, Any]] | None = None,
+) -> Callable[[Any, Any], Awaitable[None]] | None:
+    """Fetch outside the registry create lock. Explicit composer choices take precedence."""
+    from octop.infra.agents.experts.catalog import apply_workspace_quick_prompts  # noqa: PLC0415
+
+    patch = patch or ComposerWorkspacePatch()
+    profile = expert.summary.skill_profile
+    ref = profile.extension if install_extension and profile else None
+    package = None
+    if ref:
+        prefix = f"skills/{ref.name}/"
+        reserved = {
+            *expert.summary.skill_slugs,
+            *(pick.skill_name for pick in patch.hub_skills),
+            *(slug for slug, _ in copies),
+        }
+        edited = [*patch.omit_files, *(path for path, _ in patch.file_overrides)]
+        if ref.name not in reserved and not any(
+            path.startswith(prefix) or path == prefix[:-1] for path in edited
+        ):
+            try:
+                package = await download_extension(ref)
+            except Exception:
+                logger.warning("Could not fetch expert extension %s", ref.name, exc_info=True)
+                report.extension_errors.append(ref.name)
+
+    if package is None and patch.is_empty() and not copies and quick_prompts is None:
+        return None
+
+    async def apply(_row: Any, workspace: Any) -> None:
+        if not patch.is_empty() or copies:
+            await apply_composer_workspace_patch(workspace, patch, copies=copies, report=report)
+        if quick_prompts is not None:
+            await apply_workspace_quick_prompts(workspace, quick_prompts)
+        if package is not None:
+            try:
+                if await write_extension(workspace, package):
+                    report.installed_extensions.append(package.slug)
+            except Exception:
+                logger.warning("Could not install expert extension %s", package.slug, exc_info=True)
+                report.extension_errors.append(package.slug)
+
+    return apply

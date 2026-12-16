@@ -12,6 +12,7 @@ from octop.cli.support.db import (
     open_cli_services,
     resolve_username,
 )
+from octop.infra.agents.experts.agency import agency_templates
 from octop.infra.agents.experts.catalog import ExpertCatalog, default_library_root
 from octop.infra.agents.providers.model_flags import is_local_runtime_provider
 from octop.infra.agents.providers.references import (
@@ -370,7 +371,7 @@ def delete_agent_offline(agent_id: str, *, home: Path | None = None) -> None:
 
 
 def list_experts_offline() -> list[dict[str, Any]]:
-    catalog = ExpertCatalog(default_library_root())
+    catalog = ExpertCatalog(default_library_root(), templates=agency_templates())
     catalog.refresh()
     out: list[dict[str, Any]] = []
     for summary in catalog.list_summaries():

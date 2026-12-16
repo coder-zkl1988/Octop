@@ -515,7 +515,7 @@ export default function TeamDrawer({
             <ResourceAvatarPicker
               compact
               imageUrl={imageUrl}
-              presetId={presetId === "team-1" ? null : presetId}
+              presetId={presetId === "team-2" ? "team-rednote" : presetId}
               presets={TEAM_AVATAR_PRESETS}
               disabled={submitting || avatarBusy}
               onPick={(file) => {

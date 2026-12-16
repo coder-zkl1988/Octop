@@ -1159,6 +1159,124 @@
     "emptyGuideStepTemplateDetail": "也可从「专家市场」选模板创建，开箱即用。",
     "myTeams": "我的团队",
     "teams": {
+      "search": "搜索团队或成员",
+      "rednoteAccess": {
+        "title": "小红薯运营工作台",
+        "action": "打开工作台",
+        "apps": "查看应用",
+        "loading": "正在核对插件和授权…",
+        "offline": "未启用插件，可先组建团队做离线规划。",
+        "unknown": "暂时无法核对授权，团队可先做离线规划。",
+        "read": "当前仅可查看历史，不能启动新任务。",
+        "locked": "尚未授权，可先做离线规划。",
+        "unassigned": "需管理员分配插件能力，可先做离线规划。",
+        "write": "已授权 {{features}}。发布和敏感操作需在工作台确认。",
+        "ops": "账号运营",
+        "takeover": "老号接管",
+        "content": "内容",
+        "publish": "发布",
+        "comment": "评论",
+        "analytics": "复盘"
+      },
+      "presetTitle": "系统推荐团队",
+      "presetGuide": "选择一个团队，先查看成员和分工。已有专家可直接复用。",
+      "preview": "查看成员",
+      "addPreset": "组建团队",
+      "newMember": "新增",
+      "reuse": "复用",
+      "notRunning": "未运行",
+      "unavailable": "模板不可用",
+      "prepareMembers": "复用 {{reuse}} 位，新增 {{create}} 位。新成员和团队仅自己可用。",
+      "creatingMember": "正在准备 {{name}}（{{current}}/{{total}}）",
+      "added": "团队「{{name}}」已创建",
+      "presetError": "组建未完成。已创建的专家会保留，重试时可复用。",
+      "alreadyCreated": "已组建",
+      "openTeam": "进入对话",
+      "teamNameTaken": "同名专家或团队已存在，请修改名称。",
+      "missingPortal": "部分成员需要从专家市场获取，联网后可用。",
+      "waiting": "加载成员中",
+      "retryCatalog": "重新加载",
+      "membersCount": "{{count}} 位成员",
+      "customTeam": "自定义团队",
+      "stoppedHint": "未运行的成员需在「我的专家」中启动才能接收任务。",
+      "showTemplates": "展开推荐",
+      "hideTemplates": "收起推荐",
+      "sourceMarket": "市场",
+      "reuseHint": "不会修改已有专家的技能、模型或权限。",
+      "presets": {
+        "product": {
+          "name": "产品从 0 到 1",
+          "description": "从用户访谈提炼需求，排定首版范围，产出界面方案和验收清单。"
+        },
+        "rednote": {
+          "name": "小红书运营",
+          "description": "联动小红薯工作台，跟进新号冷启动、老号诊断、笔记排期、评论线索和复盘。",
+          "duties": {
+            "agency-marketing-xiaohongshu-operator": "运营统筹与工作台对接",
+            "agency-marketing-content-creator": "选题、母版与差异化笔记",
+            "agency-design-image-prompt-engineer": "素材归属、封面与参考图",
+            "agency-design-brand-guardian": "品牌、授权与发布前核对",
+            "agency-support-support-responder": "评论分流、回复草稿与线索",
+            "agency-engineering-data-visualization-engineer": "24 小时、3 天、7 天复盘"
+          }
+        },
+        "software": {
+          "name": "全栈研发",
+          "description": "拆解技术方案，协同前后端实现，并用独立验收证据检查交付质量。"
+        },
+        "insights": {
+          "name": "经营数据分析",
+          "description": "整理原始业务数据，核对关键指标，并把异常和改善机会写成管理层简报。"
+        },
+        "knowledge": {
+          "name": "AI 知识库建设",
+          "description": "从文档整理到知识建模、检索和回答评测，定位知识库漏答与误答。"
+        },
+        "studio": {
+          "name": "短视频制作",
+          "description": "把卖点改成脚本和分镜，给出镜头提示词与平台发布建议。"
+        },
+        "brand": {
+          "name": "品牌与视觉设计",
+          "description": "统一品牌语言、视觉叙事和界面规范，交付可供设计和开发复用的要点。"
+        },
+        "commerce": {
+          "name": "电商上新",
+          "description": "把选品、定价、商品文案和直播讲解串成一份新品试销方案。"
+        },
+        "founders": {
+          "name": "创业经营决策",
+          "description": "从市场、产品、技术和财务四个角度评估方向，给出投入优先级与停止条件。"
+        },
+        "growth": {
+          "name": "多平台增长",
+          "description": "围绕同一活动分别规划微信、抖音和 B 站内容，再设计跨渠道归因复盘。"
+        },
+        "reliability": {
+          "name": "服务稳定性保障",
+          "description": "结合运行指标、数据库状态和发布记录，整理故障时间线、影响面和恢复检查项。"
+        },
+        "research": {
+          "name": "研究与证据综述",
+          "description": "检索论文，比较证据强弱和分析口径，汇总有出处的结论与待验证问题。"
+        },
+        "finance": {
+          "name": "财务预算与复盘",
+          "description": "核对账目和票据，分析预算差异，用多种情景预测现金需求。"
+        },
+        "career": {
+          "name": "求职与面试准备",
+          "description": "对照目标岗位优化简历，整理项目证据，安排模拟面试和能力提升计划。"
+        },
+        "health": {
+          "name": "医疗内容审校",
+          "description": "对照证据核查健康内容，标记宣传风险和隐私问题，整理待专业人员复核的草稿。"
+        },
+        "supply": {
+          "name": "采购与供应链",
+          "description": "从供应商评估到库存预测和物流排期，比较总成本并制定备选方案。"
+        }
+      },
       "betaBadge": "Beta",
       "create": "创建团队",
       "createTitle": "创建专家团队",
@@ -1204,8 +1322,67 @@
     "marketSceneNext": "向右滚动",
     "sceneAll": "全部",
     "sceneFeatured": "精选",
-    "featuredHint": "接入专家市场之前，随 Tabby 一起提供的专家模板",
+    "assistingSkills": "默认辅助技能包含{{names}}，可在技能设置中调整。",
+    "sourceLocal": "内置",
+    "sourceMarket": "在线市场",
+    "sourceLabel": "模板来源",
+    "portalOffline": "在线市场暂时不可用，仍可使用内置专家。",
+    "templatesOffline": "内置专家加载失败，当前仅显示在线市场。",
+    "showMore": "加载更多（剩余 {{remaining}} 位）",
+    "localSkillSet": "随专家安装的技能",
+    "skillMatch": {
+      "mirror": "企业镜像",
+      "packaged": "市场包自带 {{count}} 项，创建后可在技能页管理",
+      "optional": "按需启用",
+      "createHint": "默认推荐{{names}}。勾选后同时启用所选内置技能，实际运行仍需相应依赖。",
+      "default": "默认推荐",
+      "access": "需配置或授权",
+      "reference": "岗位扩展技能",
+      "downloadHint": "创建时下载并校验，可取消勾选。",
+      "install": "随专家安装",
+      "installHint": "只下载该技能和配套文件。下载失败仍会创建专家，可在「技能」页补装。",
+      "noAccess": "当前账号没有技能安装权限，仍可创建专家。",
+      "partial": "以下扩展未安装，可在对应专家的「技能」页补装。{{names}}",
+      "fallback": "GitHub 备用源",
+      "teamInstall": "为 {{count}} 位新成员下载上列扩展技能",
+      "retry": "安装扩展技能",
+      "retryFailed": "安装未完成，请检查网络和来源版本后重试。",
+      "ready": "扩展技能已安装",
+      "xhs": "小红薯运营插件",
+      "more": "另含 {{count}} 项随包技能"
+    },
+    "skillNames": {
+      "office-documents": "Office 文档",
+      "skill-creator": "技能编写",
+      "manim-video": "数学动画",
+      "fastmcp": "MCP 开发",
+      "docker-management": "Docker 管理",
+      "watchers": "任务监测",
+      "llm-wiki": "知识库整理",
+      "ocr-and-documents": "文档识别",
+      "plan": "任务规划",
+      "powerpoint": "演示文稿",
+      "excalidraw": "草图绘制",
+      "systematic-debugging": "系统化调试",
+      "jupyter-live-kernel": "Jupyter 数据分析",
+      "architecture-diagram": "架构图",
+      "nano-pdf": "PDF 编辑"
+    },
+    "featuredHint": "推荐的内置和市场专家",
     "scenes": {
+      "ai": "AI 与模型",
+      "company": "公司经营",
+      "data": "数据",
+      "game-development": "游戏与空间计算",
+      "gis": "地理信息",
+      "hardware": "硬件与工业",
+      "infrastructure": "基础设施",
+      "product": "产品与项目",
+      "sales": "销售",
+      "security": "安全治理",
+      "specialized": "专项服务",
+      "supply-chain": "供应链",
+      "testing": "测试",
       "academic": "学术",
       "content-creation": "内容创作",
       "design": "设计",
@@ -1438,6 +1615,22 @@
     "teamTemplateFilesSummary": "查看团队模板文件",
     "teamFilesSummary": "查看模板文件与存储配置",
     "runtimeSettingsSummary": "模型参数、工具调用、重试与上下文压缩",
+    "catExpressions": {
+      "featured": "常用",
+      "original": "职业原图",
+      "label": "按表情选头像",
+      "happy": "开怀",
+      "wink": "眨眼",
+      "playful": "俏皮",
+      "sweet": "温柔",
+      "surprise": "惊讶",
+      "curious": "思考",
+      "focus": "专注",
+      "proud": "得意",
+      "grumpy": "气鼓鼓",
+      "sleepy": "犯困",
+      "pleading": "委屈"
+    },
     "avatarChoosePreset": "选择预设",
     "advancedOptions": "运行参数",
     "temperature": "温度 (temperature)",
@@ -1587,6 +1780,9 @@
     "editorSource": "源码",
     "newBodyTemplate": "# 我的子智能体\n\n请说明这个子智能体的角色、风格，以及它应如何协助。父专家在委派任务时会读取这段 Markdown。\n",
     "divisions": {
+      "company": "公司经营",
+      "healthcare": "医疗健康",
+      "research": "研究综合",
       "academic": "学术",
       "design": "设计",
       "engineering": "工程",

@@ -1,0 +1,66 @@
+{
+  "academic-gaokao-expert": ["gaokao-college-advisor", "高考志愿填报顾问"],
+  "academic-statistical-analysis": ["academic-statistician", "统计学家"],
+  "agency-engineering-frontend-developer": ["前端开发者"],
+  "agency-engineering-prompt-engineer": [
+    "prompt-engineer",
+    "提示词工程师",
+    "Prompt 工程师"
+  ],
+  "agency-hr-recruiter": [
+    "recruitment-specialist",
+    "人才获取专家",
+    "support-recruitment-specialist",
+    "招聘运营专家",
+    "招聘专家（HR 全流程）"
+  ],
+  "agency-marketing-bilibili-strategist": [
+    "marketing-bilibili-content-strategist"
+  ],
+  "agency-marketing-china-ecommerce-operator": [
+    "marketing-ecommerce-operator",
+    "电商运营师"
+  ],
+  "agency-marketing-wechat-operator": [
+    "marketing-wechat-official-account",
+    "微信公众号管理"
+  ],
+  "agency-marketing-xiaohongshu-operator": [
+    "marketing-xiaohongshu-specialist",
+    "小红书专家",
+    "小红薯",
+    "REDnote"
+  ],
+  "agency-project-management-meeting-notes-specialist": ["会议纪要专家"],
+  "agency-specialized-chief-of-staff": ["Chief of Staff"],
+  "business-data-analysis": ["support-analytics-reporter", "数据分析师"],
+  "ecommerce-pricing-analysis": [
+    "specialized-pricing-optimizer",
+    "动态定价策略师"
+  ],
+  "education-training-program": [
+    "corporate-training-designer",
+    "企业培训课程设计师"
+  ],
+  "finance-investment-research": [
+    "finance-investment-researcher",
+    "投资研究员"
+  ],
+  "marketing-social-media-operation": [
+    "marketing-social-media-strategist",
+    "社交媒体策略师"
+  ],
+  "marketing-user-growth": ["marketing-growth-hacker", "增长黑客"],
+  "media-video-editing": [
+    "marketing-short-video-editing-coach",
+    "短视频剪辑指导师"
+  ],
+  "multi-agent-orchestrator": ["agents-orchestrator", "智能体编排者"],
+  "news-trend": ["marketing-daily-news-briefing", "新闻情报官"],
+  "ops-engineer": ["support-infrastructure-maintainer", "基础设施运维师"],
+  "tech-test-automation": [
+    "testing-test-automation-engineer",
+    "测试自动化工程师"
+  ],
+  "wechat-ops": ["marketing-multi-platform-publisher", "多平台发布编排官"]
+}

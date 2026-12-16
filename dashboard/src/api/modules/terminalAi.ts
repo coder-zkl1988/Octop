@@ -32,7 +32,7 @@ export const terminalAiApi = {
       `/agents/from-expert/${OPS_ENGINEER_EXPERT_ID}`,
       {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify({ install_extension: false }),
       },
     ),
 };

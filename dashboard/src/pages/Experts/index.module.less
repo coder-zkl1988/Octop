@@ -3352,3 +3352,107 @@
     opacity: 0.5;
   }
 }
+
+.skillSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--fn-text-secondary);
+
+  strong {
+    font-weight: 600;
+    color: var(--fn-text-primary);
+  }
+
+  .marketTagRow > * {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    margin: 0;
+  }
+}
+
+.localNotice {
+  display: flex;
+  align-items: center;
+  color: var(--fn-text-tertiary);
+  font-size: 13px;
+}
+
+.showMore {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 24px;
+}
+
+.expertTabs {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+
+  > button {
+    white-space: nowrap;
+    flex-shrink: 0;
+    @media (max-width: 480px) {
+      padding-inline: 8px;
+    }
+  }
+}
+
+.expertDetailBody {
+  max-height: calc(100dvh - 64px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.marketContainer .cardGrid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  .agentCard2Icon {
+    border-radius: 12px;
+  }
+}
+
+.portraitFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  button {
+    border-radius: 12px;
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+}
+
+.skillSummary summary {
+  cursor: pointer;
+  font-size: 12px;
+  & + div {
+    margin-top: 6px;
+  }
+}
+
+.skillMatch {
+  display: grid;
+  grid-template-columns: fit-content(36%) minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 2px 0 0;
+  line-height: 1.5;
+  dt {
+    color: var(--fn-text-tertiary);
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--fn-text-primary);
+  }
+  a {
+    color: var(--fn-color-brand);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  small {
+    display: block;
+    color: var(--fn-text-secondary);
+    font-size: 12px;
+  }
+}

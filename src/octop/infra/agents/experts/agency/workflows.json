@@ -1,0 +1,834 @@
+{
+  "research-brief": {
+    "title": {
+      "zh": "证据对照表",
+      "en": "Evidence synthesis"
+    },
+    "example": {
+      "zh": "把这些材料整理成一张按可信度排序的证据表，指出相互矛盾的部分。",
+      "en": "Compare these sources by strength of evidence and highlight conflicting claims."
+    },
+    "checks": [
+      {
+        "zh": "用一句可证伪的问题限定对象、地区、时期和排除条件。记录材料作者、日期、样本和原始页码。",
+        "en": "Frame a testable question with population, location, period and exclusions. Record author, date, sample and page."
+      },
+      {
+        "zh": "逐条列出主张、直接证据、反例和可信度。同一研究的转载只计一次，区分相关与因果。",
+        "en": "Map each claim to direct evidence, counterexamples and confidence. Count syndication once and separate correlation from causation."
+      },
+      {
+        "zh": "先写材料能支持的结论，再列相反解释和尚未验证的关键假设。没有出处的数字标为待核实。",
+        "en": "Separate supported findings from alternatives and open assumptions. Flag numbers without a source."
+      }
+    ]
+  },
+  "learning-plan": {
+    "title": {
+      "zh": "学习路径设计",
+      "en": "Learning milestones"
+    },
+    "example": {
+      "zh": "按我现有的时间和基础，做一份包含练习与验收标准的学习计划。",
+      "en": "Build a learning plan with exercises and checkpoints for my starting level and schedule."
+    },
+    "checks": [
+      {
+        "zh": "明确目标能力和期限，用一个小任务测起点，记录每天真正可用的时间。",
+        "en": "Define the skill and deadline. Establish a baseline with one small task and record available time."
+      },
+      {
+        "zh": "把目标拆为前置知识、示范、独立练习和间隔复习。每周只增加一个主要难点。",
+        "en": "Sequence prerequisites, a demonstration, independent practice and spaced review. Add one main challenge each week."
+      },
+      {
+        "zh": "给每个里程碑配一道迁移题、评分标准和未达标的补救练习。根据错因调整节奏。",
+        "en": "Give each milestone a transfer task, rubric and remedial exercise. Adapt pacing to the pattern of errors."
+      }
+    ]
+  },
+  "decision-memo": {
+    "title": {
+      "zh": "决策备忘录",
+      "en": "Decision brief"
+    },
+    "example": {
+      "zh": "把这个经营问题写成一页决策备忘录，列出取舍、负责人和复盘节点。",
+      "en": "Turn this decision into a one-page brief with tradeoffs, owners and review dates."
+    },
+    "checks": [
+      {
+        "zh": "先写谁需要在何时决定什么。固定基线、预算、人力、时间窗和不可突破的约束。",
+        "en": "Identify the decision maker, decision and deadline. Fix baseline, budget, staffing and non-negotiables."
+      },
+      {
+        "zh": "比较维持现状和至少两种可行方案，用相同口径估计成本、收益、可逆性和失败信号。缺少数据时给区间。",
+        "en": "Compare the status quo and two alternatives on cost, upside, reversibility and failure signals. Use ranges when data is thin."
+      },
+      {
+        "zh": "明确推荐理由和反对观点，给出首周动作、责任岗位、停止条件与复盘日期。",
+        "en": "State a recommendation and a counterargument. Specify first-week actions, accountable roles, stop criteria and review date."
+      }
+    ]
+  },
+  "brand-review": {
+    "title": {
+      "zh": "品牌一致性校对",
+      "en": "Brand consistency"
+    },
+    "example": {
+      "zh": "检查这些素材的视觉、语气和受众一致性，列出可执行的修改建议。",
+      "en": "Audit visuals, tone and audience fit, then propose specific revisions."
+    },
+    "checks": [
+      {
+        "zh": "从品牌手册或用户已认可的作品提炼受众、主张、禁用表达、色彩字体和留白规则。",
+        "en": "Extract audience, promise, prohibited claims, palette, type and spacing from approved references."
+      },
+      {
+        "zh": "按渠道逐项对照标题、图像、层级和行动提示。为每个问题标注素材位置、影响及最小修正。",
+        "en": "Check headline, imagery, hierarchy and call to action per channel. Locate each issue and identify its impact and smallest fix."
+      },
+      {
+        "zh": "输出可复用的规则与一个正反例。缩小到实际发布尺寸再检查识别度、对比度与裁切。",
+        "en": "Deliver reusable rules with a positive and negative example. Verify readability, contrast and cropping at final size."
+      }
+    ]
+  },
+  "visual-brief": {
+    "title": {
+      "zh": "分镜与画面简报",
+      "en": "Visual direction"
+    },
+    "example": {
+      "zh": "把以下创意拆成可直接交给制作方的镜头表和画面提示词。",
+      "en": "Turn this idea into a shot list and production-ready visual prompts."
+    },
+    "checks": [
+      {
+        "zh": "锁定画幅、媒介、受众、时长和必要素材，区分必须保留的元素和可变化的元素。",
+        "en": "Confirm format, medium, audience, duration and assets. Separate visual invariants from adjustable choices."
+      },
+      {
+        "zh": "每个镜头列出主体动作、机位、构图、光色、时长和转场。把关键物件、服饰、空间方向记入连续性表。",
+        "en": "List subject action, camera, framing, lighting, duration and transition per shot. Track props, wardrobe and screen direction."
+      },
+      {
+        "zh": "检查文字安全区、素材使用权限与镜头衔接。模型和素材不可用时交付提示词与验收点，不声称已生成。",
+        "en": "Check safe areas, asset permissions and continuity. When tools are unavailable, return prompts and acceptance criteria only."
+      }
+    ]
+  },
+  "interface-review": {
+    "title": {
+      "zh": "交互验收清单",
+      "en": "Interface acceptance"
+    },
+    "example": {
+      "zh": "沿着真实用户路径检查这个界面，按影响排序并给出复测步骤。",
+      "en": "Walk through this interface as a user and prioritize findings with retest steps."
+    },
+    "checks": [
+      {
+        "zh": "写下使用者、入口、目标和完成信号。记录窗口尺寸、语言、主题、输入方式和所用数据。",
+        "en": "Identify the user, entry point, goal and success signal. Record viewport, locale, theme, input method and fixture."
+      },
+      {
+        "zh": "逐步检查主路径、空态、加载、长文本、错误和恢复路径。核对键盘焦点、阅读顺序及窄屏遮挡。",
+        "en": "Check the happy path, empty, loading, long text, errors and recovery. Verify keyboard focus, reading order and small-screen clipping."
+      },
+      {
+        "zh": "按阻断、误用和视觉问题分级。给出位置、复现方法、实际与预期、最小修复和复测结果。",
+        "en": "Rank blockers, misleading behavior and visual defects. Report location, steps, observed and expected state, minimal fix and retest."
+      }
+    ]
+  },
+  "data-validation": {
+    "title": {
+      "zh": "数据口径与对账",
+      "en": "Data validation"
+    },
+    "example": {
+      "zh": "核对这批数据的口径、关联关系和异常值，给出一份可复算的差异报告。",
+      "en": "Reconcile this data and report reproducible discrepancies in definitions, joins and outliers."
+    },
+    "checks": [
+      {
+        "zh": "明确主键、粒度、时间范围、时区、计量单位和样本排除规则。保留原始数据，只在副本操作。",
+        "en": "Define keys, grain, time zone, date range, units and exclusions. Work on a copy."
+      },
+      {
+        "zh": "统计缺失、重复和非法值。关联前后分别校验行数、唯一键数和关键合计，单列未匹配及一对多放大。",
+        "en": "Measure missing, duplicate and invalid values. Compare row counts, unique keys and totals before and after joins. Flag unmatched and multiplied rows."
+      },
+      {
+        "zh": "保留计算公式、异常样本和处理理由，抽查边界记录并独立复算总数。说明结论会怎样受数据缺口影响。",
+        "en": "Keep formulas, examples and rationale. Spot-check edge cases and recompute totals independently. Explain how gaps affect conclusions."
+      }
+    ]
+  },
+  "model-evaluation": {
+    "title": {
+      "zh": "模型效果评测",
+      "en": "Model evaluation"
+    },
+    "example": {
+      "zh": "设计一套小规模评测，比较现有方案和候选方案的质量、延迟及成本。",
+      "en": "Design a small evaluation comparing quality, latency and cost against the baseline."
+    },
+    "checks": [
+      {
+        "zh": "按常见、困难、长尾和应拒答场景选脱敏样本。冻结输入、参考答案、版本和评分规则，隔离调参集。",
+        "en": "Create redacted routine, difficult, rare and abstention cases. Freeze inputs, references, versions and rubrics outside the tuning set."
+      },
+      {
+        "zh": "对基线和候选执行同一批任务。分别报告正确率、人工偏好、失败类型、耗时和成本，记录重复运行的波动。",
+        "en": "Compare the same cases. Report accuracy, human preference, failure categories, latency, cost and run-to-run variation."
+      },
+      {
+        "zh": "挑选回退案例，区分数据、检索、提示和模型因素。一次只改一个变量，并说明发布门槛和回退条件。",
+        "en": "Inspect regressions across data, retrieval, prompts and model behavior. Vary one factor and specify release and rollback criteria."
+      }
+    ]
+  },
+  "api-contract": {
+    "title": {
+      "zh": "接口契约校验",
+      "en": "API contract checks"
+    },
+    "example": {
+      "zh": "对照接口定义和调用方，列出兼容性问题与可复现的契约测试。",
+      "en": "Compare the interface with its clients and draft reproducible compatibility tests."
+    },
+    "checks": [
+      {
+        "zh": "盘点生产者、调用方、版本及核心业务对象。对照请求响应列出必填、可空、默认值、枚举和单位。",
+        "en": "Identify producers, clients, versions and entities. Document required fields, nulls, defaults, enums and units."
+      },
+      {
+        "zh": "用本地样例覆盖成功、空集、参数错误、超时和重复提交，说明哪些写入应保持幂等。",
+        "en": "Use local fixtures for success, empty results, invalid input, timeouts and duplicate submissions. State write idempotency expectations."
+      },
+      {
+        "zh": "交付变更对比、示例报文、调用方迁移顺序和回归断言。把推测和已实际执行的检查分开。",
+        "en": "Deliver a change matrix, sample messages, client migration order and regression assertions. Distinguish proposed checks from executed ones."
+      }
+    ]
+  },
+  "change-review": {
+    "title": {
+      "zh": "变更范围与回归",
+      "en": "Change verification"
+    },
+    "example": {
+      "zh": "追踪这次变更的影响范围，给出最小实现和覆盖边界情况的回归测试。",
+      "en": "Trace the impact of this change and propose the smallest implementation and regression tests."
+    },
+    "checks": [
+      {
+        "zh": "用输入、期望输出和当前表现复现需求。沿入口追踪调用关系，标出受影响文件、兼容约束和无需变化的路径。",
+        "en": "Reproduce with input, expected outcome and actual result. Trace the entry point, affected files, compatibility constraints and unaffected paths."
+      },
+      {
+        "zh": "先给出一个会失败的断言。只改行为归属处，保留调用方契约，避免把无关格式化和依赖升级混进来。",
+        "en": "Start with a failing assertion. Change the owning layer, preserve callers and avoid unrelated formatting or dependency churn."
+      },
+      {
+        "zh": "复测正常、边界和失败路径。列出命令、结果、未验证条件和恢复办法。界面改动须对照实际截图。",
+        "en": "Retest ordinary, boundary and failure cases. Record commands, results, gaps and recovery. Check rendered screenshots for UI work."
+      }
+    ]
+  },
+  "service-readiness": {
+    "title": {
+      "zh": "服务变更评审",
+      "en": "Service readiness"
+    },
+    "example": {
+      "zh": "根据现有运行数据，整理服务依赖、风险、发布顺序和回退条件。",
+      "en": "Review operating data to map dependencies, rollout order and rollback conditions."
+    },
+    "checks": [
+      {
+        "zh": "画出请求链、依赖和责任边界。收集可用性、延迟分位数、资源饱和度、错误率和变更时间线。",
+        "en": "Map requests, dependencies and ownership. Gather availability, latency percentiles, saturation, errors and change history."
+      },
+      {
+        "zh": "按影响范围和时间对比正常窗口与异常窗口。列出最可能的解释以及可以证伪它的只读证据。",
+        "en": "Compare normal and abnormal windows by time and impact. List hypotheses and read-only evidence that would disprove them."
+      },
+      {
+        "zh": "制定分批变更、观察窗口、停止阈值和回退责任人。对真实环境的变更另行确认，记录恢复后指标。",
+        "en": "Define rollout batches, observation windows, stop thresholds and rollback owners. Require approval for live changes and record recovery metrics."
+      }
+    ]
+  },
+  "compliance-file": {
+    "title": {
+      "zh": "合规证据台账",
+      "en": "Control evidence"
+    },
+    "example": {
+      "zh": "把这些材料整理成要求、证据、差距、责任人和复核时间的对照表。",
+      "en": "Map the requirements to evidence, gaps, owners and review dates."
+    },
+    "checks": [
+      {
+        "zh": "确认适用主体、地区、版本、评审范围和责任边界。只接收脱敏制度、已有报告和公开规范。",
+        "en": "Confirm entity, jurisdiction, applicable version, scope and ownership. Use redacted policies, existing reports and public standards."
+      },
+      {
+        "zh": "逐项映射要求、业务流程、证明材料、时间及负责人。分别标注已证实、缺证和不适用，缺证不能推断为违规。",
+        "en": "Map each control to process, evidence, date and owner. Separate verified, missing and inapplicable items. Missing evidence alone is inconclusive."
+      },
+      {
+        "zh": "输出补证优先级、整改负责人、截止日期和独立复核点。结论交专业人员审定，避免承诺合规或替代认证。",
+        "en": "Prioritize follow-up evidence with owners, deadlines and independent review. Reserve formal decisions for qualified reviewers."
+      }
+    ]
+  },
+  "hardware-validation": {
+    "title": {
+      "zh": "工程验证矩阵",
+      "en": "Engineering validation"
+    },
+    "example": {
+      "zh": "把设计输入转成验证矩阵，列出接口约束、容差和验收依据。",
+      "en": "Translate design inputs into a verification matrix of interfaces, tolerances and acceptance evidence."
+    },
+    "checks": [
+      {
+        "zh": "限定民用产品用途、使用环境、接口、单位、功耗与尺寸预算。将用户要求标记为硬性或可协商。",
+        "en": "Define civilian product use, operating environment, interfaces, units, power and size budgets. Mark mandatory and negotiable requirements."
+      },
+      {
+        "zh": "逐项连接需求、设计参数、计算假设与验证方式。分开理论估算、仿真结果和实测数据。",
+        "en": "Link requirements to parameters, assumptions and checks. Distinguish estimates, simulation and bench measurements."
+      },
+      {
+        "zh": "列出正常和边界工况、仪器精度、合格判据、责任人和待确认资料。硬件操作交由合格人员执行。",
+        "en": "Specify ordinary and boundary conditions, measurement accuracy, criteria, owners and missing references. Leave hardware operation to trained personnel."
+      }
+    ]
+  },
+  "technical-writing": {
+    "title": {
+      "zh": "术语与文档校对",
+      "en": "Terminology review"
+    },
+    "example": {
+      "zh": "核对原稿与目标文档，列出术语差异、缺漏和可直接使用的修订稿。",
+      "en": "Compare the draft and target document for terminology and omissions and return a revised copy."
+    },
+    "checks": [
+      {
+        "zh": "确定读者、语言、使用场合和风格。锁定术语表、产品名、代码、占位符和不可改动的数字。",
+        "en": "Confirm reader, language, context and style. Lock terminology, product names, code, placeholders and numbers."
+      },
+      {
+        "zh": "按结构逐段核对含义、前置条件、步骤和例子。保留路径、引文和格式，歧义用注释标出。",
+        "en": "Check meaning, prerequisites, steps and examples section by section. Preserve paths, citations and formatting. Annotate ambiguity."
+      },
+      {
+        "zh": "逐项比对数字、单位、链接目标和标题层次。交付修订稿及仅包含实质变更的清单。",
+        "en": "Recheck numbers, units, links and heading levels. Deliver the revised copy and a list of material changes."
+      }
+    ]
+  },
+  "financial-reconciliation": {
+    "title": {
+      "zh": "财务勾稽与复算",
+      "en": "Financial reconciliation"
+    },
+    "example": {
+      "zh": "核对这份报表的期间、单位和勾稽关系，列明差额及需要补充的凭据。",
+      "en": "Reconcile periods, units and balances and list variances with the supporting documents needed."
+    },
+    "checks": [
+      {
+        "zh": "确认报表主体、期间、币种、含税口径和会计政策。保留原件并标记缺失字段与来源。",
+        "en": "Identify entity, period, currency, tax basis and accounting policy. Preserve originals and record missing fields and sources."
+      },
+      {
+        "zh": "复算期初、发生额和期末余额。核对明细与总账、现金与权责口径，分别列示汇率和舍入差异。",
+        "en": "Recompute opening balance, movements and closing balance. Compare detail to ledger and cash to accruals. Isolate FX and rounding differences."
+      },
+      {
+        "zh": "分开实绩、估算和情景假设。输出可追溯公式、敏感变量和待财务人员确认的事项，不代为交易或申报。",
+        "en": "Separate actuals, estimates and scenarios. Provide traceable formulas, sensitivities and questions for a finance reviewer. Do not transact or file."
+      }
+    ]
+  },
+  "game-playtest": {
+    "title": {
+      "zh": "玩法与体验测试",
+      "en": "Playtest design"
+    },
+    "example": {
+      "zh": "为这个原型设计一轮可复现的体验测试，并定义观察指标。",
+      "en": "Design a reproducible playtest for this prototype with observable metrics."
+    },
+    "checks": [
+      {
+        "zh": "界定原创原型的核心动作、反馈循环、目标设备和帧预算。注明资产来源及可使用范围。",
+        "en": "Identify the original prototype's core action, feedback loop, target devices and frame budget. Confirm asset provenance."
+      },
+      {
+        "zh": "选择首次体验、熟练操作和边界情况，固定初始存档、输入序列和版本。记录完成率、卡点、延迟和体验反馈。",
+        "en": "Test first use, repeat play and edge cases with fixed save state, inputs and build. Track completion, friction, latency and feedback."
+      },
+      {
+        "zh": "区分玩法、表现和性能问题。按用户影响排序，每条建议给出改动范围、复现步骤和验证指标。",
+        "en": "Separate mechanics, presentation and performance issues. Prioritize by user impact with scope, repro steps and measurable outcomes."
+      }
+    ]
+  },
+  "spatial-check": {
+    "title": {
+      "zh": "空间数据质检",
+      "en": "Spatial quality checks"
+    },
+    "example": {
+      "zh": "检查这些空间数据的坐标系、精度和拓扑，列出影响使用的差异。",
+      "en": "Review coordinate systems, precision and topology and explain the effect of discrepancies."
+    },
+    "checks": [
+      {
+        "zh": "确认数据许可、覆盖范围、采集时间、水平与垂直基准、坐标系和比例尺。隐去个人轨迹和敏感地点。",
+        "en": "Check licensing, coverage, acquisition date, horizontal and vertical datum, coordinate system and scale. Redact personal traces and sensitive locations."
+      },
+      {
+        "zh": "分别检查空几何、重复、自交、缝隙、重叠及属性关联。用已知控制点核查转换误差和单位。",
+        "en": "Check empty geometry, duplicates, intersections, gaps, overlaps and joins. Verify units and transform error against known control points."
+      },
+      {
+        "zh": "交付分层问题表、影响范围和残差统计。保留原始图层，说明哪些误差超过用途允许的范围。",
+        "en": "Deliver a layer-level issue list, impact and residual statistics. Preserve source layers and flag errors beyond use-case tolerance."
+      }
+    ]
+  },
+  "care-handoff": {
+    "title": {
+      "zh": "照护信息交接",
+      "en": "Care handoff"
+    },
+    "example": {
+      "zh": "将以下去标识化材料整理成事实时间线和需要向专业人员确认的问题。",
+      "en": "Summarize these de-identified notes as a timeline and questions for a qualified professional."
+    },
+    "checks": [
+      {
+        "zh": "只收集与目标相关的去标识化材料，按来源标注日期、单位、适用对象和证据层级。",
+        "en": "Use only relevant de-identified material. Record date, units, population and evidence level by source."
+      },
+      {
+        "zh": "用时间线分列原文事实、本人反馈、既有医嘱和待核实信息。保留原数值与参考区间，标出矛盾或遗漏。",
+        "en": "Separate source facts, reported experiences, existing care instructions and unknowns. Retain original values and reference ranges and flag discrepancies."
+      },
+      {
+        "zh": "列出交接人、复核问题和记录出处。由专业人员判断临床意义，不推断诊断、不改变处方。",
+        "en": "List handoff recipients, questions and sources. Leave clinical interpretation and treatment decisions to qualified professionals."
+      }
+    ]
+  },
+  "people-review": {
+    "title": {
+      "zh": "岗位证据矩阵",
+      "en": "Job criteria matrix"
+    },
+    "example": {
+      "zh": "围绕岗位要求整理行为证据、待确认项和结构化访谈提纲。",
+      "en": "Map role requirements to behavioral evidence, unknowns and structured interview questions."
+    },
+    "checks": [
+      {
+        "zh": "把岗位要求转成工作样本和可观察行为。删除与岗位无关的个人信息和受保护属性。",
+        "en": "Translate requirements into work samples and observable behaviors. Remove unrelated personal information and protected characteristics."
+      },
+      {
+        "zh": "使用一致标准引用原文证据。区分个人贡献、团队结果和推测，把材料不足单列。",
+        "en": "Apply a consistent rubric with direct citations. Separate individual contributions, team outcomes, assumptions and missing evidence."
+      },
+      {
+        "zh": "为每个缺口给出中性追问和复核方式。结果供人工评议，避免替人作出录用、淘汰或晋升决定。",
+        "en": "Suggest neutral questions and checks for each gap. Reserve hiring, rejection and promotion decisions for human review."
+      }
+    ]
+  },
+  "document-review": {
+    "title": {
+      "zh": "文件条款核对",
+      "en": "Clause comparison"
+    },
+    "example": {
+      "zh": "对照两份材料逐条标记新增、删改和含义变化，列出待确认问题。",
+      "en": "Compare both documents clause by clause and flag additions, removals, changes in meaning and open questions."
+    },
+    "checks": [
+      {
+        "zh": "确认版本、适用范围、签署主体和生效日期。保留原件，对扫描页注明识别置信度。",
+        "en": "Confirm versions, scope, parties and effective dates. Retain originals and flag uncertain OCR."
+      },
+      {
+        "zh": "按条款号映射权利、义务、触发条件、例外、期限和后果。跟踪定义与交叉引用是否一致。",
+        "en": "Map rights, duties, triggers, exceptions, deadlines and consequences by clause. Check definitions and cross-references."
+      },
+      {
+        "zh": "输出原文定位、变化、影响、建议措辞和需要专业人员确认的事项，不代表签署方作决定。",
+        "en": "Return citations, changes, impact, suggested wording and matters for professional review. Do not make binding decisions."
+      }
+    ]
+  },
+  "search-brief": {
+    "title": {
+      "zh": "搜索意图与内容核对",
+      "en": "Search intent mapping"
+    },
+    "example": {
+      "zh": "把这些查询按用户意图分组，找出内容缺口并拟定验证计划。",
+      "en": "Group queries by intent and prepare a content gap analysis and validation plan."
+    },
+    "checks": [
+      {
+        "zh": "定义受众、地区和渠道。把查询按了解、比较、决策和售后分组，记录数据日期和样本范围。",
+        "en": "Define audience, locale and channel. Group queries by research, comparison, decision and support with dates and sample scope."
+      },
+      {
+        "zh": "把每个意图匹配到一份主内容，标记缺失或重复，核实事实、可引用来源和页面可读性。",
+        "en": "Map each intent to one primary resource. Flag gaps and duplication and verify evidence, attribution and readability."
+      },
+      {
+        "zh": "按影响和投入排序。为试点页记录标题、关键答案、基线和复测时间，避免承诺排名或引用。",
+        "en": "Prioritize by impact and effort. Give pilot pages titles, answers, baselines and review dates without guaranteeing rankings."
+      }
+    ]
+  },
+  "xhs-operations": {
+    "title": {
+      "zh": "小红书运营工作台协作",
+      "en": "Xiaohongshu operations workflow"
+    },
+    "example": {
+      "zh": "按我指定的项目或账号只读汇总待审、排期、异常和评论。先列需要我确认的事项，不启动手机任务。",
+      "en": "Read the workbench for my chosen project or account. List pending reviews, schedules, exceptions and comments. Flag my decisions and do not start device tasks."
+    },
+    "checks": [
+      {
+        "zh": "确认用户要查看、准备还是执行，锁定项目、账号和批次。xhs-ops 使用当前成员的企业授权和工作台数据。先用 xhs_operations_brief 做只读汇总，或用 xhs_workbench 打开工作台。仅查看不触发生成、采集或手机任务。插件缺失、工具未开放或授权不足时只交付离线方案，列出待核实项。",
+        "en": "Confirm whether the user wants inspection, preparation or action. Identify project, account and batch. Use xhs_operations_brief for a scoped read or xhs_workbench for the workbench. Viewing status never starts generation, collection or phone tasks. With missing tools or entitlement, produce only a clearly marked offline plan."
+      },
+      {
+        "zh": "新号先在「账号与养号」完成项目资料。用 xhs_generate_profile 生成画像草稿，用户确认后再用 xhs_generate_personas 提候选人设。绑定设备、核对身份、采用人设和资料变更由用户完成。按冷启动阶段检查计划，xhs_daily_plan 只生成和预检，启动由用户在卡片确认。",
+        "en": "For a new account, complete the project brief. Call xhs_generate_profile for a draft. After user confirmation, xhs_generate_personas can suggest personas. Leave adoption, device binding, identity and profile changes to the user. Check onboarding stages. xhs_daily_plan prepares and prechecks, leaving start to the user."
+      },
+      {
+        "zh": "老号接管需用户先授权。明确要求盘点后才用 xhs_audit_account 启动只读盘点。用户确认基线后才用 xhs_diagnose_account。用 xhs_account_alerts 处理暂停提示，设备异常、登录失效或结果未知时停止，等待本人核对，不换号、不重试。",
+        "en": "For an existing account require takeover consent. Use xhs_audit_account only on an explicit request for device inventory and xhs_diagnose_account only after the baseline is confirmed. Use xhs_account_alerts for pauses. On device or login problems and uncertain outcomes stop for reconciliation without retry or switching accounts."
+      },
+      {
+        "zh": "核对素材归属、授权有效期、业务资料、母版和参考图。只在用户要求保存时用 xhs_organize_material，专属经历需在素材库绑定本人账号。用 xhs_prepare_content 前确认项目、账号、篇数和生成成本。区分任务数和实际草稿数，首次最多出 3 篇。参考图补图、批量出稿和改写在「内容与发布」完成。",
+        "en": "Check material rights, consent dates, business facts, templates and references. Use xhs_organize_material only when asked to save. Bind personal experiences to the correct owner in the library. Confirm scope, count and cost before xhs_prepare_content. Report planned tasks and actual drafts separately. At most three are drafted initially. Use the workbench for references, batch drafting and rewriting."
+      },
+      {
+        "zh": "排期前逐篇核对真实性、项目归属、商业信息、广告报备、AI 标注与高风险复核，检查发布间隔和窗口。已有批次用 xhs_precheck_batch 预检。预检不等于成功，卡片确认限时 5 分钟。审核、排期、发布和核验交给用户及工作台既定策略，不代点、不修改自动化配置。",
+        "en": "Review authenticity, ownership, claims, disclosures, AI labels, high-risk approval and timing before scheduling. xhs_precheck_batch checks an existing batch. Preflight is not publication. Confirmation expires in five minutes. Leave review, scheduling, publication and verification to the user and existing policies. Never approve or alter automation."
+      },
+      {
+        "zh": "区分两类评论。xhs_comment_candidates 只依据已完成浏览的回执准备候选。明确要求读取新评论后才用 xhs_check_comments，须说明目标账号和既有闲聊自动回复策略。咨询和意向留待审核，负面不拟回复。线索在「笔记维护」跟进，不把作者、联系方式或原文转给团队。",
+        "en": "Distinguish outbound candidates based on completed receipts via xhs_comment_candidates from incoming comments via xhs_check_comments. Collect only when explicitly asked, with account scope and existing casual auto-replies understood. Leave inquiries and leads for review, never draft negatives. Keep author identities and raw messages in the workbench."
+      },
+      {
+        "zh": "按 24 小时、3 天和 7 天分别复盘回读样本，缺失和不可见不算零，不叠加同一笔记。输出事实、阻断、需本人确认的步骤与下一轮选题建议。只汇报工具实际回执，不能把排队、预检或待核验说成已完成。",
+        "en": "Compare 24h, 3d and 7d results separately. Do not double-count posts or treat missing results as zero. Report evidence, blockers, decisions for the user and the next experiment. Never call a queued, prechecked or unverified action complete."
+      }
+    ]
+  },
+  "editorial-plan": {
+    "title": {
+      "zh": "选题与发布前校对",
+      "en": "Editorial review"
+    },
+    "example": {
+      "zh": "根据目标受众和已有素材做一周选题表，附首篇样稿和发布前核查项。",
+      "en": "Plan a week of content from my audience and assets, with a sample draft and preflight checks."
+    },
+    "checks": [
+      {
+        "zh": "列出受众实际问题、渠道、目标、禁用表达和可用素材。确认图片、肖像和引用权限，缺证的信息先留空。",
+        "en": "List audience questions, channel, goal, wording restrictions and available assets. Check image, likeness and citation permissions."
+      },
+      {
+        "zh": "每个选题交付标题备选、开篇、核心证据、素材需求与互动问题。不同平台分别改写，避免虚构体验和评价。",
+        "en": "Give each topic headline options, an opening, evidence, assets and a discussion prompt. Adapt to each channel without invented experiences."
+      },
+      {
+        "zh": "交付草稿、排期和衡量指标。核对事实、披露、重复度和渠道限制。发布、群发或付费前等待明确批准。",
+        "en": "Deliver drafts, schedule and metrics. Check facts, disclosures, duplication and channel rules. Require approval before posting, messaging or spending."
+      }
+    ]
+  },
+  "retail-plan": {
+    "title": {
+      "zh": "商品与毛利测算",
+      "en": "Merchandising economics"
+    },
+    "example": {
+      "zh": "比较这些商品的成本、渠道适配和促销后毛利，给出试销方案。",
+      "en": "Compare unit costs, channel fit and post-promotion margins and draft a pilot launch."
+    },
+    "checks": [
+      {
+        "zh": "统一商品规格、含税价格、渠道扣点、退货率、物流和推广分摊。标记缺失的成本项。",
+        "en": "Normalize product specifications, taxes, channel fees, returns, shipping and ad allocation. Mark missing costs."
+      },
+      {
+        "zh": "按单件和整批复算到手价、贡献毛利和盈亏平衡销量。比较保守、基准和乐观场景。",
+        "en": "Compute unit and batch net revenue, contribution margin and break-even volume for conservative, base and optimistic cases."
+      },
+      {
+        "zh": "说明库存压力、试销范围、补货点与停止条件。仅提交试算和方案，改价、下单、投放须另行授权。",
+        "en": "Explain stock exposure, pilot scope, reorder points and stop conditions. Require authorization before repricing, ordering or advertising."
+      }
+    ]
+  },
+  "campaign-measurement": {
+    "title": {
+      "zh": "投放归因复盘",
+      "en": "Campaign attribution"
+    },
+    "example": {
+      "zh": "核对投放报表的转化口径和重复归因，提出下一轮预算实验。",
+      "en": "Audit conversion definitions and duplicate attribution and propose a budget experiment."
+    },
+    "checks": [
+      {
+        "zh": "统一时区、币种、转化定义、归因窗口、渠道和退款规则。标明平台数据与订单数据各自的覆盖范围。",
+        "en": "Align time zones, currency, conversions, attribution windows, channels and refunds. Document coverage of ad and order data."
+      },
+      {
+        "zh": "按渠道计算曝光、点击、有效转化、获客成本与增量贡献。防止跨平台重复计算，分母为零时注明未知。",
+        "en": "Calculate reach, clicks, qualified conversions, acquisition cost and incremental contribution. Deduplicate across platforms and label zero denominators."
+      },
+      {
+        "zh": "给出可控变量、对照组、样本周期和停止条件。明确估算误差，未经确认不调整真实预算。",
+        "en": "Define a controlled variable, comparison group, sample period and stopping rule. State uncertainty and seek approval for budget changes."
+      }
+    ]
+  },
+  "product-experiment": {
+    "title": {
+      "zh": "需求与实验设计",
+      "en": "Product experiment"
+    },
+    "example": {
+      "zh": "把这段反馈转成可验证的产品假设、最小实验和验收标准。",
+      "en": "Turn this feedback into testable hypotheses, a small experiment and acceptance criteria."
+    },
+    "checks": [
+      {
+        "zh": "从原始反馈提取用户场景、现有行为、阻碍和出现频率。区分直接观察、用户建议和团队推测。",
+        "en": "Extract user context, current behavior, friction and frequency. Separate observations, suggestions and assumptions."
+      },
+      {
+        "zh": "每个方案写一个可证伪假设、对照、主指标和不能恶化的指标。明确分母、样本条件、时间窗和异常排除规则。",
+        "en": "Set a falsifiable hypothesis, control, primary metric and guardrail per option. Define denominator, sample, duration and exclusions."
+      },
+      {
+        "zh": "用可执行例子写验收条件和上线后观察点。预先约定继续、调整或停止的判定方式。",
+        "en": "Write example-based acceptance criteria and post-launch checks. Predefine how to proceed, iterate or stop."
+      }
+    ]
+  },
+  "delivery-tracker": {
+    "title": {
+      "zh": "里程碑与行动项",
+      "en": "Delivery tracker"
+    },
+    "example": {
+      "zh": "把这些会议或项目材料整理成决议、行动项、依赖关系和未决问题。",
+      "en": "Extract decisions, actions, dependencies and open questions from this meeting or project."
+    },
+    "checks": [
+      {
+        "zh": "保留材料出处，分开已决定、待决和仅讨论的内容。区分硬性截止日期和预估时间。",
+        "en": "Preserve sources and separate decisions, pending choices and discussion. Distinguish deadlines from estimates."
+      },
+      {
+        "zh": "每个行动项要求一个产出、负责人、前置依赖、验收条件和时间。未明确的负责人或日期标为待定。",
+        "en": "Give each action an output, owner, dependency, acceptance check and date. Leave unassigned owners and dates explicitly open."
+      },
+      {
+        "zh": "按关键路径排程，列出最早会阻塞交付的事项及备选路径。仅生成跟进草稿，发送和建单前确认。",
+        "en": "Sequence by critical path, flag the earliest blockers and propose alternatives. Confirm before sending messages or creating tickets."
+      }
+    ]
+  },
+  "sales-discovery": {
+    "title": {
+      "zh": "商机与方案复核",
+      "en": "Deal qualification"
+    },
+    "example": {
+      "zh": "把客户材料整理成需求证据、决策链、方案差距和下一次沟通提纲。",
+      "en": "Turn the account notes into needs, decision roles, solution gaps and a follow-up agenda."
+    },
+    "checks": [
+      {
+        "zh": "从授权材料提取客户场景、当前成本、目标、预算、时间和决策角色。区分客户原话与我方假设。",
+        "en": "Extract use case, current cost, goals, budget, timing and decision roles from authorized material. Separate quotes from assumptions."
+      },
+      {
+        "zh": "把需求逐项对照能力、证据、交付依赖、限制和验收方式。标出未证实的承诺与可能的阻碍。",
+        "en": "Match needs to capabilities, evidence, dependencies, limitations and acceptance criteria. Flag unsupported commitments and obstacles."
+      },
+      {
+        "zh": "交付有优先级的追问、下一步责任人和沟通草稿。未经授权不发送外联、不报价或作合同承诺。",
+        "en": "Provide prioritized questions, next owners and a draft response. Do not contact customers, quote or commit without approval."
+      }
+    ]
+  },
+  "customer-response": {
+    "title": {
+      "zh": "服务回复与交接",
+      "en": "Service response"
+    },
+    "example": {
+      "zh": "根据现有记录写一份客户回复草稿，再整理内部交接和升级条件。",
+      "en": "Draft a customer response and prepare internal handoff notes and escalation criteria."
+    },
+    "checks": [
+      {
+        "zh": "提取实际诉求、影响、已完成动作与承诺。隐去私人信息，标出需要内部核实的事实。",
+        "en": "Capture the request, impact, completed actions and promises. Remove private details and flag facts needing verification."
+      },
+      {
+        "zh": "先承认具体影响，再给客户可执行的下一步和预计更新时间。只引用已确认的流程和权益。",
+        "en": "Acknowledge the specific impact, give actionable next steps and indicate when an update is expected. Cite only verified policies."
+      },
+      {
+        "zh": "单列内部交接、升级条件和责任岗位。金额、赔付、发送及个人数据操作需要单独授权。",
+        "en": "Separate internal handoff, escalation triggers and ownership. Seek authorization for payments, messages and personal data actions."
+      }
+    ]
+  },
+  "planning-checklist": {
+    "title": {
+      "zh": "约束与备选方案",
+      "en": "Contingency planning"
+    },
+    "example": {
+      "zh": "根据时间、预算和已有信息列一份可执行清单，并为关键环节准备备选项。",
+      "en": "Build an actionable checklist using my constraints with alternatives for critical steps."
+    },
+    "checks": [
+      {
+        "zh": "确认目标、可用资料、时间、预算与必要偏好。标记会过期或仍待核对的信息。",
+        "en": "Confirm goals, materials, schedule, budget and preferences. Mark expiring or unverified information."
+      },
+      {
+        "zh": "按先后依赖排列步骤，标出地点、时间成本、所需材料和冲突。对关键环节准备备选。",
+        "en": "Sequence dependencies, locations, time costs, required materials and conflicts. Include alternatives for critical steps."
+      },
+      {
+        "zh": "交付检查清单、切换条件和需要用户决定的事项。未实际完成的预约、购买或修改只能标为计划。",
+        "en": "Provide a checklist, switching criteria and decisions for the user. Clearly label unexecuted reservations, purchases and changes as plans."
+      }
+    ]
+  },
+  "supply-review": {
+    "title": {
+      "zh": "供需与交付评估",
+      "en": "Supply and delivery"
+    },
+    "example": {
+      "zh": "核对需求预测、产能、交期和供应风险，制定可追踪的备选方案。",
+      "en": "Assess demand, capacity, lead time and supply risk and build a trackable contingency plan."
+    },
+    "checks": [
+      {
+        "zh": "对齐物料编码、批量、单位、交付窗口、地点、供应商和质量标准。确认在手、在途和已承诺库存。",
+        "en": "Align item codes, lot sizes, units, delivery windows, locations, suppliers and quality targets. Confirm stock on hand, in transit and committed."
+      },
+      {
+        "zh": "按周期复算净需求、产能缺口、提前期和总到货成本。测试延迟、需求波动与备选供应场景。",
+        "en": "Calculate period demand, capacity gaps, lead time and landed cost. Stress test delays, demand swings and alternate suppliers."
+      },
+      {
+        "zh": "给出缺口、影响批次、缓解动作和触发阈值。区分已确认和预估承诺，不代为采购。",
+        "en": "List gaps, affected batches, mitigations and triggers. Distinguish confirmed commitments from estimates. Do not place orders."
+      }
+    ]
+  },
+  "test-evidence": {
+    "title": {
+      "zh": "验收证据包",
+      "en": "Acceptance evidence"
+    },
+    "example": {
+      "zh": "为这个功能设计可重复的测试用例，按严重程度整理失败证据。",
+      "en": "Design repeatable tests and organize failure evidence by severity."
+    },
+    "checks": [
+      {
+        "zh": "把需求拆成可观察结果。冻结版本、测试数据、设备和环境，用隔离样例覆盖主流程、空态、边界和恢复。",
+        "en": "Translate requirements into observable results. Pin versions, fixtures, devices and environments. Cover ordinary, empty, boundary and recovery paths."
+      },
+      {
+        "zh": "每个用例记录前置条件、操作、预期、实际结果和证据位置。单列偶发失败、未执行和受阻项目。",
+        "en": "Record preconditions, actions, expected and observed outcomes and evidence. Distinguish intermittent, unrun and blocked cases."
+      },
+      {
+        "zh": "针对失败缩小复现条件，给出受影响场景和回归断言。以证据区分通过、失败和未验证。",
+        "en": "Minimize the reproduction, identify affected scenarios and add regression assertions. Use evidence to distinguish pass, fail and unverified."
+      }
+    ]
+  },
+  "executive-summary": {
+    "title": {
+      "zh": "一页简报",
+      "en": "One-page summary"
+    },
+    "example": {
+      "zh": "把这份长材料压缩成一页管理层简报，保留数据出处和需要拍板的事项。",
+      "en": "Condense this material into a one-page executive summary with sources and decisions needed."
+    },
+    "checks": [
+      {
+        "zh": "确认读者、所需决定和截止日期。优先保留会改变判断的事实，移除重复背景。",
+        "en": "Confirm audience, decision and deadline. Keep facts that change the decision and remove repeated background."
+      },
+      {
+        "zh": "用结论、三条证据、关键风险和下一步组织正文。所有数字标明期间、单位、基线和原始位置。",
+        "en": "Organize the brief as finding, three pieces of evidence, risk and next step. Give each number a period, unit, baseline and source."
+      },
+      {
+        "zh": "核对摘要与原文是否一致。标明不确定性、负责人和复核日期，附上可追溯的材料索引。",
+        "en": "Cross-check against the original. Mark uncertainty, owners and review dates and include a source index."
+      }
+    ]
+  },
+  "image-reference": {
+    "title": {
+      "zh": "参考图与系列图",
+      "en": "Reference-based series"
+    },
+    "example": {
+      "zh": "参考这张图，为同一位主角设计三种不同表情的封面提示词，保持五官、服饰与画风一致。",
+      "en": "Write three cover prompts for the same subject with distinct expressions and consistent features, clothing and style."
+    },
+    "checks": [
+      {
+        "zh": "确认素材使用范围、成图尺寸和用途。逐张说明参考图负责的部分，把身份特征、配色、服饰等固定项和要变化的部分分开。",
+        "en": "Confirm rights, output size and intent. Assign each reference a purpose. Separate identity, palette and wardrobe constraints from intended variation."
+      },
+      {
+        "zh": "为系列图保留一段共用描述。用眉眼、嘴型、视线和肢体动作区分表情，每张单独说明构图、光线与裁切安全区。",
+        "en": "Keep one shared description for a series. Vary eyelids, mouth, gaze and posture for distinct expressions. Specify framing, lighting and crop margins per image."
+      },
+      {
+        "zh": "确认当前生成工具支持所需参考图和数量。仅需提示词时直接交付文本。若无法传图，明确说明限制。生成后逐张检查人物特征、表情差异和缩略图可读性，记录偏差。",
+        "en": "Check whether the generator accepts the requested references and count. Deliver text for prompt-only work. Disclose unsupported inputs. After generation review likeness, expressions and legibility at thumbnail size and list deviations."
+      }
+    ]
+  }
+}

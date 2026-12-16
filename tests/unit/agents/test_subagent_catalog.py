@@ -192,7 +192,9 @@ def test_bundled_library_non_empty() -> None:
     catalog = SubagentCatalog(default_package_root())
     catalog.refresh()
     assert len(catalog.list_summaries()) > 100
-    assert len(catalog.list_divisions()) == 19
+    divisions = {d["id"] for d in catalog.list_divisions()}
+    assert len(divisions) == 22
+    assert {"company", "healthcare", "research"} <= divisions
     assert catalog.get("engineering-software-architect") is not None
 
 

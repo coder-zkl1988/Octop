@@ -32,10 +32,10 @@ from octop.infra.agents.experts.avatar import (
     avatar_etag,
     display_published_expert_icon_url,
     public_portrait_icon_url,
+    stock_portrait_url,
 )
 from octop.infra.agents.experts.catalog import (
     MANIFEST_FILENAME,
-    apply_workspace_quick_prompts,
     build_create_spec_from_expert,
     discover_seed_paths,
     featured_expert_template_ids,
@@ -48,8 +48,8 @@ from octop.infra.agents.experts.composer_files import (
     ComposerApplyReport,
     ComposerSkillCopy,
     ComposerWorkspacePatch,
-    apply_composer_workspace_patch,
     composer_plan_from_payload,
+    prepare_expert_initializer,
 )
 from octop.infra.agents.experts.market_creation import (
     SkillHubMarketAgentCreateOptions,
@@ -74,6 +74,7 @@ from octop.infra.agents.experts.published_creation import (
 from octop.infra.agents.experts.published_creation import (
     unpublish_expert as unpublish_owned_expert,
 )
+from octop.infra.agents.experts.skill_profiles import SkillProfile, market_skill_fields
 from octop.infra.agents.experts.skillhub_market import (
     SkillHubMarketError,
     SkillHubMarketErrorKind,
@@ -93,6 +94,7 @@ from octop.infra.market import (
     list_market_experts,
 )
 from octop.infra.market.errors import local_network_error
+from octop.infra.users.permissions import user_has_permission
 from octop.infra.utils.locale import resolve_user_locale
 
 logger = logging.getLogger(__name__)
@@ -149,6 +151,14 @@ class ComposerCopySkillBody(BaseModel):
 
 
 class FromExpertBody(AgentRuntimeFields):
+    install_extension: bool = Field(
+        default=True,
+        description="Download the catalog-pinned role skill on new installations with skills permission. Reused agents are never changed.",
+    )
+    optional_skills: list[str] = Field(
+        default_factory=list,
+        description="Additional built-ins explicitly selected from this template's optional_skills. Does not install packages or grant tools.",
+    )
     name: str | None = None
     description: str | None = None
     providers: list[str] | None = None
@@ -339,11 +349,9 @@ def _portal_hub_item(
     *,
     include_content: bool,
     featured_ids: frozenset[str] | None = None,
+    locale: str = "zh",
+    skillset: bool = False,
 ) -> dict[str, Any]:
-    raw_slugs = item.get("skill_slugs")
-    slugs = (
-        [slug for slug in raw_slugs if isinstance(slug, str)] if isinstance(raw_slugs, list) else []
-    )
     out: dict[str, Any] = {
         "id": str(item.get("id") or item.get("slug") or ""),
         "slug": str(item.get("slug") or ""),
@@ -351,15 +359,15 @@ def _portal_hub_item(
         "description": _localized_pair(item.get("description")),
         "scene": str(item.get("scene") or ""),
         "sub_scene": str(item.get("sub_scene") or ""),
-        "icon_url": resolve_expert_icon_url(
+        "icon_url": stock_portrait_url(str(item.get("slug") or ""))
+        or resolve_expert_icon_url(
             str(item.get("slug") or item.get("id") or ""),
             item.get("icon_url"),
             scene=str(item.get("scene") or "") or None,
         ),
         "icon_name": item.get("icon_name") if isinstance(item.get("icon_name"), str) else None,
         "color": item.get("color") if isinstance(item.get("color"), str) else None,
-        "skill_slugs": slugs,
-        "skill_count": int(item.get("skill_count") or 0),
+        **market_skill_fields(item, locale=locale if include_content else None, skillset=skillset),
         "source": str(item.get("source") or "portal"),
         "featured": str(item.get("slug") or item.get("id") or "") in (featured_ids or frozenset()),
         "task_examples": _portal_task_examples(item.get("task_examples")),
@@ -379,24 +387,6 @@ def _quick_prompts_from_body(
     return [_quick_prompt_body_dict(item) for item in body.quick_prompts]
 
 
-def _composer_initializer(
-    patch: ComposerWorkspacePatch,
-    copies: tuple[tuple[str, Any], ...] = (),
-    report: ComposerApplyReport | None = None,
-    quick_prompts: list[dict[str, Any]] | None = None,
-) -> Any:
-    if patch.is_empty() and not copies and quick_prompts is None:
-        return None
-
-    async def _apply(_row: Any, workspace: Any) -> None:
-        if not patch.is_empty() or copies:
-            await apply_composer_workspace_patch(workspace, patch, copies=copies, report=report)
-        if quick_prompts is not None:
-            await apply_workspace_quick_prompts(workspace, quick_prompts)
-
-    return _apply
-
-
 class LocalizedTextResponse(BaseModel):
     zh: str = ""
     en: str = ""
@@ -410,23 +400,50 @@ class QuickPromptResponse(BaseModel):
     icon_name: str | None = None
 
 
-class ExpertHubItemResponse(BaseModel):
+class ExpertTemplateResponse(BaseModel):
     id: str
-    slug: str
     label: LocalizedTextResponse
     description: LocalizedTextResponse
     scene: str = ""
-    sub_scene: str = ""
     icon_url: str | None = None
     icon_name: str | None = None
     color: str | None = None
-    skill_slugs: list[str] = Field(default_factory=list)
+    skill_slugs: list[str] = Field(
+        default_factory=list, description="Skill files included when creating this expert."
+    )
+    skill_profile: SkillProfile | None = Field(
+        default=None,
+        description=(
+            "Role guidance, suggested built-ins and optional_skills available at creation. "
+            "Tool and connector requirements do not grant access. External references are "
+            "for review only."
+        ),
+    )
+    skill_labels: dict[str, LocalizedTextResponse] = Field(default_factory=dict)
+    preferred_skills: list[str] = Field(default_factory=list)
+    featured: bool = False
+    task_examples: dict[str, list[str]] | None = None
+
+
+class BundledExpertResponse(ExpertTemplateResponse):
+    welcome_message: LocalizedTextResponse
+    quick_prompts: list[QuickPromptResponse]
+
+
+class BundledExpertDetailResponse(BundledExpertResponse):
+    files: list[str]
+    prompt_files: list[str]
+    file_contents: list[ComposerFileOverrideBody]
+
+
+class ExpertHubItemResponse(ExpertTemplateResponse):
+    slug: str
+    sub_scene: str = ""
+    file_contents: list[ComposerFileOverrideBody] | None = None
     skill_count: int = 0
     source: str = "portal"
-    featured: bool = False
     content: LocalizedTextResponse | None = None
     quick_prompts: list[QuickPromptResponse] | None = None
-    task_examples: dict[str, list[str]] | None = None
 
 
 class ExpertHubListResponse(BaseModel):
@@ -441,7 +458,7 @@ class MarketCreateSourceResponse(BaseModel):
     welcome_enrichment: str
 
 
-class MarketCreateResponse(BaseModel):
+class ExpertCreateResponse(BaseModel):
     id: int | str
     agent_id: str
     user_id: int
@@ -453,10 +470,19 @@ class MarketCreateResponse(BaseModel):
     icon_name: str | None = None
     icon_url: str | None = None
     color: str | None = None
-    market: MarketCreateSourceResponse
     bootstrap_pending: bool
+    installed_extensions: list[str] = Field(default_factory=list)
+    extension_errors: list[str] = Field(default_factory=list)
     hub_skill_errors: list[str] = Field(default_factory=list)
     copy_skill_errors: list[str] = Field(default_factory=list)
+
+
+class BundledExpertCreateResponse(ExpertCreateResponse):
+    reused: bool = False
+
+
+class MarketCreateResponse(ExpertCreateResponse):
+    market: MarketCreateSourceResponse
 
 
 def _quick_prompt_dict(p: Any) -> dict[str, Any]:
@@ -500,6 +526,11 @@ def _summary_dict(s: Any) -> dict[str, Any]:
         "icon_url": getattr(s, "icon_url", None),
         "color": s.color,
         "scene": getattr(s, "scene", "") or "",
+        "skill_slugs": list(s.skill_slugs),
+        "skill_labels": s.skill_labels,
+        "skill_profile": s.skill_profile,
+        "preferred_skills": list(s.preferred_skills),
+        "featured": s.featured,
         "quick_prompts": [_quick_prompt_dict(p) for p in getattr(s, "quick_prompts", ())],
         "task_examples": getattr(s, "task_examples", None),
     }
@@ -510,6 +541,7 @@ def _expert_dict(
     catalog: Any,
     *,
     include_file_contents: bool = False,
+    locale: str = "zh",
 ) -> dict[str, Any]:
     result: dict[str, Any] = {
         **_summary_dict(e.summary),
@@ -521,6 +553,7 @@ def _expert_dict(
         result["file_contents"] = catalog.read_file_contents(
             e.summary.id,
             paths=preview_file_paths(e),
+            locale=locale,
         )
     return result
 
@@ -843,7 +876,11 @@ async def install_published_expert(
     return result
 
 
-@router.get("/experts")
+@router.get(
+    "/experts",
+    response_model=list[BundledExpertResponse],
+    summary="List bundled experts and their skill profiles",
+)
 async def list_experts(
     _: Any = Depends(require_permission("experts")),
     server: Any = Depends(get_server),
@@ -907,7 +944,9 @@ async def list_expert_hub(
         raise _map_skillhub_error(exc) from exc
     return {
         "items": [
-            _portal_hub_item(item, include_content=False, featured_ids=featured_ids)
+            _portal_hub_item(
+                item, include_content=False, featured_ids=featured_ids, skillset=skillset
+            )
             for item in portal_items
         ],
         "scenes": portal_scenes,
@@ -921,7 +960,8 @@ async def list_expert_hub(
 )
 async def get_expert_hub_item(
     slug: str,
-    _: Any = Depends(require_permission("experts")),
+    user: Any = Depends(require_permission("experts")),
+    server: Any = Depends(get_server),
 ) -> dict[str, Any]:
     """Expert detail from the octop.cloud market."""
     try:
@@ -939,7 +979,10 @@ async def get_expert_hub_item(
         ) from exc
     if portal_item is None:
         raise OctopError(ErrorCode.NOT_FOUND, "expert not found")
-    return _portal_hub_item(portal_item, include_content=True, featured_ids=featured_ids)
+    locale = resolve_user_locale(user_repo=server.services.user_repo, user_id=user.id)
+    return _portal_hub_item(
+        portal_item, include_content=True, featured_ids=featured_ids, locale=locale
+    )
 
 
 @router.post(
@@ -987,6 +1030,8 @@ async def install_expert_hub_item(
             slug=slug,
             options=SkillHubMarketAgentCreateOptions(
                 name=body.name,
+                optional_skills=body.optional_skills,
+                install_extension=body.install_extension and user_has_permission(user, "skills"),
                 description=body.description,
                 providers=body.providers,
                 default_model=body.default_model,
@@ -1069,27 +1114,40 @@ async def get_default_prompt_files(
     ]
 
 
-@router.get("/experts/{expert_id}")
+@router.get(
+    "/experts/{expert_id}",
+    response_model=BundledExpertDetailResponse,
+    summary="Preview an expert template and its localized skill files",
+)
 async def get_expert(
     expert_id: str,
-    _: Any = Depends(current_user),
+    user: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
     catalog = server.expert_catalog
     expert = None if catalog is None else catalog.get(expert_id)
     if expert is None:
         raise OctopError(ErrorCode.NOT_FOUND, f"expert {expert_id!r} not found")
-    return _expert_dict(expert, catalog, include_file_contents=True)
+    locale = resolve_user_locale(user_repo=server.services.user_repo, user_id=user.id)
+    return _expert_dict(expert, catalog, include_file_contents=True, locale=locale)
 
 
-@router.post("/agents/from-expert/{expert_id}", status_code=201)
+@router.post(
+    "/agents/from-expert/{expert_id}",
+    status_code=201,
+    summary="Create an agent from a bundled expert or reuse an existing instance",
+    response_model=BundledExpertCreateResponse,
+    response_model_exclude_unset=True,
+)
 async def create_agent_from_expert(
     expert_id: str,
     body: FromExpertBody,
     user: Any = Depends(require_permission("experts")),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
-    """Create an agent with the expert template workspace files."""
+    """When neither name nor agent_id is supplied, reuse the owner's existing
+    instance if present. Optional skills only apply to newly created agents.
+    """
     catalog = server.expert_catalog
     expert = None if catalog is None else catalog.get(expert_id)
     if expert is None:
@@ -1164,6 +1222,7 @@ async def create_agent_from_expert(
         locale=locale,
         default_model=body.default_model,
         config_extra=config_extra or None,
+        optional_skills=body.optional_skills,
         runtime_config=persisted_agent_settings(body, exclude_unset=True),
         agent_id=body.agent_id,
         color=body.color,
@@ -1180,10 +1239,12 @@ async def create_agent_from_expert(
     row = await server.app_runtime.agent_registry.create(
         spec,
         defer_bootstrap=True,
-        workspace_initializer=_composer_initializer(
-            patch,
-            copies,
-            report,
+        workspace_initializer=await prepare_expert_initializer(
+            expert,
+            install_extension=body.install_extension and user_has_permission(user, "skills"),
+            patch=patch,
+            copies=copies,
+            report=report,
             quick_prompts=_quick_prompts_from_body(body),
         ),
     )

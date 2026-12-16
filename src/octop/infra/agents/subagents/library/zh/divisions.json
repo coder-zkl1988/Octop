@@ -95,6 +95,21 @@
       "label": "供应链",
       "icon": "Truck",
       "color": "#0891B2"
+    },
+    "company": {
+      "label": "公司经营",
+      "icon": "Building2",
+      "color": "#067E72"
+    },
+    "healthcare": {
+      "label": "医疗健康",
+      "icon": "HeartPulse",
+      "color": "#0D9488"
+    },
+    "research": {
+      "label": "研究综合",
+      "icon": "Library",
+      "color": "#4F46E5"
     }
   }
 }

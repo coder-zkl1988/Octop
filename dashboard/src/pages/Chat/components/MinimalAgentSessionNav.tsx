@@ -79,6 +79,7 @@ import SessionShareMark from "./SessionShareMark";
 import SessionWorkStatusIcon from "./SessionWorkStatusIcon";
 import TeamChatBadge from "./TeamChatBadge";
 import { isTeamAgent } from "../../../utils/teamAgent";
+import { teamAutoMemberIds } from "../../Experts/components/teamPresetMembers";
 import ExpertNameLabel from "./ExpertNameLabel";
 import ExpertNavActions, { ExpertPinMark } from "./ExpertNavActions";
 import { canEditExpertFromChat } from "./canEditExpertFromChat";
@@ -601,7 +602,7 @@ const EnterpriseRecentRow = memo(function EnterpriseRecentRow({
 });
 
 export default function MinimalAgentSessionNav({
-  agents,
+  agents: roster,
   activeId,
   activeAgentId,
   activeSessions,
@@ -618,11 +619,16 @@ export default function MinimalAgentSessionNav({
   activeForkDisabledHint,
 }: MinimalAgentSessionNavProps) {
   const { t } = useTranslation();
-  const rosterIds = useMemo(
-    () => new Set(agents.map((agent) => agent.agent_id)),
-    [agents],
-  );
   const enterpriseShell = isEnterpriseDesktopShell();
+  const agents = useMemo(() => {
+    if (!enterpriseShell) return roster;
+    const teamOnly = teamAutoMemberIds(roster);
+    return roster.filter((agent) => !teamOnly.has(agent.agent_id));
+  }, [roster, enterpriseShell]);
+  const rosterIds = useMemo(
+    () => new Set(roster.map((agent) => agent.agent_id)),
+    [roster],
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -696,19 +702,22 @@ export default function MinimalAgentSessionNav({
   const navCreate = useChatNavDrawers();
   const { filterVisible, pickHidden, hide, unhide, canHide } =
     useHiddenSharedExperts();
+  // Without an explicit scope, the enterprise rail lists teams alongside
+  // standalone experts, including immediately after installing a preset.
+  const scope = enterpriseShell && !filterOpen ? null : navScope;
   const hiddenAgents = useMemo(
     () =>
       sortExpertsByPin(pickHidden(agents), pinnedIds, sortMode).filter(
-        (agent) => matchesChatNavScope(agent, navScope),
+        (agent) => !scope || matchesChatNavScope(agent, scope),
       ),
-    [agents, pickHidden, pinnedIds, navScope, sortMode],
+    [agents, pickHidden, pinnedIds, scope, sortMode],
   );
   const sortedAgents = useMemo(() => {
     const visible = filterVisible(agents);
-    return sortExpertsByPin(visible, pinnedIds, sortMode).filter((agent) =>
-      matchesChatNavScope(agent, navScope),
+    return sortExpertsByPin(visible, pinnedIds, sortMode).filter(
+      (agent) => !scope || matchesChatNavScope(agent, scope),
     );
-  }, [agents, filterVisible, pinnedIds, navScope, sortMode]);
+  }, [agents, filterVisible, pinnedIds, scope, sortMode]);
   const searching = searchQuery.trim().length > 0;
   const catalog = useExpertSessionCatalog(sortedAgents, searching);
   const visibleAgents = useMemo(() => {

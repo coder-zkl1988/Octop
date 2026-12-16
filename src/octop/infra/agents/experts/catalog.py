@@ -14,12 +14,16 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
 from octop_harness.backends.workspace import BackendWorkspace
 
+from octop.infra.agents.builtin_skills import effective_skills_disabled, store_skills_disabled
+from octop.infra.agents.experts.avatar import stock_portrait_url
+from octop.infra.agents.experts.skill_profiles import SkillProfile, package_profile
 from octop.infra.agents.manager import AgentCreateSpec
 from octop.infra.agents.workspace.dir import DEFAULT_SYSTEM_FILES_PATH
 from octop.infra.errors import ErrorCode, OctopError
@@ -187,6 +191,11 @@ class ExpertSummary:
     quick_prompts: tuple[ExpertQuickPrompt, ...] = ()
     task_examples: dict[str, list[str]] | None = None
     scene: str = ""
+    skill_slugs: tuple[str, ...] = ()
+    skill_labels: dict[str, dict[str, str]] = field(default_factory=dict)
+    preferred_skills: tuple[str, ...] = ()
+    featured: bool = False
+    skill_profile: SkillProfile | None = None
 
 
 @dataclass(frozen=True)
@@ -199,6 +208,10 @@ class Expert:
     prompt_files: list[str] = field(default_factory=list)
     """Persona markdown filenames declared in the manifest (dashboard hint)."""
     quick_prompts: tuple[ExpertQuickPrompt, ...] = ()
+    # Composed templates reuse the subagent library. Preview and installation
+    # must render the same files, without materializing a second library tree.
+    render_files: Callable[[str], dict[str, str]] | None = None
+    disabled_skills: tuple[str, ...] = ()
 
 
 def skill_count_in_expert_dir(expert_dir: Path) -> int:
@@ -281,6 +294,8 @@ async def seed_expert_directory(
     expert_dir: Path,
     workspace: BackendWorkspace,
     seed_paths: list[str] | None = None,
+    profile: SkillProfile | None = None,
+    locale: str = "zh",
 ) -> int:
     """Upload expert template files into *workspace*, including welcome manifest.
 
@@ -292,6 +307,9 @@ async def seed_expert_directory(
     paths = seed_paths if seed_paths is not None else discover_seed_paths(expert_dir)
     pairs: list[tuple[str, bytes]] = []
     for rel in paths:
+        if profile and rel == profile.path:
+            pairs.append((rel, profile.markdown(locale).encode("utf-8")))
+            continue
         fpath = expert_dir / rel
         if not fpath.is_file():
             continue
@@ -824,9 +842,16 @@ class ExpertCatalog:
     cache into the builtin tab.
     """
 
-    def __init__(self, library_root: Path, extra_roots: list[Path] | None = None) -> None:
+    def __init__(
+        self,
+        library_root: Path,
+        extra_roots: list[Path] | None = None,
+        *,
+        templates: tuple[Expert, ...] = (),
+    ) -> None:
         self._root = library_root
         self._extra_roots = list(extra_roots or [])
+        self._templates = {expert.summary.id: expert for expert in templates}
         self._experts: dict[str, Expert] = {}
         self._expert_dirs: dict[str, Path] = {}
         self._bundled_ids: set[str] = set()
@@ -851,19 +876,27 @@ class ExpertCatalog:
         expert_id: str,
         *,
         paths: list[str] | None = None,
+        locale: str = "zh",
     ) -> list[dict[str, str]]:
         """Lazy-read text file bodies for ``GET /api/experts/{id}`` preview."""
         expert = self.get(expert_id)
         if expert is None:
             return []
         rels = paths if paths is not None else expert.files
-        return read_text_file_contents(self.expert_dir(expert_id), rels)
+        if expert.render_files is not None:
+            files = expert.render_files(locale)
+            return [{"name": rel, "content": files[rel]} for rel in rels if rel in files]
+        profile = expert.summary.skill_profile
+        contents = read_text_file_contents(self.expert_dir(expert_id), rels)
+        if profile and profile.path in rels:
+            contents.append({"name": profile.path, "content": profile.markdown(locale)})
+        return contents
 
     def refresh(self) -> None:
         """Re-scan the library directory; quietly skip malformed entries."""
-        out: dict[str, Expert] = {}
+        out = dict(self._templates)
         dirs: dict[str, Path] = {}
-        bundled_ids: set[str] = set()
+        bundled_ids = set(self._templates)
         for root in self.roots:
             if not root.exists():
                 continue
@@ -883,6 +916,16 @@ class ExpertCatalog:
                 ex_id = str(data.get("id") or entry.name)
                 prompt_files = [str(f) for f in (data.get("prompt_files") or [])]
                 seed_paths = discover_seed_paths(entry)
+                slugs = tuple(
+                    rel.split("/")[1]
+                    for rel in seed_paths
+                    if rel.startswith("skills/")
+                    and rel.endswith("/SKILL.md")
+                    and rel.count("/") == 2
+                )
+                profile = package_profile(ex_id, slugs)
+                if profile:
+                    seed_paths.append(profile.path)
                 summary = ExpertSummary(
                     id=ex_id,
                     label_zh=_coerce_label(data.get("label"), "zh"),
@@ -892,7 +935,8 @@ class ExpertCatalog:
                     welcome_message_zh=_coerce_label(data.get("welcome_message"), "zh"),
                     welcome_message_en=_coerce_label(data.get("welcome_message"), "en"),
                     icon_name=data.get("icon_name"),
-                    icon_url=resolve_expert_icon_url(
+                    icon_url=stock_portrait_url(ex_id)
+                    or resolve_expert_icon_url(
                         ex_id,
                         data.get("icon_url"),
                         scene=_manifest_scene(data),
@@ -901,6 +945,10 @@ class ExpertCatalog:
                     quick_prompts=_parse_quick_prompts(data),
                     task_examples=normalize_task_examples_for_display(parse_task_examples(data)),
                     scene=_catalog_scene(data),
+                    skill_slugs=(*slugs, profile.slug) if profile else slugs,
+                    skill_labels={profile.slug: profile.title} if profile else {},
+                    preferred_skills=profile.preferred_skills if profile else (),
+                    skill_profile=profile,
                 )
                 # Primary library wins on id collision; market cache fills gaps.
                 if ex_id in out and not from_primary:
@@ -910,6 +958,7 @@ class ExpertCatalog:
                     files=seed_paths,
                     prompt_files=prompt_files,
                     quick_prompts=summary.quick_prompts,
+                    disabled_skills=profile.disabled(slugs) if profile else (),
                 )
                 dirs[ex_id] = entry
                 if from_primary:
@@ -1001,12 +1050,14 @@ def resolve_expert_agent_name(
     return expert.summary.label_en or expert.summary.label_zh or expert_id
 
 
-def expert_agent_config(_expert_id: str, _expert: Expert, **extra: Any) -> dict[str, Any]:
+def expert_agent_config(_expert_id: str, expert: Expert, **extra: Any) -> dict[str, Any]:
     """Harness-facing extras for an agent created from an expert template.
 
     Display fields (icon, color, welcome) belong on ``AgentCreateSpec`` / DB
     columns, not in ``config_json``. ``expert_id`` is ``template_name``.
     """
+    if expert.disabled_skills:
+        extra.setdefault("skills_disabled", list(expert.disabled_skills))
     return dict(extra)
 
 
@@ -1020,6 +1071,7 @@ def build_create_spec_from_expert(
     locale: str = "zh",
     default_model: str | None = None,
     config_extra: dict[str, Any] | None = None,
+    optional_skills: list[str] | None = None,
     runtime_config: dict[str, Any] | None = None,
     agent_id: str | None = None,
     icon: str | None = None,
@@ -1060,13 +1112,19 @@ def build_create_spec_from_expert(
     extra.pop("skill_package_ids", None)
     extra.pop("knowledge_base_ids", None)
     extra.pop("mcp_servers", None)
+    config = expert_agent_config(expert_id, expert, **extra)
+    if optional_skills:
+        profile = expert.summary.skill_profile
+        if not profile or not set(optional_skills).issubset(profile.optional_skills):
+            raise OctopError(ErrorCode.SLASH_BAD_ARGS, "unknown optional skill")
+        store_skills_disabled(config, effective_skills_disabled(config).difference(optional_skills))
     return AgentCreateSpec(
         agent_id=agent_id,
         name=resolved_name,
         user_id=user_id,
         description=resolved_description,
         default_model=default_model,
-        config=expert_agent_config(expert_id, expert, **extra),
+        config=config,
         runtime_config=dict(runtime_config or {}),
         icon=icon,
         template_name=expert_id,

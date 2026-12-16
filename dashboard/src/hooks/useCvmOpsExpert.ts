@@ -75,6 +75,7 @@ export function useCvmOpsExpert(enabled: boolean) {
           {
             method: "POST",
             body: JSON.stringify({
+              install_extension: false,
               knowledge_base_ids: knowledgeBaseIds.length
                 ? knowledgeBaseIds
                 : undefined,

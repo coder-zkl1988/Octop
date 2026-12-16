@@ -1,0 +1,100 @@
+{
+  "product": [
+    "agency-product-manager",
+    "agency-design-ux-researcher",
+    "agency-design-ui-designer",
+    "agency-design-ui-finish-gate-reviewer"
+  ],
+  "rednote": [
+    "agency-marketing-xiaohongshu-operator",
+    "agency-marketing-content-creator",
+    "agency-design-image-prompt-engineer",
+    "agency-design-brand-guardian",
+    "agency-support-support-responder",
+    "agency-engineering-data-visualization-engineer"
+  ],
+  "software": [
+    "agency-engineering-software-architect",
+    "agency-engineering-frontend-developer",
+    "agency-engineering-backend-architect",
+    "agency-testing-evidence-collector"
+  ],
+  "insights": [
+    "business-data-analysis",
+    "agency-engineering-data-engineer",
+    "agency-engineering-data-visualization-engineer",
+    "agency-support-executive-summary-generator"
+  ],
+  "knowledge": [
+    "karpathy-knowledge-base",
+    "agency-engineering-knowledge-graph-engineer",
+    "agency-engineering-rag-pipeline-engineer",
+    "agency-specialized-model-qa"
+  ],
+  "studio": [
+    "media-short-video-copy",
+    "media-storyboard-design",
+    "agency-design-video-prompt-engineer",
+    "agency-marketing-douyin-strategist"
+  ],
+  "brand": [
+    "agency-design-brand-guardian",
+    "agency-design-visual-storyteller",
+    "agency-design-ui-designer",
+    "agency-design-inclusive-visuals-specialist"
+  ],
+  "commerce": [
+    "agency-marketing-china-ecommerce-operator",
+    "ecommerce-product-selection",
+    "agency-specialized-pricing-analyst",
+    "agency-marketing-livestream-commerce-coach"
+  ],
+  "founders": [
+    "agency-chief-executive-officer",
+    "agency-chief-marketing-officer",
+    "agency-chief-product-officer",
+    "agency-chief-technology-officer",
+    "agency-chief-financial-officer"
+  ],
+  "growth": [
+    "agency-marketing-wechat-operator",
+    "agency-marketing-douyin-strategist",
+    "agency-marketing-bilibili-strategist",
+    "agency-paid-media-tracking-specialist"
+  ],
+  "reliability": [
+    "ops-engineer",
+    "agency-engineering-sre",
+    "agency-engineering-database-reliability-engineer",
+    "agency-engineering-incident-response-commander"
+  ],
+  "research": [
+    "academic-paper-search",
+    "agency-research-synthesist",
+    "academic-statistical-analysis",
+    "agency-engineering-technical-writer"
+  ],
+  "finance": [
+    "agency-finance-bookkeeper-controller",
+    "agency-finance-invoice-manager",
+    "agency-finance-fpa-analyst",
+    "agency-finance-financial-forecaster"
+  ],
+  "career": [
+    "agency-resume-tailor",
+    "agency-hr-recruiter",
+    "agency-personal-growth-mentor"
+  ],
+  "health": [
+    "agency-healthcare-clinical-evidence-agent",
+    "agency-healthcare-marketing-compliance",
+    "agency-data-privacy-officer",
+    "agency-engineering-technical-writer"
+  ],
+  "supply": [
+    "agency-supply-chain-strategist",
+    "agency-supply-chain-vendor-evaluator",
+    "agency-supply-chain-inventory-forecaster",
+    "agency-supply-chain-route-optimizer"
+  ]
+}

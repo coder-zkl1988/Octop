@@ -1,0 +1,243 @@
+{
+  "academic-gaokao-expert": [
+    "41b0b5a8db11c60e06b054b42f80319815d8ad817bca9bf32ce59f68682c555f"
+  ],
+  "academic-literature-review": [
+    "485830d861fd41cd55e3fe6b0d4b71af1c446618df38d29aa561f1c33bf514b4"
+  ],
+  "academic-paper-search": [
+    "bfd1bfa53dcc209fc92f22af199be7e7a4abcaafb3d6477ab74bed51a1261c24"
+  ],
+  "academic-statistical-analysis": [
+    "7cf2632e0314182d2773fb82f7ad7d0d0210acd9438cdffa5207163f81d50b30"
+  ],
+  "ai-coding-coach": [
+    "f114553a5dcf1ec5aa7c8b95157b987c57155fe68c9f98f17e9df5671cee5bbc"
+  ],
+  "ai-safety-guardian": [
+    "079519d227d2a8a55fbbdd2aebbcb7daf6bdf3cc5b0dfe3960f4486cffed3d69"
+  ],
+  "business-data-analysis": [
+    "bf16e13598ad8cbdfb1737623b60a9283c5458666b8d3f7d2afe1957593f171c"
+  ],
+  "business-operations": [
+    "6530a14dacbabd6c902bb75e3d39e046fa036292e1a42e80728c4340c6ee95ce"
+  ],
+  "clinical-learning-subscription": [
+    "c655deb39db17dfab959d8e72d2534459c33b3b0e462cbd9cd1227f922d19ee6"
+  ],
+  "content-creation-lyrics-songwriting": [
+    "f4eda586807835b7b911f925728d0229c7940337fee90bf3d88eb268ea9346f1"
+  ],
+  "content-creation-novel-writing": [
+    "c73d994be19a7963d3436649bf7ad68cd0fddf0b3d2c3d822bf7024a92626e2d"
+  ],
+  "content-creation-screenwriting": [
+    "c1790d1299c0adc80446de87d2f2eb379001c37dc826997d866b153ec357b4d1"
+  ],
+  "cowork-plugin-management": [
+    "3a6a7d0eace5203a161e50c4bf0b73134d76acf113c8157cecc23e4168e8a7ff"
+  ],
+  "cvm-ai-doctor": [
+    "66d25727c3e379cfb9d6507e50403ce983d491c992555d62ce6b01f2e1bcaf87"
+  ],
+  "cvm-cluster-doctor": [
+    "d6c84f7be268210b233554f9be27427657b6c1bedef6e68dd65c76c164cf7998"
+  ],
+  "default": [],
+  "design": [
+    "ee4016de8f8d5cac5748bdb84dd38fa7f2243b60ad238032a2306c41a6f81657"
+  ],
+  "design-prd-writing": [
+    "cd31b7ab99fdcb6e2b61baa8c96ca37a9ad1cd4e4d3ba7bf445f817a8f77c188"
+  ],
+  "design-ui-prototype": [
+    "c937cdc341344c11974119e0eede8948d19f46c6bd5bcb779a5e69c6f431d4db"
+  ],
+  "ecommerce-pricing-analysis": [
+    "0b86c0b9bd254126ce2d45c3ddd7423704fe18e41f717b7921a99e0fc0c9759d"
+  ],
+  "ecommerce-product-copywriting": [
+    "9946137bef9d40d4aaa17dfa9525263e2b816fc7195a1aa54d76b502d1fe4b82"
+  ],
+  "ecommerce-product-selection": [
+    "ed412ea1982e9f2d7bcf39150172ce508b8236b0c34ea5313560f3f9d77127a5"
+  ],
+  "ecommerce-promotion-planning": [
+    "e1a202d0ebdf16f49e8d08ab3ae73a99145e6318844bc1b6bb8713a4020971c0"
+  ],
+  "ecommerce-user-profiling": [
+    "3660f3081013177252d008dfc33bce874eaf9a41096cde59904007d6e7d704b1"
+  ],
+  "education-lesson-planning": [
+    "cd0f042c9172d4b61fca930ffb6ec2b0de70250fb20be7eef24940b4a9e99e41"
+  ],
+  "education-quiz-generation": [
+    "1ff87265314a1bdeae2151d45a43a63bd4b84ed3b436826233f82b58ad737e6c"
+  ],
+  "education-student-assessment": [
+    "96ba51399ee63bbf55ffd1e61f3127aa26cdfd12be55c0fa9a667f565cc9196f"
+  ],
+  "education-training-program": [
+    "9d2df43ea573fee71b514c7c772100962d9d0be666edb27bc6fbd10903cbd0fa"
+  ],
+  "engineering": [
+    "6f33f23b81e219917ece55f0c68d7ee43db5ad7ed001084c8043c38d07048604"
+  ],
+  "finance-business-analysis": [
+    "846c6b04bc8b7a46554279b6a54de5ab6d5c1e51fe245532b7bc8c89c9b461d1"
+  ],
+  "finance-financial-report-analysis": [
+    "e9f7471e4b25a899b5dd219aabfea6e133cf5221d08c385135fc8fee1a29e1a1"
+  ],
+  "finance-investment-research": [
+    "138ac5576fdbba08fb69a8c4c94f1c36a19471b6c6ee2fe5e7ab2f53d8f14506"
+  ],
+  "finance-quant-backtesting": [
+    "3a7ef2eb89c5c355b1c59c97d63b2b621ee624a73d3a1665d3166deb27a2c01d"
+  ],
+  "finance-risk-assessment": [
+    "fa91704a97b7cec3f0c82ca89a7fa07a06e99777acc2a29e2ea19745c14d7f3d"
+  ],
+  "general-assistant": [
+    "816e0c8d65ad54e5859135683b6855bd6483cd5b8bece9e118b01450901aaf65"
+  ],
+  "healthcare-clinical-support": [
+    "24e8e3f7a2d9187cc29f389c1536205e4d642d047b89c549aa2a04d4a55869af"
+  ],
+  "healthcare-health-report": [
+    "f1e83472bb18f127863574b6921bcb250dca31071d2ea8691b5cf2391efec86a"
+  ],
+  "healthcare-medical-record-analysis": [
+    "d0a1e1c29fcab3ee62633c0abf2ca3dac2bc4b3a948b5e18ab27bae2ff5a09a4"
+  ],
+  "healthcare-nursing-plan": [
+    "16517b39b4c9d6d4d4722711391e9244afd368983555a2ff0e077a10f5a5f4a7"
+  ],
+  "hr-resume-screening": [
+    "73a28a16557d73b4a0cfe4cd3cdb07ddc8f07badc2305cdc45720c0f3686df4a"
+  ],
+  "karpathy-knowledge-base": [
+    "5f35a35d9cee83f72ceb541e115c6bc6d49b464262f88b71986ff915404f2318",
+    "80aca026f881f1d3aca0d1332c0cb277194543f5e00780155bcf1df9eff1f61a"
+  ],
+  "lefu-health-support": [
+    "70a8e4da3f3ed4c3f62fa73b1d692c958c8c1346d8d8330680620342f46c1b7c"
+  ],
+  "legal-contract-drafting": [
+    "2acd0984744b19d1b5a619fe6778703a93c1b709ca5eee378106a43134146986"
+  ],
+  "legal-contract-generation": [
+    "ea64739ecde692fb9e74e9adeb639ef73e7ed3c3777da42da6e4c4e8c8b9762e"
+  ],
+  "legal-legal-research": [
+    "ae3d5e417210b6f5711ae298f0a4e54ab8f3655496f7723d2a63d09f281a80e6"
+  ],
+  "legal-litigation-strategy": [
+    "7af0eb4ce8cde4bf735ee3e285fd4a2d4ea0339bcee3352e3acab3bcfdb801e8"
+  ],
+  "lifestyle-fitness-training": [
+    "96e87891bf2aa5a3776b5004c520527596dcffea6edb3781c5e36e071646007f"
+  ],
+  "lifestyle-health-data-analysis": [
+    "f676df8ccea27f4d639a9e08602e89b831254c60c6ffaffcfb103fcc71ba8074"
+  ],
+  "lifestyle-meditation-mindfulness": [
+    "030fdd6ba931962be14be31bc0cfb12addf023e606a5b0b5dc839612d9c42af9"
+  ],
+  "lifestyle-mental-counseling": [
+    "f8010dfa3e5da542929343a71b2457950d5f810cc004e2b5b02959d822a308d8"
+  ],
+  "lifestyle-nutrition-meal-plan": [
+    "a94dd95b85ac270e9fa96c7502c15d64965f765aa9a3b87dfea3bba43136ed3b"
+  ],
+  "marketing-ad-copywriting": [
+    "fba9663064e00d5388fd8be55edbdf246b335e4cbb15b9f5321c46a335e94758"
+  ],
+  "marketing-competitor-analysis": [
+    "341e4a54638a1d935375adba9bddcf1f0b2c4ea22b8bc819d06519fccb596afa"
+  ],
+  "marketing-event-planning": [
+    "7e49485da18cc2662a11136a846fe35d02e61389bae64219c049784fbd756150"
+  ],
+  "marketing-social-media-operation": [
+    "b2fec644d2b830fc8ed9a870edd80de5f5447a1c0c67ace63b24a2c5f907a29c"
+  ],
+  "marketing-user-growth": [
+    "9ab370ef3eeafad05a4b7e6fc277fa51ecccb755aa898b24d9f22fb927ab1a53"
+  ],
+  "media-script-breakdown": [
+    "d502dcf9110ff43532de78740699501146aa69b47b47a80db8e1950c65a07e6a"
+  ],
+  "media-short-video-copy": [
+    "1696afa8c74855b8dc774e9571a80c8620b202c34164967040dc5d143ca7e60d"
+  ],
+  "media-storyboard-design": [
+    "ba1d0379d01cce0d98d1e7721c6103d245e328ada217058077033254613eabed"
+  ],
+  "media-video-editing": [
+    "bbc0a96eaa87d51a676eaf778b70e242d499a37bb894ef12dc8d73ccac2c7cd2"
+  ],
+  "meituan-living-assistant": [
+    "f599da0321b1ce290f2a70668b0cb6b834b79a219563522cc1421000c2b928ec"
+  ],
+  "multi-agent-orchestrator": [
+    "28925a99188a8684588d73eb722a9382a027273edc949f2a61d780cad67f8915"
+  ],
+  "mysticism-bazi-analysis": [
+    "ee041f6f2fa30cf36bd0efa7f82e56018a66f1e538ce3dd748887b8dd316189c"
+  ],
+  "mysticism-lunar-almanac": [
+    "612a62584b214c5ca89829ca7d9fc9937392582a15250d9de586647a379e45bf"
+  ],
+  "mysticism-tarot-divination": [
+    "06211de2731a098e53f2d6431dd73a6835d3948edb9927386005f1230972a23b"
+  ],
+  "mysticism-yijing-divination": [
+    "f8807e2c8ab28e30c6cfa9b30dd1b37e5a20e0c469a01780b632e2b1393fcfd8"
+  ],
+  "mysticism-ziwei-doushu": [
+    "e0907f8ad07c5b1acb134ffbc7acd484dd79816cfd1945ffdd6808c30a0f0699"
+  ],
+  "mysticism-zodiac-fortune": [
+    "603a82b9fff563fd96bc1a341ac4698fb19f8226c6c73999ab4ecbace0f42290"
+  ],
+  "news-trend": [
+    "c0247bea2aa85981a62822536c3956c72b1db336da9d9df03bc10ff5e847136d"
+  ],
+  "office-automation": [
+    "237bac42704e8790d41de6fab9668e3ba6664f4bfcdc68c79c8db082cb2c13a5"
+  ],
+  "ops-engineer": [
+    "ea41eafbafbdb17b5e29460e6af3017b75e859f015a530b3efac707ae79b79b8"
+  ],
+  "parenting-companion": [
+    "f5f315eba78021da994227f39b38aa3026adb997cfbfa2499031f7a9ab7ed662"
+  ],
+  "productivity": [
+    "af5eea3c3695edc8a7f0efc900cfcc36abbcd5f84ac626668393d68c74332a06"
+  ],
+  "sales-data-analysis": [
+    "49e5e1630b591a701030e501d2142615112e26f8e0dd61e419cacc4206728989"
+  ],
+  "stock-assistant": [
+    "7c794e9dce625bb62ebd4d2a1ca51a5237d63e55ef9df533148d14d7aa087f60"
+  ],
+  "superpowers-methodology": [
+    "7dd322b0d9445c5a2e129f8f70b4bc809e2b34fbe7ca560193a74d8bea091c6d",
+    "601a918839223691309200ebcbca37955adc75529b4cb11ca397a0622b22e6a7"
+  ],
+  "tech-code-refactoring": [
+    "fb4056df31dedefd138894d8062b4fbd6c5c0ddac95019be0308f74654eacdc6"
+  ],
+  "tech-test-automation": [
+    "21a265f10281c67e80420ce5fbd2ece72696a1390cff2ee2258fb6e047fb8c7b"
+  ],
+  "tencent-cvm-ops": [],
+  "tencentcloud-api": [
+    "1a00e791b8ceac87f2f9f22f35b9e8d02127afb61c7c74b718e45bf583d5fe9f"
+  ],
+  "wechat-ops": [
+    "38a901cb6a1c5071fe1eaf3ca5f80198756e03c2f99adaa992984b78d8fed578"
+  ]
+}

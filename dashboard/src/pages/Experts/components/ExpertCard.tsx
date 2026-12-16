@@ -1,4 +1,5 @@
 // dashboard/src/pages/Experts/components/ExpertCard.tsx
+import type { ExpertSkillProfile } from "../../../api/modules/expertMarket";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle } from "lucide-react";
@@ -20,6 +21,8 @@ export interface ExpertSummary {
   color?: string | null;
   scene?: string | null;
   files?: string[];
+  skill_profile?: ExpertSkillProfile | null;
+  skill_labels?: Record<string, { zh?: string; en?: string }>;
   task_examples?: { zh?: string[]; en?: string[] } | null;
 }
 

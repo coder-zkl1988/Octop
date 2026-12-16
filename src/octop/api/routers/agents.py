@@ -26,9 +26,11 @@ from octop.infra.agents.experts.avatar import (
     avatar_etag,
     delete_workspace_avatar,
     display_agent_icon_url,
+    display_avatar_bytes,
     read_workspace_avatar,
     write_workspace_avatar,
 )
+from octop.infra.agents.experts.skill_profiles import template_extension
 from octop.infra.agents.settings.compaction import COMPACTION_CONFIG_KEY, compaction_for_api
 from octop.infra.agents.settings.profile import (
     id_list_from_row,
@@ -231,6 +233,7 @@ def _row_dict(
         "config": public_cfg,
         "icon": row.icon,
         "template_name": row.template_name,
+        "expert_extension": template_extension(row.template_name, row.published_expert_id),
         "icon_name": row.icon_name or cfg.get("icon_name"),
         "icon_url": display_agent_icon_url(
             agent_id=row.agent_id,
@@ -250,6 +253,10 @@ def _row_dict(
         **agent_runtime_values(cfg),
         "compaction": compaction_for_api(cfg),
     }
+    if is_owner:
+        payload["created_at"] = row.created_at
+    else:
+        public_cfg.pop("team_auto_member_ids", None)
     if payload["kind"] == "team":
         registry = getattr(getattr(server, "app_runtime", None), "agent_registry", None)
         teams = getattr(registry, "teams", None)
@@ -602,7 +609,9 @@ async def get_agent_avatar(
     found = await read_workspace_avatar(workspace)
     if found is None:
         raise OctopError(ErrorCode.NOT_FOUND, "avatar not uploaded")
-    data, media_type = found
+    assert server.app_runtime is not None
+    row = server.app_runtime.agent_registry.get_row(agent_id)
+    data, media_type = display_avatar_bytes(row.template_name if row else None, *found)
     etag = avatar_etag(data)
     headers = {
         "Cache-Control": "private, no-cache",

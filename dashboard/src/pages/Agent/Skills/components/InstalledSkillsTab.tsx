@@ -1,5 +1,5 @@
 import { useMemo, useState, useCallback, useEffect } from "react";
-import { Checkbox, Form, Segmented, Tooltip } from "antd";
+import { Button, Checkbox, Form, Segmented, Tooltip } from "antd";
 import {
   Download,
   FileDown,
@@ -9,6 +9,9 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { expertMarketApi } from "../../../../api/modules/expertMarket";
+import { ExpertExtensionLink } from "../../../../components/ExpertExtensionLink";
+import { message } from "../../../../utils/antdMessage";
 import { useAgent } from "../../../../context/AgentContext";
 import { isAgentChatReady } from "../../../../utils/agentError";
 import { CardSkeleton } from "../../../../components/Skeleton";
@@ -74,6 +77,23 @@ export default function InstalledSkillsTab({
 }: InstalledSkillsTabProps) {
   const { t } = useTranslation();
   const { agents } = useAgent();
+  const ownerAgent = agents.find(
+    (agent) => agent.agent_id === agentId && agent.is_owner && !agent.bridge,
+  );
+  const extension = ownerAgent?.expert_extension;
+  const [installingExtension, setInstallingExtension] = useState(false);
+  const installExtension = async () => {
+    setInstallingExtension(true);
+    try {
+      await expertMarketApi.installExtension(agentId);
+      await fetchSkills();
+      message.success(t("experts.skillMatch.ready"));
+    } catch {
+      message.error(t("experts.skillMatch.retryFailed"));
+    } finally {
+      setInstallingExtension(false);
+    }
+  };
   const workspaceReady = useMemo(
     () =>
       isAgentChatReady(
@@ -389,6 +409,25 @@ export default function InstalledSkillsTab({
         />
       ) : null}
 
+      {kind === "custom" &&
+        extension &&
+        workspaceReady &&
+        !loading &&
+        !skills.some((skill) => skill.slug === extension.name) && (
+          <div className={styles.missingExtension}>
+            <span>
+              {t("experts.skillMatch.reference")}{" "}
+              <ExpertExtensionLink source={extension} />
+            </span>
+            <Button
+              size="small"
+              loading={installingExtension}
+              onClick={() => void installExtension()}
+            >
+              {t("experts.skillMatch.retry")}
+            </Button>
+          </div>
+        )}
       <div className={styles.skillsListArea}>{listContent}</div>
 
       <SkillDrawer

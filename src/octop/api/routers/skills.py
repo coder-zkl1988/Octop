@@ -44,6 +44,8 @@ from pydantic import BaseModel, Field
 from octop.api.common.agent import require_agent_owner_row, require_agent_row
 from octop.api.common.content_disposition import content_disposition
 from octop.api.deps import current_user, get_server, require_permission
+from octop.infra.agents.experts.extensions import download_extension, write_extension
+from octop.infra.agents.experts.skill_profiles import template_extension
 from octop.infra.agents.manager import (
     skill_package_ids_list,
 )
@@ -807,6 +809,39 @@ class _AgentWorkspaceInstallTarget:
         disabled = _disabled_set(self._config)
         disabled.discard(slug)
         await _persist_disabled(self._server, self._agent_id, disabled)
+
+
+class ExpertExtensionResult(BaseModel):
+    slug: str
+    installed: bool = Field(description="False if the workspace already contained this skill.")
+
+
+@router.post(
+    "/agents/{agent_id}/skills/expert-extension",
+    summary="Install a missing role extension without replacing workspace skills",
+    response_model=ExpertExtensionResult,
+)
+async def install_expert_extension(
+    agent_id: str,
+    request: Request,
+    user: Any = Depends(require_permission("skills")),
+    server: Any = Depends(get_server),
+) -> ExpertExtensionResult:
+    ctx = await _ctx(agent_id, user=user, as_user=None, server=server)
+    ref = template_extension(ctx.runtime.template_name, ctx.runtime.published_expert_id)
+    if ref is None:
+        raise OctopError(ErrorCode.NOT_FOUND, "expert has no extension")
+    if await ctx.workspace.aexists(f"skills/{ref.name}/SKILL.md"):
+        return ExpertExtensionResult(slug=ref.name, installed=False)
+    await _guard_package_only_skill_write(ctx.workspace, ctx.config, server, ref.name, user)
+    try:
+        package = await download_extension(ref)
+        installed = await write_extension(ctx.workspace, package)
+    except Exception as exc:
+        raise OctopError.localized(
+            ErrorCode.SKILL_IMPORT_FAILED, resolve_request_locale(request), reason=ref.name
+        ) from exc
+    return ExpertExtensionResult(slug=ref.name, installed=installed)
 
 
 @router.post(

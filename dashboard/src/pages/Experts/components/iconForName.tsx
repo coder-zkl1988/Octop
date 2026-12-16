@@ -147,14 +147,16 @@ export function ExpertIcon({
           src={stickerSrc(name)}
           alt=""
           className={className}
-          data-sticker={name}
+          loading="lazy"
+          decoding="async"
           // Fill the avatar frame the caller sized for a photo or an icon.
           style={{
             width: "100%",
             height: "100%",
             minWidth: size,
             minHeight: size,
-            objectFit: "contain",
+            objectFit: "cover",
+            borderRadius: "inherit",
             display: "block",
           }}
         />

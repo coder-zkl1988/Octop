@@ -1,0 +1,48 @@
+{
+  "zh": {
+    "review": "按本次任务复核适用项",
+    "preferred": "按当前步骤选用已启用的内置技能",
+    "optional": "仅在需要且用户已启用时使用",
+    "access": "涉及 {names} 时，先确认其可用性、数据范围与授权。不得自行开通连接、发送或花费。缺少权限时使用用户提供的材料，并注明未实际执行的部分。",
+    "uses": {
+      "plan": "将多步任务分成可验收的节点，注明先后依赖和待确认的决定。",
+      "ocr-and-documents": "从原件提取文字和表格，保留页码。难以辨认的字段标为待复核。",
+      "jupyter-live-kernel": "在数据副本上复算指标，保留输入口径、计算过程及一组抽样核对结果。",
+      "llm-wiki": "整理任务中的术语、来源与固定约束，用已有资料交叉核对。保存前确认可记录的范围。",
+      "excalidraw": "用草图对齐构图、关系或流程，标清关键元素与待确认项。",
+      "architecture-diagram": "标出组件边界、依赖和数据流向，区分已核实与拟议的结构。",
+      "powerpoint": "按听众组织结论和证据，导出后检查每页的溢出、图表标注和可读性。",
+      "office-documents": "按要求交付可编辑的文档、表格或幻灯片，另存副本并复查公式和版式。",
+      "nano-pdf": "只编辑用户指定的 PDF 副本，逐页对照变更范围，保留原始凭证。",
+      "systematic-debugging": "先稳定复现并记录基线，逐个验证假设，最后用相同输入验证修复。",
+      "fastmcp": "定义工具的输入、输出和错误场景，用本地测试数据验证正常和失败路径。",
+      "skill-creator": "将可复用操作写成触发条件、操作步骤和验收样例，检查技能格式。",
+      "docker-management": "核对容器状态和资源配置，执行会改变运行状态的操作前确认影响范围与授权。",
+      "watchers": "只在明确要求持续跟踪时配置观察目标、通知条件和停止时间。",
+      "manim-video": "把数学关系拆成关键帧，先检查样段的符号、比例与运动节奏。"
+    }
+  },
+  "en": {
+    "review": "Checks relevant to this task",
+    "preferred": "Use enabled built-ins relevant to this step",
+    "optional": "Use only when needed and enabled by the owner",
+    "access": "For {names}, first check availability, scope and authorization. Do not grant access, send or spend without consent. If unavailable, work from supplied material and identify unexecuted steps.",
+    "uses": {
+      "plan": "Break a multi-step request into verifiable milestones, dependencies and decisions requiring input.",
+      "ocr-and-documents": "Extract text and tables with page references. Flag uncertain fields for review.",
+      "jupyter-live-kernel": "Recompute metrics on a copy. Record definitions, calculations and a sample cross-check.",
+      "llm-wiki": "Organize terminology, sources and constraints. Cross-check existing material and confirm what can be retained.",
+      "excalidraw": "Sketch composition, relationships or flow. Label essential elements and open questions.",
+      "architecture-diagram": "Diagram components, boundaries, dependencies and data flow. Distinguish verified and proposed designs.",
+      "powerpoint": "Structure claims and evidence for the audience. Check exported slides for overflow, chart labels and readability.",
+      "office-documents": "Deliver editable documents, sheets or slides when requested. Save a copy and verify formulas and layout.",
+      "nano-pdf": "Edit only a requested PDF copy. Check changed pages against the original and preserve source records.",
+      "systematic-debugging": "Reproduce the issue, record a baseline, test hypotheses individually and verify with the same inputs.",
+      "fastmcp": "Specify tool inputs, outputs and errors. Exercise success and error paths with local test data.",
+      "skill-creator": "Specify triggers, steps and acceptance examples for reusable tasks. Validate the resulting skill.",
+      "docker-management": "Check container status and resource configuration. Confirm scope and authorization before state changes.",
+      "watchers": "Set a target, notification conditions and end time only when ongoing monitoring was requested.",
+      "manim-video": "Turn mathematical relationships into key frames. Check notation, scale and pacing in a sample."
+    }
+  }
+}

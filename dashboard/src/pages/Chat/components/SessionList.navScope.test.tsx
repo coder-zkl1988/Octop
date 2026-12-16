@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, vi } from "vitest";
@@ -19,6 +19,10 @@ vi.mock("../../Settings/AdvancedSettings/BridgeSettings", () => ({
 }));
 import type { OctopAgent } from "../../../context/AgentContext";
 import { octopThreadsApi } from "../../../api/modules/octopThreads";
+import {
+  SIDEBAR_FILTER_TOGGLE_EVENT,
+  SIDEBAR_SEARCH_TOGGLE_EVENT,
+} from "../../../utils/enterpriseShell";
 import MinimalAgentSessionNav from "./MinimalAgentSessionNav";
 import SessionList from "./SessionList";
 
@@ -89,6 +93,63 @@ function renderList() {
 describe("MinimalAgentSessionNav nav scopes", () => {
   beforeEach(() => {
     vi.spyOn(octopThreadsApi, "list").mockResolvedValue([]);
+  });
+
+  it("shows the team alongside independent experts without listing or searching its auto-installed members", async () => {
+    vi.stubEnv("VITE_ENTERPRISE_MODE", "1");
+    const user = userEvent.setup();
+    const roster = [
+      { ...agent({ agent_id: "manual", name: "已安装专家" }), is_owner: true },
+      { ...agent({ agent_id: "auto", name: "随团队安装" }), is_owner: true },
+      {
+        ...agent({ agent_id: "team", kind: "team", name: "运营团队" }),
+        is_owner: true,
+        member_ids: ["auto", "manual"],
+        config: { team_preset: "rednote", team_auto_member_ids: ["auto"] },
+      },
+    ];
+    try {
+      render(
+        <MemoryRouter>
+          <MinimalAgentSessionNav
+            agents={roster}
+            activeId={null}
+            activeAgentId="manual"
+            activeSessions={[]}
+            onSelect={vi.fn()}
+            onAgentSelect={vi.fn()}
+            onNewChat={vi.fn()}
+            onDeleteActive={vi.fn()}
+            onRenameActive={vi.fn()}
+            onPinActive={vi.fn()}
+            onFork={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+      expect(screen.getByText("已安装专家")).toBeInTheDocument();
+      expect(screen.getByText("运营团队")).toBeInTheDocument();
+      expect(screen.queryByText("随团队安装")).toBeNull();
+      expect(octopThreadsApi.list).not.toHaveBeenCalledWith(
+        "auto",
+        expect.anything(),
+      );
+      act(() => {
+        window.dispatchEvent(new Event(SIDEBAR_FILTER_TOGGLE_EVENT));
+      });
+      await user.click(screen.getByRole("tab", { name: "团队" }));
+      expect(screen.queryByText("已安装专家")).toBeNull();
+      expect(screen.getByText("运营团队")).toBeInTheDocument();
+      await user.click(screen.getByRole("tab", { name: "专家" }));
+      expect(screen.queryByText("运营团队")).toBeNull();
+      expect(screen.getByText("已安装专家")).toBeInTheDocument();
+      act(() => {
+        window.dispatchEvent(new Event(SIDEBAR_SEARCH_TOGGLE_EVENT));
+      });
+      await user.type(screen.getByRole("searchbox"), "随团队");
+      expect(screen.queryByText("随团队安装")).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("filters the same expert, team, and cloud tabs", async () => {

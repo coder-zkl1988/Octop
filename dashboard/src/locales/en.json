@@ -1159,6 +1159,124 @@
     "emptyGuideStepTemplateDetail": "Or create from the Expert Market for a ready-made starting point.",
     "myTeams": "My Teams",
     "teams": {
+      "search": "Find teams or members",
+      "rednoteAccess": {
+        "title": "Xiaohongshu workbench",
+        "action": "Open workbench",
+        "apps": "View apps",
+        "loading": "Checking plugin access…",
+        "offline": "Plugin unavailable. The team can still plan offline.",
+        "unknown": "Access unknown. The team can still plan offline.",
+        "read": "History only. New actions are unavailable.",
+        "locked": "No license. The team can still plan offline.",
+        "unassigned": "Ask your administrator to grant access. Offline planning is available.",
+        "write": "Granted {{features}}. Confirm publication and sensitive actions in the workbench.",
+        "ops": "Account operations",
+        "takeover": "Takeover",
+        "content": "Content",
+        "publish": "Publishing",
+        "comment": "Comments",
+        "analytics": "Analytics"
+      },
+      "presetTitle": "Recommended teams",
+      "presetGuide": "Preview each team and its members. Existing experts can be reused.",
+      "preview": "View members",
+      "addPreset": "Create team",
+      "newMember": "New",
+      "reuse": "Reuse",
+      "notRunning": "Not running",
+      "unavailable": "Unavailable",
+      "prepareMembers": "Reuse {{reuse}} and create {{create}} experts. The new team and experts are private.",
+      "creatingMember": "Preparing {{name}} ({{current}}/{{total}})",
+      "added": "Created “{{name}}”",
+      "presetError": "Setup incomplete. Experts already created are retained for retry.",
+      "alreadyCreated": "Created",
+      "openTeam": "Open chat",
+      "teamNameTaken": "An expert or team already has this name. Choose another name.",
+      "missingPortal": "Some members require the expert market. Reconnect to install.",
+      "waiting": "Loading members",
+      "retryCatalog": "Reload",
+      "membersCount": "{{count}} members",
+      "customTeam": "Custom team",
+      "stoppedHint": "Start inactive members in My Experts before delegating to them.",
+      "showTemplates": "Show templates",
+      "hideTemplates": "Hide templates",
+      "sourceMarket": "Market",
+      "reuseHint": "Existing skills, models and permissions stay unchanged.",
+      "presets": {
+        "product": {
+          "name": "Product Launch",
+          "description": "Turn user interviews into an MVP scope, interface plan and launch checklist."
+        },
+        "rednote": {
+          "name": "Xiaohongshu Operations",
+          "description": "Coordinate account setup, diagnosis, scheduling, comments and performance with the Xiaohongshu workbench.",
+          "duties": {
+            "agency-marketing-xiaohongshu-operator": "Operations and workbench",
+            "agency-marketing-content-creator": "Topics, templates and drafts",
+            "agency-design-image-prompt-engineer": "Assets, covers and references",
+            "agency-design-brand-guardian": "Brand, rights and preflight",
+            "agency-support-support-responder": "Comment triage and leads",
+            "agency-engineering-data-visualization-engineer": "24h, 3d and 7d performance"
+          }
+        },
+        "software": {
+          "name": "Full-Stack Delivery",
+          "description": "Design the architecture, implement both sides of the interface and verify the result."
+        },
+        "insights": {
+          "name": "Business Insights",
+          "description": "Reconcile operating data, explain unusual KPI movements and prepare an executive brief."
+        },
+        "knowledge": {
+          "name": "Knowledge Systems",
+          "description": "Organize source material, model knowledge and test retrieval and answer quality."
+        },
+        "studio": {
+          "name": "Short Video Studio",
+          "description": "Turn a brief into a script, storyboard, shot prompts and channel plan."
+        },
+        "brand": {
+          "name": "Brand and Design",
+          "description": "Align brand voice, visual storytelling and reusable interface standards."
+        },
+        "commerce": {
+          "name": "E-commerce Launch",
+          "description": "Prepare a pilot launch with product selection, pricing, listing copy and a livestream plan."
+        },
+        "founders": {
+          "name": "Founders' Office",
+          "description": "Compare market, product, engineering and financial perspectives to prioritize investments."
+        },
+        "growth": {
+          "name": "Channel Growth",
+          "description": "Adapt a campaign for WeChat, Douyin and Bilibili and plan attribution across channels."
+        },
+        "reliability": {
+          "name": "Service Reliability",
+          "description": "Combine service metrics, database health and release history into an incident timeline and recovery checklist."
+        },
+        "research": {
+          "name": "Evidence Review",
+          "description": "Find literature, assess evidence, reconcile methods and synthesize sourced findings."
+        },
+        "finance": {
+          "name": "Financial Planning",
+          "description": "Reconcile accounts and invoices, compare budget to actuals and model cash scenarios."
+        },
+        "career": {
+          "name": "Career Preparation",
+          "description": "Tailor a resume to the role, practice interview questions and plan skill development."
+        },
+        "health": {
+          "name": "Health Editorial Review",
+          "description": "Check evidence, promotional claims and privacy before professional review of a draft."
+        },
+        "supply": {
+          "name": "Supply Planning",
+          "description": "Compare suppliers, forecast stock and plan logistics with costed alternatives."
+        }
+      },
       "betaBadge": "Beta",
       "create": "Create team",
       "createTitle": "Create expert team",
@@ -1204,8 +1322,67 @@
     "marketSceneNext": "Scroll right",
     "sceneAll": "All",
     "sceneFeatured": "Featured",
-    "featuredHint": "Expert templates that shipped with Tabby before the expert market",
+    "assistingSkills": "Enabled by default with {{names}}. Change them in Skills.",
+    "sourceLocal": "Built in",
+    "sourceMarket": "Online market",
+    "sourceLabel": "Source",
+    "portalOffline": "The online market is unavailable. Built-in experts still work.",
+    "templatesOffline": "Built-in experts could not load. Only the online market is shown.",
+    "showMore": "Show more ({{remaining}} left)",
+    "localSkillSet": "Installed with this expert",
+    "skillMatch": {
+      "mirror": "Organization mirror",
+      "packaged": "{{count}} package skills, manageable after creation",
+      "optional": "Optional skills",
+      "createHint": "The defaults include {{names}}. Selected built-ins will also be enabled. Local dependencies may be required.",
+      "default": "Recommended",
+      "access": "Requires setup or access",
+      "reference": "Role extension",
+      "downloadHint": "Downloaded and verified at creation. You can opt out.",
+      "install": "Install with expert",
+      "installHint": "Downloads this skill and its files. If unavailable, the expert is still created. Retry from Skills.",
+      "noAccess": "Your account can create the expert without installing this skill.",
+      "partial": "Install missing extensions from the corresponding expert’s Skills tab. {{names}}",
+      "fallback": "GitHub fallback",
+      "teamInstall": "Download the listed extensions for {{count}} new members",
+      "retry": "Install extension",
+      "retryFailed": "Installation failed. Check connectivity and the source version before retrying.",
+      "ready": "Role extension installed",
+      "xhs": "Xiaohongshu plugin",
+      "more": "{{count}} other packaged skills"
+    },
+    "skillNames": {
+      "office-documents": "Office documents",
+      "skill-creator": "Skill authoring",
+      "manim-video": "Math animation",
+      "fastmcp": "MCP development",
+      "docker-management": "Docker management",
+      "watchers": "Watchers",
+      "llm-wiki": "Knowledge base",
+      "ocr-and-documents": "Document OCR",
+      "plan": "Planning",
+      "powerpoint": "Presentations",
+      "excalidraw": "Excalidraw",
+      "systematic-debugging": "Systematic debugging",
+      "jupyter-live-kernel": "Jupyter analysis",
+      "architecture-diagram": "Architecture diagrams",
+      "nano-pdf": "PDF editing"
+    },
+    "featuredHint": "Recommended built-in and market experts",
     "scenes": {
+      "ai": "AI & Models",
+      "company": "Leadership",
+      "data": "Data",
+      "game-development": "Games & XR",
+      "gis": "GIS",
+      "hardware": "Hardware",
+      "infrastructure": "Infrastructure",
+      "product": "Product & Projects",
+      "sales": "Sales",
+      "security": "Governance",
+      "specialized": "Specialists",
+      "supply-chain": "Supply Chain",
+      "testing": "Testing",
       "academic": "Academic",
       "content-creation": "Content Creation",
       "design": "Design",
@@ -1418,6 +1595,22 @@
     "teamTemplateFilesSummary": "View team template files",
     "teamFilesSummary": "Template files and storage configuration",
     "runtimeSettingsSummary": "Model parameters, tool limits, retries and compaction",
+    "catExpressions": {
+      "featured": "Favorites",
+      "original": "Original portrait",
+      "label": "Filter by expression",
+      "happy": "Joyful",
+      "wink": "Winking",
+      "playful": "Playful",
+      "sweet": "Gentle",
+      "surprise": "Surprised",
+      "curious": "Thoughtful",
+      "focus": "Focused",
+      "proud": "Proud",
+      "grumpy": "Grumpy",
+      "sleepy": "Sleepy",
+      "pleading": "Pleading"
+    },
     "avatarChoosePreset": "Choose a preset",
     "advancedOptions": "Runtime parameters",
     "temperature": "Temperature",
@@ -1587,6 +1780,9 @@
     "editorSource": "Source",
     "newBodyTemplate": "# My subagent\n\nDescribe this subagent's role, personality, and how it should help. The parent agent uses this Markdown when delegating work.\n",
     "divisions": {
+      "company": "Leadership",
+      "healthcare": "Healthcare",
+      "research": "Research",
       "academic": "Academic",
       "design": "Design",
       "engineering": "Engineering",

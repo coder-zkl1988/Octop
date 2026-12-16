@@ -949,6 +949,7 @@ function EditAgentDrawerBody({
                 className={avatarPickerStyles.formItem}
               >
                 <ExpertAvatarPicker
+                  templateId={agent.template_name}
                   iconUrl={iconUrl}
                   iconName={agent.icon_name}
                   color={

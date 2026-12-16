@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Button, Drawer, Input, Modal, Result, Spin, Tag, Tooltip } from "antd";
 import { message } from "@/utils/antdMessage";
@@ -22,6 +22,7 @@ import { setPendingPrefillText } from "../../Chat/hooks/chatStore";
 import detailModalStyles from "../../../components/EnterpriseCapabilityHubBar/EnterpriseDetailModal.module.less";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { ExpertSkillMatch } from "./ExpertSkillMatch";
 import cx from "classnames";
 import PillScroller from "../../../components/PillScroller";
 import {
@@ -33,7 +34,8 @@ import type { PublishedExpert } from "../../../api/modules/publishedExperts";
 import { PublishedExpertCard } from "./PublishedExpertCard";
 import { OctopEmptyMascot } from "../../../components/EmptyState";
 import { FadeInImg } from "../../../components/FadeInImg";
-import { CardSkeleton } from "../../../components/Skeleton";
+import type { ExpertCatalogState } from "../../../hooks/useExpertCatalog";
+import { useAgent } from "../../../context/AgentContext";
 import Markdown from "../../../components/Markdown/LazyMarkdown";
 import { apiErrorMessage } from "../../../utils/apiError";
 import { isCatalogNetworkError } from "../../../utils/networkError";
@@ -44,11 +46,16 @@ import {
   splitMarkdownFrontmatter,
 } from "../../../utils/markdown";
 import { ExpertIcon, iconForName } from "./iconForName";
-import { MARKET_SCENE_FEATURED, visibleMarketExperts } from "./marketFeatured";
+import {
+  matchesTemplate,
+  MARKET_SCENE_FEATURED,
+  visibleMarketExperts,
+} from "./marketFeatured";
 import { interactiveDivProps } from "@/utils/a11y";
 import styles from "../index.module.less";
 
 interface ExpertMarketTabProps {
+  catalog: ExpertCatalogState;
   lang: "zh" | "en";
   installedExpertIds: Set<string>;
   onRequestCreate: (expert: MarketExpert) => void;
@@ -93,6 +100,7 @@ function taskExampleTexts(expert: MarketExpert, lang: "zh" | "en"): string[] {
 }
 
 export default function ExpertMarketTab({
+  catalog,
   lang,
   installedExpertIds,
   onRequestCreate,
@@ -104,112 +112,97 @@ export default function ExpertMarketTab({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const enterpriseShell = isEnterpriseDesktopShell();
-  const [items, setItems] = useState<MarketExpert[]>([]);
-  const [scenes, setScenes] = useState<string[]>([]);
+  const {
+    items,
+    loading,
+    localError,
+    portalError,
+    reload: reloadMarket,
+  } = catalog;
+  const { agents, setActiveAgent } = useAgent();
+  const scenes = useMemo(
+    () => [...new Set(items.map((e) => e.scene || "").filter(Boolean))],
+    [items],
+  );
+  const [limit, setLimit] = useState(36);
   const [activeScene, setActiveScene] = useState(MARKET_SCENE_FEATURED);
   const [source, setSource] = useState<
     typeof SOURCE_REMOTE | typeof SOURCE_PUBLISHED
   >(SOURCE_REMOTE);
   const [keyword, setKeyword] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [networkFailure, setNetworkFailure] = useState(false);
-  const [listQuery, setListQuery] = useState<string | null>(null);
-  const listQueryRef = useRef<string | null>(null);
-  const reqGen = useRef(0);
   const [selected, setSelected] = useState<MarketExpert | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const version = useRef(0);
+  const closeDetail = () => {
+    version.current++;
+    setSelected(null);
+    setDetailLoading(false);
+  };
 
-  const fetchMarket = useCallback(
-    async (query: string, gen: number, force = false) => {
-      if (gen !== reqGen.current) return;
-      const trimmed = query.trim();
-      if (force) setRefreshing(true);
-      else if (listQueryRef.current === null) setLoading(true);
-      try {
-        const resp = await expertMarketApi.list(trimmed);
-        if (gen !== reqGen.current) return;
-        setItems(resp?.items ?? []);
-        if (Array.isArray(resp?.scenes) && resp.scenes.length > 0) {
-          setScenes(resp.scenes);
-        }
-        listQueryRef.current = trimmed;
-        setListQuery(trimmed);
-        setLoadFailed(false);
-        setNetworkFailure(false);
-      } catch (err) {
-        if (gen !== reqGen.current) return;
-        const network = isCatalogNetworkError(err, "NETWORK_ERROR");
-        setNetworkFailure(network);
-        if (listQueryRef.current === null) {
-          setLoadFailed(true);
-        } else {
-          listQueryRef.current = trimmed;
-          setListQuery(trimmed);
-          message.error(
-            network
-              ? t("apiErrors.NETWORK_ERROR")
-              : t("experts.marketUnavailable"),
-          );
-        }
-      } finally {
-        if (gen === reqGen.current) {
-          setLoading(false);
-          setRefreshing(false);
-        }
-      }
-    },
-    [t],
-  );
-
-  useEffect(() => {
-    const gen = ++reqGen.current;
-    const query = keyword;
-    const timer = setTimeout(() => {
-      void fetchMarket(query, gen);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [keyword, fetchMarket]);
-
-  const reloadMarket = useCallback(() => {
-    const gen = ++reqGen.current;
-    void fetchMarket(keyword, gen, true);
-  }, [fetchMarket, keyword]);
-
-  const openDetail = useCallback(
-    async (expert: MarketExpert) => {
-      setSelected(expert);
-      setDetailLoading(true);
-      try {
+  const openDetail = async (expert: MarketExpert) => {
+    const current = ++version.current;
+    setSelected(expert);
+    if (expert.bundled && enterpriseShell) {
+      setDetailLoading(false);
+      return;
+    }
+    setDetailLoading(true);
+    try {
+      if (expert.bundled) {
+        const detail = await expertMarketApi.bundledDetail(expert.id);
+        const soul = detail.file_contents?.find(
+          (file) => file.name === "SOUL.md",
+        )?.content;
+        if (current === version.current)
+          setSelected({ ...expert, content: { [lang]: soul } });
+      } else {
         const detail = await expertMarketApi.get(expert.slug);
-        setSelected(detail);
-      } catch (err) {
+        if (current === version.current)
+          setSelected({ ...detail, bundled: false });
+      }
+    } catch (err) {
+      if (current === version.current)
         message.error(
           apiErrorMessage(err, t("experts.marketDetailLoadFailed"), t),
         );
-      } finally {
-        setDetailLoading(false);
-      }
-    },
-    [t],
-  );
+    } finally {
+      if (current === version.current) setDetailLoading(false);
+    }
+  };
 
-  const openCreate = useCallback(
-    (expert: MarketExpert) => {
-      setSelected(null);
-      onRequestCreate(expert);
-    },
-    [onRequestCreate],
-  );
+  const openCreate = (expert: MarketExpert) => {
+    closeDetail();
+    onRequestCreate(expert);
+  };
 
   const selectedTaskExamples = selected ? taskExampleTexts(selected, lang) : [];
 
   const visibleItems = useMemo(() => {
     const queryText = keyword.trim();
-    const searching = Boolean(queryText) && listQuery === queryText;
-    return visibleMarketExperts(items, activeScene, searching);
-  }, [activeScene, items, keyword, listQuery]);
+    const filtered = queryText
+      ? items.filter(
+          (item) =>
+            matchesTemplate(item, queryText) ||
+            [
+              ...(item.preferred_skills ?? []),
+              ...(item.skill_profile?.optional_skills ?? []),
+            ].some((id) =>
+              t("experts.skillNames." + id, { defaultValue: id })
+                .toLowerCase()
+                .includes(queryText.toLowerCase()),
+            ) ||
+            item.skill_profile?.tools.some((id) =>
+              t("tools." + id, { defaultValue: id })
+                .toLowerCase()
+                .includes(queryText.toLowerCase()),
+            ) ||
+            sceneLabel(item.scene || "", t)
+              .toLowerCase()
+              .includes(queryText.toLowerCase()),
+        )
+      : items;
+    return visibleMarketExperts(filtered, activeScene, Boolean(queryText));
+  }, [activeScene, items, keyword, t]);
 
   const sceneOptions = useMemo(
     () => [
@@ -217,13 +210,16 @@ export default function ExpertMarketTab({
         value: MARKET_SCENE_FEATURED,
         label: t("experts.sceneFeatured", "精选"),
       },
-      { value: SCENE_ALL, label: sceneLabel(SCENE_ALL, t) },
+      {
+        value: SCENE_ALL,
+        label: sceneLabel(SCENE_ALL, t) + " (" + items.length + ")",
+      },
       ...scenes.map((scene) => ({
         value: scene,
         label: sceneLabel(scene, t),
       })),
     ],
-    [scenes, t],
+    [scenes, items.length, t],
   );
 
   const workflowDoc = useMemo(() => {
@@ -246,10 +242,15 @@ export default function ExpertMarketTab({
   }, [lang, selected]);
 
   const queryText = keyword.trim();
-  const catalogReady = listQuery !== null;
-  const catalogFailed = loadFailed && !catalogReady;
+  const catalogReady = items.length > 0;
+  const catalogFailed =
+    !loading && !catalogReady && Boolean(portalError || localError);
   const initialLoading = loading && !catalogReady;
-  const marketAwaiting = catalogReady && listQuery !== queryText;
+  const refreshing = loading && catalogReady;
+  const networkFailure = isCatalogNetworkError(portalError, "NETWORK_ERROR");
+  const skills = selected ? (
+    <ExpertSkillMatch expert={selected} lang={lang} />
+  ) : null;
   const visiblePublished = useMemo(() => {
     const query = queryText.toLowerCase();
     if (!query) return publishedExperts;
@@ -277,7 +278,6 @@ export default function ExpertMarketTab({
     source === SOURCE_REMOTE &&
     !catalogFailed &&
     catalogReady &&
-    !marketAwaiting &&
     !queryText &&
     sceneOptions.length > 1;
 
@@ -320,7 +320,10 @@ export default function ExpertMarketTab({
               allowClear
               value={keyword}
               placeholder={t("experts.marketSearchPlaceholder")}
-              onChange={(e) => setKeyword(e.target.value)}
+              onChange={(e) => {
+                setLimit(36);
+                setKeyword(e.target.value);
+              }}
             />
             <button
               className={styles.toolbarIconBtn}
@@ -340,12 +343,28 @@ export default function ExpertMarketTab({
         </div>
       )}
 
+      {!publishedOnly &&
+      catalogReady &&
+      (Boolean(portalError) || localError) &&
+      !loading ? (
+        <div className={styles.localNotice} role="status">
+          {t(
+            portalError ? "experts.portalOffline" : "experts.templatesOffline",
+          )}
+          <Button size="small" type="link" onClick={() => void reloadMarket()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      ) : null}
       {showSceneTabs ? (
         <PillScroller
           className={styles.marketSceneScroller}
           options={sceneOptions}
           active={activeScene}
-          onSelect={setActiveScene}
+          onSelect={(scene) => {
+            setActiveScene(scene);
+            setLimit(36);
+          }}
           prevLabel={t("experts.marketScenePrev")}
           nextLabel={t("experts.marketSceneNext")}
         />
@@ -396,19 +415,7 @@ export default function ExpertMarketTab({
         </>
       ) : (
         <>
-          {marketAwaiting ? (
-            <div className={styles.loadingSkeleton}>
-              <CardSkeleton
-                count={6}
-                containerStyle={{
-                  gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
-                  rowGap: 16,
-                  columnGap: 12,
-                  padding: "20px 0 24px",
-                }}
-              />
-            </div>
-          ) : visibleItems.length === 0 ? (
+          {visibleItems.length === 0 ? (
             <div className={styles.emptyState}>
               <Layers size={48} style={{ color: "var(--fn-text-tertiary)" }} />
               <div className={styles.emptyTitle}>
@@ -420,7 +427,7 @@ export default function ExpertMarketTab({
             </div>
           ) : (
             <div className={styles.cardGrid}>
-              {visibleItems.map((expert) => {
+              {visibleItems.slice(0, limit).map((expert) => {
                 const installed = installedExpertIds.has(expert.id);
                 const label = labelOf(expert, lang);
                 const desc = descOf(expert, lang);
@@ -476,7 +483,9 @@ export default function ExpertMarketTab({
                       </div>
                       <div className={styles.agentCard2TitleBlock}>
                         <div className={styles.agentCard2NameRow}>
-                          <div className={styles.agentCard2Name}>{label}</div>
+                          <div className={styles.agentCard2Name} title={label}>
+                            {label}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -520,13 +529,22 @@ export default function ExpertMarketTab({
               })}
             </div>
           )}
+          {visibleItems.length > limit ? (
+            <div className={styles.showMore}>
+              <Button onClick={() => setLimit((n) => n + 36)}>
+                {t("experts.showMore", {
+                  remaining: visibleItems.length - limit,
+                })}
+              </Button>
+            </div>
+          ) : null}
         </>
       )}
 
       {enterpriseShell ? (
         <Modal
           open={!!selected}
-          onCancel={() => setSelected(null)}
+          onCancel={closeDetail}
           footer={null}
           closable={false}
           centered
@@ -535,7 +553,9 @@ export default function ExpertMarketTab({
           rootClassName={detailModalStyles.modalWrap}
         >
           {selected && (
-            <div className={detailModalStyles.inner}>
+            <div
+              className={cx(detailModalStyles.inner, styles.expertDetailBody)}
+            >
               <div className={detailModalStyles.topRow}>
                 <div className={detailModalStyles.identity}>
                   <div className={detailModalStyles.avatarBox}>
@@ -570,7 +590,7 @@ export default function ExpertMarketTab({
                   type="button"
                   className={detailModalStyles.closeBtn}
                   aria-label={t("common.close", "关闭")}
-                  onClick={() => setSelected(null)}
+                  onClick={closeDetail}
                 >
                   <X size={16} />
                 </button>
@@ -605,12 +625,12 @@ export default function ExpertMarketTab({
               <div className={detailModalStyles.metricsRow}>
                 <div className={detailModalStyles.metricItem}>
                   <span className={detailModalStyles.metricVal}>
-                    {workflowDoc.meta.version
-                      ? `v${workflowDoc.meta.version}`
-                      : "v1.0.0"}
+                    {selected.bundled
+                      ? t("experts.sourceLocal")
+                      : t("experts.sourceMarket")}
                   </span>
                   <span className={detailModalStyles.metricLabel}>
-                    {t("enterpriseShell.hub.version", "版本")}
+                    {t("experts.sourceLabel")}
                   </span>
                 </div>
                 <div className={detailModalStyles.metricItem}>
@@ -624,6 +644,7 @@ export default function ExpertMarketTab({
                 </div>
               </div>
 
+              {skills}
               {detailLoading ? (
                 <div style={{ textAlign: "center", padding: "12px 0" }}>
                   <Spin size="small" />
@@ -651,9 +672,19 @@ export default function ExpertMarketTab({
                         type="button"
                         className={detailModalStyles.promptItem}
                         onClick={() => {
+                          const agent = agents.find(
+                            (a) => a.template_name === selected.id && !a.bridge,
+                          );
+                          if (!agent) {
+                            openCreate(selected);
+                            return;
+                          }
                           setPendingPrefillText(text);
-                          setSelected(null);
-                          navigate("/chat", { state: { prefillInput: text } });
+                          setActiveAgent(agent.agent_id);
+                          closeDetail();
+                          navigate("/chat/" + agent.agent_id, {
+                            state: { prefillInput: text },
+                          });
                         }}
                       >
                         <span>“{text}”</span>
@@ -685,7 +716,7 @@ export default function ExpertMarketTab({
           width={560}
           styles={{ wrapper: { maxWidth: "100vw" } }}
           destroyOnHidden
-          onClose={() => setSelected(null)}
+          onClose={closeDetail}
           title={selected ? labelOf(selected, lang) : ""}
           footer={
             selected ? (
@@ -708,6 +739,7 @@ export default function ExpertMarketTab({
               <p className={styles.marketDrawerDesc}>
                 {descOf(selected, lang) || t("experts.noMarketDescription")}
               </p>
+              {skills}
               <div>
                 <div className={styles.marketSectionTitle}>
                   {t("experts.marketQuickPrompts")}

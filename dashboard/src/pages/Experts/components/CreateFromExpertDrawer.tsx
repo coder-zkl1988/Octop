@@ -1,7 +1,17 @@
 // dashboard/src/pages/Experts/components/CreateFromExpertDrawer.tsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Drawer, Form, Input, Radio, Select, Spin } from "antd";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Drawer,
+  Form,
+  Input,
+  Radio,
+  Select,
+  Spin,
+} from "antd";
 import { message } from "@/utils/antdMessage";
 
 import { request } from "../../../api/request";
@@ -44,6 +54,8 @@ import {
   type AgentRuntimeFormValues,
 } from "../../../utils/agentRuntimeConfig";
 import { useAgentFormResources } from "../../../hooks/useAgentFormResources";
+import { ExpertExtensionLink } from "../../../components/ExpertExtensionLink";
+import { userCan } from "../../../utils/permissions";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { pickLocale } from "../../../utils/localizedText";
 import {
@@ -248,6 +260,7 @@ export default function CreateFromExpertDrawer({
   const [runtimeOpen, setRuntimeOpen] = useState(false);
   const { t } = useTranslation();
   const currentUser = useCurrentUser();
+  const canInstall = userCan(currentUser, "skills");
   const allowedBackendTypes = currentUser?.allowed_backend_types;
   const createBackendChoice = defaultCreateBackendChoice(
     allowedBackendTypes,
@@ -272,6 +285,8 @@ export default function CreateFromExpertDrawer({
       root_dir?: string;
       workspace_dir?: string;
       workspace_dir_auto?: string;
+      optional_skills?: string[];
+      install_extension?: boolean;
       skill_package_ids?: string[];
       knowledge_base_ids?: string[];
       mcp_servers?: string[];
@@ -376,6 +391,8 @@ export default function CreateFromExpertDrawer({
       composite_default: DEFAULT_BACKEND,
       workspace_dir: "",
       workspace_dir_auto: "",
+      optional_skills: [],
+      install_extension: true,
       skill_package_ids: [],
       knowledge_base_ids: [],
       mcp_servers: [],
@@ -393,7 +410,16 @@ export default function CreateFromExpertDrawer({
     setDetailLoading(true);
     const templateDetail =
       source.kind === "market"
-        ? Promise.resolve<ExpertDetail>({})
+        ? source.expert.skill_profile && !source.expert.file_contents
+          ? expertMarketApi
+              .get(source.expert.slug)
+              .then(
+                (item) =>
+                  ({ file_contents: item.file_contents ?? [] }) as ExpertDetail,
+              )
+          : Promise.resolve<ExpertDetail>({
+              file_contents: source.expert.file_contents ?? [],
+            })
         : request<ExpertDetail>(
             source.kind === "builtin"
               ? `/experts/${encodeURIComponent(source.expert.id)}`
@@ -556,6 +582,15 @@ export default function CreateFromExpertDrawer({
         conversation_mode: values.conversation_mode,
         visibility: expertVisibility,
         group_ids: expertVisibility === "groups" ? expertGroupIds : [],
+        ...(profile?.extension
+          ? {
+              install_extension:
+                canInstall && values.install_extension !== false,
+            }
+          : {}),
+        ...(values.optional_skills?.length && source.kind !== "published"
+          ? { optional_skills: values.optional_skills }
+          : {}),
         ...(composerPatch.file_overrides.length
           ? { file_overrides: composerPatch.file_overrides }
           : {}),
@@ -572,6 +607,7 @@ export default function CreateFromExpertDrawer({
       let body: {
         agent_id: string;
         name: string;
+        extension_errors?: string[];
         hub_skill_errors?: string[];
         copy_skill_errors?: string[];
       };
@@ -593,6 +629,7 @@ export default function CreateFromExpertDrawer({
         body = {
           agent_id: created.agent_id,
           name: created.name,
+          extension_errors: created.extension_errors,
           hub_skill_errors: created.hub_skill_errors,
           copy_skill_errors: created.copy_skill_errors,
         };
@@ -617,6 +654,14 @@ export default function CreateFromExpertDrawer({
         } catch {
           message.warning(t("experts.storageLocation.later"));
         }
+      }
+      if (body.extension_errors?.length) {
+        message.warning(
+          t("experts.skillMatch.partial", {
+            names: body.extension_errors.join(", "),
+          }),
+          8,
+        );
       }
       warnComposerPartial(body, t);
       if (avatarFile) {
@@ -669,17 +714,29 @@ export default function CreateFromExpertDrawer({
     models,
     t("experts.defaultModelAuto"),
   );
-  const createBlocked = submitting || hasNoModels;
+  const profile =
+    source && source.kind !== "published" ? source.expert.skill_profile : null;
+  const createBlocked = submitting || hasNoModels || detailLoading;
 
   const { configFiles, skillGroups, subagentFiles } = groupExpertFiles(
     ensurePromptFiles(fileContents),
   );
+  const packagedSkills = useMemo(
+    () =>
+      source?.kind === "market"
+        ? (source.expert.skill_slugs ?? []).filter(
+            (slug) => slug !== profile?.slug,
+          )
+        : [],
+    [profile, source],
+  );
   const selectedSkillSlugs = useMemo(() => {
     const slugs = new Set(skillGroups.map((group) => group.name));
+    for (const slug of packagedSkills) slugs.add(slug);
     for (const skill of pendingHubSkills) slugs.add(skill.skill_name);
     for (const skill of pendingCopySkills) slugs.add(skill.slug);
     return slugs;
-  }, [pendingCopySkills, pendingHubSkills, skillGroups]);
+  }, [packagedSkills, pendingCopySkills, pendingHubSkills, skillGroups]);
 
   const localEditFile = localEditPath
     ? fileContents.find((file) => file.name === localEditPath) ?? null
@@ -736,7 +793,12 @@ export default function CreateFromExpertDrawer({
 
   const skillPreviewGroups = skillGroups.map((group) => ({
     key: group.name,
-    label: `${group.emoji ?? ""} ${group.displayName}`.trim(),
+    label: `${group.emoji ?? ""} ${
+      (source &&
+        source.kind !== "published" &&
+        pickLocale(source.expert.skill_labels?.[group.name], lang)) ||
+      group.displayName
+    }`.trim(),
     path: `skills/${group.name}/`,
     description: group.description,
     files: group.files.map((f) => {
@@ -810,6 +872,9 @@ export default function CreateFromExpertDrawer({
             className={avatarPickerStyles.formItem}
           >
             <ExpertAvatarPicker
+              templateId={
+                source && source.kind !== "published" ? source.expert.id : null
+              }
               iconUrl={
                 avatarPreview ??
                 (avatarPresetTouched
@@ -991,6 +1056,52 @@ export default function CreateFromExpertDrawer({
 
         {/* ── Skills & resources ───────────────────────────── */}
         <ExpertDrawerSection id={SECTION_IDS.resources}>
+          {profile?.extension && (
+            <Form.Item
+              label={t("experts.skillMatch.reference")}
+              extra={t(
+                canInstall
+                  ? "experts.skillMatch.installHint"
+                  : "experts.skillMatch.noAccess",
+              )}
+            >
+              {canInstall && (
+                <Form.Item
+                  noStyle
+                  name="install_extension"
+                  valuePropName="checked"
+                >
+                  <Checkbox disabled={submitting}>
+                    {t("experts.skillMatch.install")}
+                  </Checkbox>
+                </Form.Item>
+              )}
+              <ExpertExtensionLink source={profile.extension} />
+            </Form.Item>
+          )}
+          {profile && (
+            <Form.Item
+              name="optional_skills"
+              label={t("experts.skillMatch.optional")}
+              extra={t("experts.skillMatch.createHint", {
+                names: profile.preferred_skills
+                  .map((slug) =>
+                    t("experts.skillNames." + slug, { defaultValue: slug }),
+                  )
+                  .join(lang === "zh" ? "、" : ", "),
+              })}
+            >
+              <Checkbox.Group
+                disabled={submitting}
+                options={profile.optional_skills.map((slug) => ({
+                  value: slug,
+                  label: t("experts.skillNames." + slug, {
+                    defaultValue: slug,
+                  }),
+                }))}
+              />
+            </Form.Item>
+          )}
           <Form.Item
             name="skill_package_ids"
             label={t("experts.skillPackagesLabel")}
@@ -1070,7 +1181,7 @@ export default function CreateFromExpertDrawer({
               label={
                 <ExpertFieldLabel
                   label={t("experts.skillFilesTitle", {
-                    count: skillGroups.length + pendingHubSkills.length,
+                    count: selectedSkillSlugs.size,
                   })}
                   action={t("experts.addSkill")}
                   onAction={() => setSkillPickerOpen(true)}
@@ -1081,12 +1192,24 @@ export default function CreateFromExpertDrawer({
                 <div style={{ textAlign: "center", padding: "16px 0" }}>
                   <Spin size="small" />
                 </div>
-              ) : skillGroups.length === 0 && pendingHubSkills.length === 0 ? (
+              ) : selectedSkillSlugs.size === 0 ? (
                 <div className={expertDrawerStyles.rowEmpty}>
                   {t("experts.noSkillFiles")}
                 </div>
               ) : (
                 <>
+                  {packagedSkills.length > 0 && (
+                    <details className={styles.skillSummary}>
+                      <summary>
+                        {t("experts.skillMatch.packaged", {
+                          count: packagedSkills.length,
+                        })}
+                      </summary>
+                      <p className={expertDrawerStyles.hint}>
+                        {packagedSkills.join(" · ")}
+                      </p>
+                    </details>
+                  )}
                   {skillPreviewGroups.map((group) => (
                     <div key={group.key} style={{ marginBottom: 12 }}>
                       <div className={expertDrawerStyles.subgroupTitle}>

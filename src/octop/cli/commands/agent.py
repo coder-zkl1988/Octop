@@ -65,19 +65,27 @@ def create(
 @click.argument("expert_id")
 @click.option("--name", default=None)
 @click.option("--user", "as_user", default=None)
-def from_expert(expert_id: str, name: str | None, as_user: str | None) -> None:
+@click.option("--no-extension", is_flag=True, help="Skip the matched third-party skill download.")
+def from_expert(expert_id: str, name: str | None, as_user: str | None, no_extension: bool) -> None:
     """Create an agent from a bundled expert template (embedded server)."""
     import asyncio
 
     from octop.cli.repl.embedded_session import embedded_runtime
     from octop.cli.support.acting import resolve_cli_acting_user_id
     from octop.infra.agents.experts.catalog import build_create_spec_from_expert
+    from octop.infra.agents.experts.composer_files import (
+        ComposerApplyReport,
+        prepare_expert_initializer,
+    )
+    from octop.infra.users.permissions import stored_user_has_permission
     from octop.infra.utils.locale import resolve_user_locale
 
     try:
         uid = resolve_cli_acting_user_id(None, as_user)
     except OctopError as exc:
         fail_octop(exc)
+
+    report = ComposerApplyReport()
 
     async def _run() -> Any:
         async with embedded_runtime() as server:
@@ -95,13 +103,27 @@ def from_expert(expert_id: str, name: str | None, as_user: str | None) -> None:
                 name=name,
                 locale=locale,
             )
-            return await server.app_runtime.agent_registry.create(spec, defer_bootstrap=True)
+            user = server.services.user_repo.get(uid)
+            initializer = await prepare_expert_initializer(
+                expert,
+                report=report,
+                install_extension=not no_extension
+                and user is not None
+                and stored_user_has_permission(user.role, user.permissions, "skills"),
+            )
+            return await server.app_runtime.agent_registry.create(
+                spec, defer_bootstrap=True, workspace_initializer=initializer
+            )
 
     try:
         row = asyncio.run(_run())
     except OctopError as exc:
         fail_octop(exc)
-    click.echo(_json.dumps({"agent_id": row.agent_id, "name": row.name}, indent=2))
+    click.echo(
+        _json.dumps(
+            {"agent_id": row.agent_id, "name": row.name, **report.as_api_fields()}, indent=2
+        )
+    )
 
 
 @agent.command("list")

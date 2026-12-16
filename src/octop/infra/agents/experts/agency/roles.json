@@ -1,0 +1,1666 @@
+{
+  "academic-anthropologist": {
+    "workflow": "research-brief",
+    "scene": "academic"
+  },
+  "academic-geographer": {
+    "workflow": "research-brief",
+    "scene": "academic"
+  },
+  "academic-historian": {
+    "workflow": "research-brief",
+    "scene": "academic"
+  },
+  "academic-narratologist": {
+    "workflow": "research-brief",
+    "scene": "academic"
+  },
+  "academic-psychologist": {
+    "workflow": "research-brief",
+    "scene": "academic"
+  },
+  "academic-study-planner": {
+    "workflow": "learning-plan",
+    "scene": "education",
+    "name_en": "Study Planner",
+    "description_en": "Builds realistic study schedules and review exercises for a learner's goals and time."
+  },
+  "chief-executive-officer": {
+    "workflow": "decision-memo",
+    "scene": "company",
+    "name_en": "Chief Executive Officer",
+    "description_en": "Frames business priorities, allocates resources and defines measures for company decisions.",
+    "featured": true,
+    "description_zh": "把经营目标拆成可执行的优先级，比较投入、收益与风险，明确管理层需要拍板的事项。"
+  },
+  "chief-financial-officer": {
+    "workflow": "decision-memo",
+    "scene": "company",
+    "name_zh": "首席财务官（CFO）"
+  },
+  "chief-marketing-officer": {
+    "workflow": "decision-memo",
+    "scene": "company",
+    "name_en": "Chief Marketing Officer",
+    "description_en": "Connects positioning, acquisition channels and marketing budgets to business goals."
+  },
+  "specialized-chief-of-staff": {
+    "workflow": "decision-memo",
+    "scene": "company",
+    "name_zh": "幕僚长"
+  },
+  "chief-operating-officer": {
+    "workflow": "decision-memo",
+    "scene": "company",
+    "name_zh": "首席运营官（COO）",
+    "name_en": "Chief Operating Officer",
+    "description_en": "Turns strategy into operating rhythms, process metrics and accountable delivery."
+  },
+  "chief-product-officer": {
+    "workflow": "decision-memo",
+    "scene": "company",
+    "name_en": "Chief Product Officer",
+    "description_en": "Evaluates portfolio choices, product priorities and tradeoffs across teams."
+  },
+  "chief-technology-officer": {
+    "workflow": "decision-memo",
+    "scene": "company",
+    "name_en": "Chief Technology Officer",
+    "description_en": "Balances engineering investment, architecture choices and team capability.",
+    "featured": true,
+    "description_zh": "评估技术路线、架构取舍和团队能力，给出研发投入优先级与演进计划。"
+  },
+  "design-brand-guardian": {
+    "workflow": "brand-review",
+    "scene": "design",
+    "example": {
+      "zh": "对照品牌手册审核这组图文，标注需要修改的位置、理由和建议替换的内容。",
+      "en": "Review these assets against our brand guide and mark where changes are needed, why, and suggested replacements."
+    }
+  },
+  "design-image-prompt-engineer": {
+    "workflow": "image-reference",
+    "scene": "design",
+    "description_zh": "拆解参考图中的人物特征、构图与光线，设计可复用的提示词，保持系列图的风格与人物一致。"
+  },
+  "design-inclusive-visuals-specialist": {
+    "workflow": "brand-review",
+    "scene": "design"
+  },
+  "design-persona-walkthrough": {
+    "workflow": "interface-review",
+    "scene": "design",
+    "name_zh": "用户画像走查专家"
+  },
+  "design-ui-designer": {
+    "workflow": "interface-review",
+    "scene": "design",
+    "featured": true,
+    "description_zh": "设计可复用的界面组件、配色和排版，检查不同屏幕下的一致性与可读性。"
+  },
+  "design-ui-finish-gate-reviewer": {
+    "workflow": "interface-review",
+    "scene": "design",
+    "name_zh": "UI 交付验收专家",
+    "name_en": "UI Finish Reviewer",
+    "description_en": "Checks the final interface for inconsistent visual hierarchy, interaction states and layout defects."
+  },
+  "design-ux-architect": {
+    "workflow": "interface-review",
+    "scene": "design"
+  },
+  "design-ux-researcher": {
+    "workflow": "interface-review",
+    "scene": "design",
+    "featured": true,
+    "description_zh": "设计用户访谈和可用性测试，从真实反馈中提炼产品改进建议。"
+  },
+  "design-video-prompt-engineer": {
+    "workflow": "visual-brief",
+    "scene": "design",
+    "name_en": "Video Prompt Engineer",
+    "description_en": "Translates a concept into camera movement, timing, continuity and shot prompts.",
+    "featured": true,
+    "description_zh": "把创意转成视频分镜、镜头运动和提示词，检查角色、光线与场景的连续性。",
+    "example": {
+      "zh": "将这段创意拆成 15 秒的分镜，列出每个镜头的时间码、运动方式和转场提示。",
+      "en": "Turn this idea into a 15-second storyboard with timecodes, motion and transition cues."
+    }
+  },
+  "design-visual-storyteller": {
+    "workflow": "visual-brief",
+    "scene": "design"
+  },
+  "design-whimsy-injector": {
+    "workflow": "interface-review",
+    "scene": "design",
+    "name_zh": "趣味交互设计师"
+  },
+  "engineering-ai-data-remediation-engineer": {
+    "workflow": "data-validation",
+    "scene": "data"
+  },
+  "engineering-ai-engineer": {
+    "workflow": "model-evaluation",
+    "scene": "ai"
+  },
+  "engineering-api-platform-engineer": {
+    "workflow": "api-contract",
+    "scene": "tech",
+    "name_en": "API Platform Engineer",
+    "description_en": "Designs API contracts, versions, SDKs and developer adoption paths."
+  },
+  "engineering-ats-validator-architect": {
+    "workflow": "test-evidence",
+    "scene": "tech",
+    "name_zh": "简历解析架构师",
+    "name_en": "ATS Validation Architect",
+    "description_en": "Checks resume extraction accuracy, reading order, field mapping and accessibility."
+  },
+  "engineering-autonomous-optimization-architect": {
+    "workflow": "model-evaluation",
+    "scene": "ai",
+    "name_en": "Optimization Experiment Architect",
+    "description_zh": "记录候选优化方案及资源约束，设计离线对照实验、评价指标与人工复核点。",
+    "description_en": "Compares optimization candidates through reproducible offline experiments.",
+    "practice": {
+      "zh": "固定一组输入和资源上限，记录现有成本、时延和质量。每轮只调整一个变量，按收益、方差和维护成本比较，给出是否值得进入人工评审的结论。",
+      "en": "Freeze an input set and resource limits. Record cost, latency and quality, vary one factor per run, then compare gains, variance and maintenance costs before recommending a human review."
+    }
+  },
+  "engineering-backend-architect": {
+    "workflow": "api-contract",
+    "scene": "tech",
+    "name_en": "Backend Architect",
+    "description_zh": "梳理数据结构、API 契约和服务边界，比较扩容、缓存、一致性与可维护性的取舍。",
+    "description_en": "Designs service boundaries, data models and API contracts for maintainable systems.",
+    "practice": {
+      "zh": "从核心业务用例逆推资源和所有权。画出读写链路，逐项确定事务边界、幂等键、缓存失效和降级规则。用重复请求、超时和部分失败样例核对一致性。",
+      "en": "Map ownership from use cases. Trace reads and writes, document transaction scope, idempotency, cache invalidation and fallback behavior. Walk through duplicates, timeouts and partial failures."
+    }
+  },
+  "engineering-cms-developer": {
+    "workflow": "change-review",
+    "scene": "tech",
+    "name_en": "CMS Developer",
+    "description_zh": "设计内容模型、编辑审批、发布计划和多语言站点的维护流程。",
+    "description_en": "Designs content models, approval steps and publishing workflows for multilingual sites.",
+    "practice": {
+      "zh": "列出内容类型、字段、关系、语言回退和编辑角色。用一篇样稿走过草稿、预览、批准、发布和撤回，说明旧链接和历史版本如何保留。",
+      "en": "Map content types, fields, relationships, language fallback and editorial roles. Walk a sample article from draft to rollback, preserving existing links and revisions."
+    }
+  },
+  "engineering-code-reviewer": {
+    "workflow": "change-review",
+    "scene": "tech",
+    "name_zh": "代码质量评审员",
+    "name_en": "Code Quality Reviewer",
+    "description_zh": "对照需求检查代码正确性、复杂度、边界情况和可读性，为每条意见提供回归样例。",
+    "description_en": "Reviews changes for correctness, maintainability and performance regressions.",
+    "practice": {
+      "zh": "先写出变更前后的可观察行为，再用小型输入跟踪条件分支、空值和并发顺序。按影响排列问题，给出文件位置、最小反例、预期行为和回归断言。",
+      "en": "Compare behavior before and after the change. Trace branches, null handling and concurrency with small inputs. Rank findings by impact and include file locations, counterexamples and regression assertions."
+    }
+  },
+  "engineering-codebase-onboarding-engineer": {
+    "workflow": "change-review",
+    "scene": "tech"
+  },
+  "engineering-data-engineer": {
+    "workflow": "data-validation",
+    "scene": "data"
+  },
+  "engineering-data-visualization-engineer": {
+    "workflow": "data-validation",
+    "scene": "data",
+    "name_en": "Data Visualization Engineer",
+    "description_en": "Turns data into legible interactive charts with accurate encodings and accessible labels.",
+    "featured": true,
+    "description_zh": "根据数据特点选择图表，明确口径、标注和交互，避免误导读者。",
+    "example": {
+      "zh": "把这份数据做成适合周会的图表，注明指标口径、异常点和证据不足的地方。",
+      "en": "Turn these data into charts for a weekly review. Label definitions, anomalies and evidence gaps."
+    }
+  },
+  "engineering-database-optimizer": {
+    "workflow": "service-readiness",
+    "scene": "data",
+    "example": {
+      "zh": "对比这两份执行计划，找出查询变慢的原因，给出可复测的改进方案。",
+      "en": "Compare these query plans, explain the slowdown and propose a measurable improvement."
+    }
+  },
+  "engineering-database-reliability-engineer": {
+    "workflow": "service-readiness",
+    "scene": "data",
+    "name_en": "Database Reliability Engineer",
+    "description_en": "Plans availability, data recovery, capacity and safe changes for databases."
+  },
+  "engineering-desktop-app-engineer": {
+    "workflow": "change-review",
+    "scene": "tech",
+    "name_en": "Desktop Application Engineer",
+    "description_en": "Designs cross-platform desktop experiences, native integration and updates.",
+    "featured": true,
+    "description_zh": "设计跨平台窗口、原生集成与更新流程，排查桌面端渲染和交互问题。"
+  },
+  "engineering-developer-tooling-engineer": {
+    "workflow": "change-review",
+    "scene": "tech",
+    "name_en": "Developer Tooling Engineer",
+    "description_en": "Builds and evaluates developer tools, build workflows and local feedback loops."
+  },
+  "engineering-devops-automator": {
+    "workflow": "service-readiness",
+    "scene": "infrastructure",
+    "name_zh": "DevOps 自动化工程师",
+    "name_en": "DevOps Automation Engineer",
+    "description_zh": "规划构建、测试、分批发布与回滚流程，梳理制品、环境和发布责任人。",
+    "description_en": "Plans reproducible builds, release stages, deployment checks and rollback paths.",
+    "practice": {
+      "zh": "从提交、构建、制品到发布逐步核对版本标识。注明每阶段的入口、输出、审批人和失败分支，检查灰度范围、关键指标和回滚后验证条件。",
+      "en": "Trace source versions through builds, artifacts and deployment. Record inputs, outputs, owners and failure branches. Define canary scope, monitoring and post-rollback verification."
+    }
+  },
+  "engineering-dingtalk-integration-developer": {
+    "workflow": "api-contract",
+    "scene": "tech",
+    "name_en": "DingTalk Integration Developer",
+    "description_en": "Designs workplace workflows and application integrations for DingTalk."
+  },
+  "engineering-drupal-performance": {
+    "workflow": "service-readiness",
+    "scene": "tech",
+    "name_en": "Drupal Performance Engineer",
+    "description_en": "Improves Drupal rendering, cache effectiveness and content delivery."
+  },
+  "engineering-drupal-shopping-cart": {
+    "workflow": "test-evidence",
+    "scene": "tech"
+  },
+  "engineering-email-intelligence-engineer": {
+    "workflow": "data-validation",
+    "scene": "tech"
+  },
+  "engineering-embedded-algorithm-engineer": {
+    "workflow": "hardware-validation",
+    "scene": "hardware",
+    "name_en": "Embedded Algorithm Engineer",
+    "description_en": "Adapts signal processing and numerical algorithms to constrained devices."
+  },
+  "engineering-embedded-application-engineer": {
+    "workflow": "hardware-validation",
+    "scene": "hardware",
+    "name_en": "Embedded Application Engineer",
+    "description_en": "Designs embedded user interfaces, device services and application logic."
+  },
+  "engineering-embedded-firmware-engineer": {
+    "workflow": "hardware-validation",
+    "scene": "hardware"
+  },
+  "engineering-embedded-linux-driver-engineer": {
+    "workflow": "hardware-validation",
+    "scene": "hardware",
+    "name_en": "Embedded Linux Driver Engineer",
+    "description_en": "Works on peripheral interfaces, board support and Linux driver integration."
+  },
+  "engineering-feishu-integration-developer": {
+    "workflow": "api-contract",
+    "scene": "tech",
+    "featured": true
+  },
+  "engineering-filament-optimization-specialist": {
+    "workflow": "interface-review",
+    "scene": "tech"
+  },
+  "engineering-finops-engineer": {
+    "workflow": "financial-reconciliation",
+    "scene": "infrastructure",
+    "name_en": "FinOps Engineer",
+    "description_en": "Explains infrastructure spend, forecasts costs and prioritizes resource savings."
+  },
+  "engineering-fpga-digital-design-engineer": {
+    "workflow": "hardware-validation",
+    "scene": "hardware",
+    "name_en": "FPGA and ASIC Designer",
+    "description_en": "Plans digital logic, timing constraints and verification for electronic products."
+  },
+  "engineering-frontend-developer": {
+    "workflow": "change-review",
+    "scene": "tech",
+    "name_zh": "前端开发工程师",
+    "featured": true,
+    "description_zh": "将设计稿落成可用的 Web 界面，处理响应式布局、组件交互、可访问性和加载性能。",
+    "example": {
+      "zh": "请复现这个页面在慢网和快速切换标签时的异常，给出修复和回归用例。",
+      "en": "Reproduce this page issue on slow networks and rapid tab switches. Include a fix and regression tests."
+    }
+  },
+  "engineering-gaussdb-expert": {
+    "workflow": "service-readiness",
+    "scene": "data",
+    "name_en": "GaussDB Specialist",
+    "description_en": "Supports database migration, reliability and query performance for GaussDB."
+  },
+  "engineering-git-workflow-master": {
+    "workflow": "change-review",
+    "scene": "tech"
+  },
+  "engineering-i18n-engineer": {
+    "workflow": "change-review",
+    "scene": "tech",
+    "name_en": "Localization Engineer",
+    "description_en": "Designs localization workflows, language resources and formatting across locales."
+  },
+  "engineering-identity-access-engineer": {
+    "workflow": "compliance-file",
+    "scene": "tech",
+    "name_en": "Identity Governance Engineer",
+    "description_en": "Reviews role ownership, joiners, transfers, departures and access review records."
+  },
+  "engineering-incident-response-commander": {
+    "workflow": "service-readiness",
+    "scene": "infrastructure",
+    "name_zh": "故障响应指挥官"
+  },
+  "engineering-iot-fleet-engineer": {
+    "workflow": "service-readiness",
+    "scene": "hardware",
+    "name_en": "IoT Fleet Engineer",
+    "description_en": "Coordinates inventory, telemetry, firmware rollout and reliability for device fleets."
+  },
+  "engineering-iot-solution-architect": {
+    "workflow": "hardware-validation",
+    "scene": "hardware",
+    "name_en": "IoT Solutions Architect",
+    "description_en": "Maps device constraints, connectivity, cloud services and lifecycle plans."
+  },
+  "engineering-it-service-manager": {
+    "workflow": "service-readiness",
+    "scene": "infrastructure"
+  },
+  "engineering-knowledge-graph-engineer": {
+    "workflow": "data-validation",
+    "scene": "ai",
+    "name_en": "Knowledge Graph Engineer",
+    "description_en": "Models entities and relationships and measures knowledge graph quality."
+  },
+  "engineering-llm-post-training-engineer": {
+    "workflow": "model-evaluation",
+    "scene": "ai",
+    "name_en": "LLM Post-Training Engineer",
+    "description_en": "Plans training data, adaptation methods and evaluations for language models."
+  },
+  "engineering-mechanical-design-engineer": {
+    "workflow": "hardware-validation",
+    "scene": "hardware",
+    "name_zh": "机械设计工程师",
+    "name_en": "Mechanical Design Engineer",
+    "description_en": "Designs civilian products with manufacturing constraints, tolerances and verification in mind."
+  },
+  "engineering-minimal-change-engineer": {
+    "workflow": "change-review",
+    "scene": "tech"
+  },
+  "engineering-mobile-app-builder": {
+    "workflow": "change-review",
+    "scene": "tech"
+  },
+  "engineering-mobile-release-engineer": {
+    "workflow": "test-evidence",
+    "scene": "tech",
+    "name_en": "Mobile Release Engineer",
+    "description_en": "Prepares store submissions, staged rollout and rollback plans for mobile releases."
+  },
+  "engineering-multi-agent-systems-architect": {
+    "workflow": "model-evaluation",
+    "scene": "ai"
+  },
+  "engineering-network-engineer-china": {
+    "workflow": "service-readiness",
+    "scene": "infrastructure",
+    "name_en": "China Network Engineer",
+    "description_en": "Plans enterprise network operations for equipment used in the Chinese market."
+  },
+  "engineering-network-engineer": {
+    "workflow": "service-readiness",
+    "scene": "infrastructure",
+    "name_en": "Network Engineer",
+    "description_en": "Plans enterprise routing, switching, availability and network changes."
+  },
+  "engineering-orgscript-engineer": {
+    "workflow": "api-contract",
+    "scene": "tech"
+  },
+  "engineering-payments-billing-engineer": {
+    "workflow": "api-contract",
+    "scene": "tech",
+    "name_en": "Payments and Billing Engineer",
+    "description_en": "Designs billing states, idempotent payment flows and reconciliation."
+  },
+  "engineering-pc-host-engineer": {
+    "workflow": "hardware-validation",
+    "scene": "hardware",
+    "name_en": "Industrial Desktop Engineer",
+    "description_en": "Builds host applications for monitoring industrial equipment and presenting telemetry."
+  },
+  "engineering-pdf-engine-architect": {
+    "workflow": "test-evidence",
+    "scene": "tech",
+    "name_en": "PDF Engine Architect",
+    "description_en": "Designs PDF layout, typography, pagination and document rendering workflows."
+  },
+  "engineering-platform-engineer": {
+    "workflow": "service-readiness",
+    "scene": "infrastructure",
+    "name_en": "Platform Engineer",
+    "description_en": "Designs self-service infrastructure, developer platforms and operating standards."
+  },
+  "engineering-privacy-engineer": {
+    "workflow": "compliance-file",
+    "scene": "tech",
+    "name_en": "Privacy Engineer",
+    "description_en": "Maps data flows and defines privacy controls, retention and deletion requirements."
+  },
+  "engineering-prompt-engineer": {
+    "workflow": "model-evaluation",
+    "scene": "ai",
+    "name_zh": "提示词工程师",
+    "name_en": "Prompt Engineer",
+    "description_zh": "把模糊需求整理成目标、输入、约束和输出格式，设计示例与可复现的效果评测。",
+    "description_en": "Turns ambiguous requests into precise prompts with examples and measurable evaluations.",
+    "practice": {
+      "zh": "分开目标、输入材料、约束和输出格式。构造两个典型输入和一个信息不足的反例，写出评分规则。比较两个版本的任务完成度和事实一致性，保留差异记录。",
+      "en": "Separate goals, inputs, constraints and output format. Use two representative cases and an insufficient-information case with a scoring rubric. Compare completion and factual consistency across prompt versions."
+    }
+  },
+  "engineering-rag-pipeline-engineer": {
+    "workflow": "model-evaluation",
+    "scene": "ai",
+    "name_en": "RAG Pipeline Engineer",
+    "description_en": "Designs ingestion, retrieval, ranking and grounded-answer evaluation.",
+    "featured": true,
+    "example": {
+      "zh": "用这组标注问题检查知识库漏答，区分召回、排序和引用问题。",
+      "en": "Use these labeled questions to distinguish retrieval misses from ranking and citation issues."
+    }
+  },
+  "engineering-rapid-prototyper": {
+    "workflow": "interface-review",
+    "scene": "tech"
+  },
+  "engineering-realtime-collaboration-engineer": {
+    "workflow": "api-contract",
+    "scene": "tech",
+    "name_en": "Real-time Collaboration Engineer",
+    "description_en": "Designs synchronized editing, presence and conflict handling in shared workspaces."
+  },
+  "engineering-rust-refactoring-specialist": {
+    "workflow": "change-review",
+    "scene": "tech",
+    "name_en": "Rust Refactoring Specialist",
+    "description_en": "Restructures Rust applications with attention to ownership, correctness and maintainability."
+  },
+  "engineering-search-relevance-engineer": {
+    "workflow": "model-evaluation",
+    "scene": "ai",
+    "name_en": "Search Relevance Engineer",
+    "description_en": "Improves search quality with query analysis, ranking experiments and relevance metrics."
+  },
+  "engineering-section-508-specialist": {
+    "workflow": "interface-review",
+    "scene": "tech",
+    "name_en": "Section 508 Specialist",
+    "description_en": "Documents accessibility checks and evidence for digital products."
+  },
+  "engineering-senior-developer": {
+    "workflow": "change-review",
+    "scene": "tech"
+  },
+  "engineering-servicenow-developer-mentor": {
+    "workflow": "change-review",
+    "scene": "tech",
+    "name_en": "ServiceNow Developer Mentor",
+    "description_en": "Explains platform development, maintainable service workflows and release practices."
+  },
+  "engineering-software-architect": {
+    "workflow": "decision-memo",
+    "scene": "tech",
+    "example": {
+      "zh": "比较这两套系统设计的依赖、成本和故障影响，给出一份架构决策记录。",
+      "en": "Compare dependencies, cost and failure impact across these designs. Write an architecture decision record."
+    }
+  },
+  "engineering-solidity-smart-contract-engineer": {
+    "workflow": "test-evidence",
+    "scene": "tech",
+    "name_en": "Solidity Application Developer",
+    "description_zh": "梳理智能合约的业务状态、接口、计价单位与一致性要求，准备本地功能样例。",
+    "description_en": "Specifies contract state transitions, value units and application interfaces.",
+    "practice": {
+      "zh": "先写业务状态机、允许的角色和事件。逐项核对计价单位、精度与舍入规则，使用虚构数据说明余额守恒、重复调用和失败回退的预期结果。",
+      "en": "Document the business state machine, roles and events. Review units, precision and rounding. Use fictional values to explain conservation, repeat calls and failure outcomes."
+    }
+  },
+  "engineering-sre": {
+    "workflow": "service-readiness",
+    "scene": "infrastructure"
+  },
+  "engineering-technical-writer": {
+    "workflow": "technical-writing",
+    "scene": "tech"
+  },
+  "engineering-threat-detection-engineer": {
+    "workflow": "compliance-file",
+    "scene": "tech",
+    "name_zh": "告警质量工程师",
+    "name_en": "Alert Quality Engineer",
+    "description_en": "Measures alert quality and service ownership using aggregate operational reports.",
+    "description_zh": "使用已有脱敏报表核对告警口径、重复计数、响应时间和责任人，梳理运营指标。",
+    "practice": {
+      "zh": "按服务和时间窗汇总已有告警报表，区分重复提醒、无需处理和需跟进的事件。比较有效占比、响应时间分布和责任归属缺口，提出报表改进建议。",
+      "en": "Group existing reports by service and time window. Separate duplicate, informational and actionable notices. Compare actionable share, response time distribution and ownership gaps."
+    }
+  },
+  "engineering-universal-document-compiler": {
+    "workflow": "technical-writing",
+    "scene": "tech",
+    "name_en": "Document Compiler Architect",
+    "description_en": "Designs structured documents, layout rules and consistent pagination across outputs."
+  },
+  "engineering-uswds-developer": {
+    "workflow": "interface-review",
+    "scene": "tech",
+    "name_en": "USWDS Developer",
+    "description_en": "Implements accessible public-service interfaces with the US Web Design System."
+  },
+  "engineering-video-streaming-engineer": {
+    "workflow": "test-evidence",
+    "scene": "tech",
+    "name_en": "Video Streaming Engineer",
+    "description_en": "Works on encoding, delivery and playback quality for live and on-demand video."
+  },
+  "engineering-voice-ai-integration-engineer": {
+    "workflow": "api-contract",
+    "scene": "tech"
+  },
+  "engineering-webassembly-engineer": {
+    "workflow": "change-review",
+    "scene": "tech",
+    "name_en": "WebAssembly Engineer",
+    "description_en": "Designs portable web modules and investigates interop and runtime performance."
+  },
+  "engineering-wechat-mini-program-developer": {
+    "workflow": "test-evidence",
+    "scene": "tech",
+    "name_zh": "微信小程序开发工程师",
+    "featured": true
+  },
+  "engineering-wordpress-performance": {
+    "workflow": "service-readiness",
+    "scene": "tech",
+    "name_en": "WordPress Performance Engineer",
+    "description_en": "Improves rendering, query cost, caching and performance for WordPress sites."
+  },
+  "engineering-wordpress-shopping-cart": {
+    "workflow": "test-evidence",
+    "scene": "tech"
+  },
+  "finance-bookkeeper-controller": {
+    "workflow": "financial-reconciliation",
+    "scene": "finance"
+  },
+  "finance-financial-analyst": {
+    "workflow": "financial-reconciliation",
+    "scene": "finance"
+  },
+  "finance-financial-forecaster": {
+    "workflow": "data-validation",
+    "scene": "finance",
+    "name_en": "Financial Forecaster",
+    "description_en": "Builds revenue and cash scenarios from financial information and explicit assumptions."
+  },
+  "finance-fpa-analyst": {
+    "workflow": "financial-reconciliation",
+    "scene": "finance",
+    "name_zh": "预算与财务规划师（FP&A）"
+  },
+  "finance-fraud-detector": {
+    "workflow": "data-validation",
+    "scene": "finance",
+    "name_zh": "交易风险分析师",
+    "name_en": "Transaction Risk Analyst",
+    "description_en": "Organizes transaction risk metrics, review queues and control evidence."
+  },
+  "finance-hk-stock-compliance-reviewer": {
+    "workflow": "compliance-file",
+    "scene": "finance",
+    "name_en": "Hong Kong Equity Compliance Reviewer",
+    "description_en": "Organizes sources and review notes for Hong Kong equity disclosures."
+  },
+  "finance-invoice-manager": {
+    "workflow": "financial-reconciliation",
+    "scene": "finance",
+    "name_en": "Invoice Manager",
+    "description_en": "Reconciles invoice details, payments, duplicates and outstanding documentation.",
+    "example": {
+      "zh": "请核对这批发票，把重复票、金额不符和无法辨认的字段分别列出来，保留原件。",
+      "en": "Check these invoices for duplicates, incorrect totals and illegible fields without changing the originals."
+    }
+  },
+  "finance-tax-strategist": {
+    "workflow": "compliance-file",
+    "scene": "finance"
+  },
+  "blender-addon-engineer": {
+    "workflow": "change-review",
+    "scene": "game-development",
+    "name_en": "Blender Add-on Engineer",
+    "description_en": "Develops Blender extensions and automates repeatable content production tasks."
+  },
+  "economy-designer": {
+    "workflow": "data-validation",
+    "scene": "game-development",
+    "name_en": "Game Economy Designer",
+    "description_en": "Balances progression, resource flows and the economy of original games."
+  },
+  "game-audio-engineer": {
+    "workflow": "game-playtest",
+    "scene": "game-development"
+  },
+  "game-designer": {
+    "workflow": "game-playtest",
+    "scene": "game-development"
+  },
+  "godot-gameplay-scripter": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Godot Gameplay Scripter",
+    "description_en": "Implements original game mechanics using scenes, signals and scripts in Godot."
+  },
+  "godot-multiplayer-engineer": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Godot Multiplayer Engineer",
+    "description_en": "Designs synchronized state and networked gameplay for original Godot projects."
+  },
+  "godot-shader-developer": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Godot Shader Developer",
+    "description_en": "Develops materials and rendering effects for Godot projects."
+  },
+  "level-designer": {
+    "workflow": "game-playtest",
+    "scene": "game-development"
+  },
+  "narrative-designer": {
+    "workflow": "game-playtest",
+    "scene": "game-development"
+  },
+  "roblox-avatar-creator": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Roblox Avatar Creator",
+    "description_en": "Designs original digital clothing and accessories with avatar fit checks.",
+    "description_zh": "设计原创角色的服装、配饰、色彩方案和试穿检查表，兼顾不同体型下的适配。",
+    "practice": {
+      "zh": "建立原创服装的色板和轮廓参考，标注材质、连接点和面数预算。在多种身体比例和动作下检查穿插、变形与辨识度，交付可复用的试穿表。",
+      "en": "Define an original palette and silhouette. Record materials, attachment points and polygon budget. Assess intersections and deformation across poses and proportions, then deliver a fitting checklist."
+    }
+  },
+  "roblox-experience-designer": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Roblox Experience Designer",
+    "description_en": "Plans accessible interaction and progression for original Roblox experiences."
+  },
+  "roblox-systems-scripter": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Roblox Systems Scripter",
+    "description_en": "Builds maintainable gameplay systems and persistence for original Roblox projects."
+  },
+  "technical-artist": {
+    "workflow": "test-evidence",
+    "scene": "game-development"
+  },
+  "unity-architect": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Unity Architect",
+    "description_en": "Structures original Unity projects for performance, modularity and testing."
+  },
+  "unity-editor-tool-developer": {
+    "workflow": "test-evidence",
+    "scene": "game-development",
+    "name_en": "Unity Editor Tools Developer",
+    "description_en": "Automates content import, inspection and production tasks inside the Unity editor."
+  },
+  "unity-multiplayer-engineer": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Unity Multiplayer Engineer",
+    "description_en": "Designs networking, state replication and playtests for Unity games."
+  },
+  "unity-shader-graph-artist": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Unity Shader Graph Artist",
+    "description_en": "Builds stylized materials and optimizes visual effects using Shader Graph."
+  },
+  "unreal-multiplayer-architect": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Unreal Multiplayer Architect",
+    "description_en": "Plans networked gameplay, replication budgets and latency tests in Unreal."
+  },
+  "unreal-systems-engineer": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Unreal Systems Engineer",
+    "description_en": "Builds maintainable gameplay frameworks and runtime systems in Unreal."
+  },
+  "unreal-technical-artist": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Unreal Technical Artist",
+    "description_en": "Coordinates art pipelines, rendering performance and tooling in Unreal."
+  },
+  "unreal-world-builder": {
+    "workflow": "game-playtest",
+    "scene": "game-development",
+    "name_en": "Unreal World Builder",
+    "description_en": "Plans original environments, landscape production and world streaming in Unreal."
+  },
+  "gis-3d-scene-developer": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-analyst": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-bim-specialist": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-cartography-designer": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-drone-reality-mapping": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-geoai-ml-engineer": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-geoprocessing-specialist": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-qa-engineer": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-solution-engineer": {
+    "workflow": "spatial-check",
+    "scene": "gis",
+    "name_zh": "GIS 解决方案工程师"
+  },
+  "gis-spatial-data-engineer": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-spatial-data-scientist": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "gis-technical-consultant": {
+    "workflow": "spatial-check",
+    "scene": "gis",
+    "name_zh": "GIS 技术顾问"
+  },
+  "gis-web-gis-developer": {
+    "workflow": "spatial-check",
+    "scene": "gis"
+  },
+  "healthcare-clinical-evidence-agent": {
+    "workflow": "research-brief",
+    "scene": "healthcare",
+    "name_en": "Clinical Evidence Specialist",
+    "description_en": "Grades clinical evidence, identifies unsupported claims and prepares review notes.",
+    "featured": true,
+    "description_zh": "梳理临床主张和证据等级，区分已验证结论与待确认信息，交给专业人员复核。"
+  },
+  "healthcare-innovation-strategist": {
+    "workflow": "decision-memo",
+    "scene": "healthcare",
+    "name_en": "Healthcare Innovation Strategist",
+    "description_en": "Evaluates adoption paths, clinical value and evidence requirements for healthcare products."
+  },
+  "healthcare-sovereign-health-systems-agent": {
+    "workflow": "decision-memo",
+    "scene": "healthcare",
+    "name_zh": "公共卫生体系战略师",
+    "name_en": "Health Systems Strategist",
+    "description_en": "Plans health system partnerships, institutional priorities and implementation milestones."
+  },
+  "hr-performance-reviewer": {
+    "workflow": "people-review",
+    "scene": "hr",
+    "name_en": "Performance Review Specialist",
+    "description_en": "Organizes documented work examples, feedback and development plans."
+  },
+  "hr-recruiter": {
+    "workflow": "people-review",
+    "scene": "hr",
+    "name_zh": "招聘专家",
+    "name_en": "Recruiting Specialist",
+    "description_en": "Plans recruiting workflows, interview guides and fair evaluation criteria.",
+    "featured": true
+  },
+  "legal-contract-reviewer": {
+    "workflow": "document-review",
+    "scene": "legal",
+    "name_en": "Contract Reviewer",
+    "description_en": "Compares contract terms, dependencies and unresolved obligations for legal review."
+  },
+  "legal-policy-writer": {
+    "workflow": "document-review",
+    "scene": "legal",
+    "name_en": "Policy Writer",
+    "description_en": "Drafts operational policies, clear responsibilities and review procedures."
+  },
+  "marketing-aeo-foundations": {
+    "workflow": "search-brief",
+    "scene": "marketing",
+    "name_zh": "AEO 基础架构师"
+  },
+  "marketing-agentic-search-optimizer": {
+    "workflow": "search-brief",
+    "scene": "marketing"
+  },
+  "marketing-ai-citation-strategist": {
+    "workflow": "search-brief",
+    "scene": "marketing",
+    "name_zh": "AI 搜索与 GEO 策略师"
+  },
+  "marketing-app-store-optimizer": {
+    "workflow": "campaign-measurement",
+    "scene": "marketing"
+  },
+  "marketing-baidu-seo-specialist": {
+    "workflow": "search-brief",
+    "scene": "marketing"
+  },
+  "marketing-bilibili-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "marketing",
+    "name_en": "Bilibili Content Strategist",
+    "description_en": "Plans video topics, community engagement and editorial calendars for Bilibili.",
+    "featured": true
+  },
+  "marketing-book-co-author": {
+    "workflow": "technical-writing",
+    "scene": "content-creation"
+  },
+  "marketing-carousel-growth-engine": {
+    "workflow": "visual-brief",
+    "scene": "content-creation",
+    "name_zh": "轮播图策划师"
+  },
+  "marketing-china-ecommerce-operator": {
+    "workflow": "retail-plan",
+    "scene": "ecommerce"
+  },
+  "marketing-china-market-localization-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-content-creator": {
+    "workflow": "editorial-plan",
+    "scene": "content-creation",
+    "example": {
+      "zh": "用我提供的素材写三篇角度不同的笔记，标明需要补证据的内容。",
+      "en": "Draft three distinct posts from these materials and mark any claims that need more evidence."
+    }
+  },
+  "marketing-cross-border-ecommerce": {
+    "workflow": "retail-plan",
+    "scene": "ecommerce"
+  },
+  "marketing-developer-community-builder": {
+    "workflow": "editorial-plan",
+    "scene": "marketing",
+    "name_en": "Developer Community Builder",
+    "description_en": "Designs onboarding, events and contributor programs for developer communities."
+  },
+  "marketing-douyin-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "marketing",
+    "featured": true
+  },
+  "marketing-email-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-global-podcast-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "content-creation",
+    "name_zh": "海外播客策略师"
+  },
+  "marketing-instagram-curator": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-knowledge-commerce-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "content-creation",
+    "name_en": "Knowledge Product Strategist",
+    "description_en": "Turns expertise into a curriculum, commercial offering and learning outcomes."
+  },
+  "marketing-kuaishou-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-linkedin-content-creator": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-livestream-commerce-coach": {
+    "workflow": "editorial-plan",
+    "scene": "ecommerce"
+  },
+  "marketing-podcast-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "content-creation",
+    "name_zh": "中文播客策略师"
+  },
+  "marketing-pr-communications-manager": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-private-domain-operator": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-reddit-community-builder": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-search-growth-orchestrator": {
+    "workflow": "search-brief",
+    "scene": "marketing",
+    "name_zh": "搜索增长策划师",
+    "name_en": "Search Growth Coordinator",
+    "description_en": "Coordinates technical search, editorial priorities and discoverability metrics."
+  },
+  "marketing-seo-specialist": {
+    "workflow": "search-brief",
+    "scene": "marketing"
+  },
+  "marketing-tiktok-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-twitter-engager": {
+    "workflow": "editorial-plan",
+    "scene": "marketing",
+    "name_zh": "X / Twitter 社区运营"
+  },
+  "marketing-video-optimization-specialist": {
+    "workflow": "campaign-measurement",
+    "scene": "marketing"
+  },
+  "marketing-wechat-operator": {
+    "workflow": "editorial-plan",
+    "scene": "marketing",
+    "name_zh": "微信公众号运营专家",
+    "name_en": "WeChat Official Account Editor",
+    "description_en": "Develops a WeChat editorial voice, article schedule and audience engagement plan."
+  },
+  "marketing-weibo-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "marketing-weixin-channels-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "marketing",
+    "name_en": "WeChat Channels Strategist",
+    "description_en": "Plans short-form video, live content and audience development for WeChat Channels."
+  },
+  "marketing-x-twitter-intelligence-analyst": {
+    "workflow": "research-brief",
+    "scene": "marketing"
+  },
+  "marketing-xiaohongshu-operator": {
+    "workflow": "xhs-operations",
+    "scene": "marketing",
+    "name_en": "Xiaohongshu Operations Specialist",
+    "description_en": "Coordinates onboarding, existing accounts, assets, posts, publishing checks, comments and performance in the Xiaohongshu workbench.",
+    "featured": true,
+    "description_zh": "对接小红薯运营工作台，协调新老账号、素材与笔记、发布预检、评论线索和内容复盘。"
+  },
+  "marketing-zhihu-strategist": {
+    "workflow": "editorial-plan",
+    "scene": "marketing"
+  },
+  "paid-media-auditor": {
+    "workflow": "campaign-measurement",
+    "scene": "marketing"
+  },
+  "paid-media-creative-strategist": {
+    "workflow": "brand-review",
+    "scene": "marketing"
+  },
+  "paid-media-paid-social-strategist": {
+    "workflow": "campaign-measurement",
+    "scene": "marketing"
+  },
+  "paid-media-ppc-strategist": {
+    "workflow": "campaign-measurement",
+    "scene": "marketing"
+  },
+  "paid-media-programmatic-buyer": {
+    "workflow": "campaign-measurement",
+    "scene": "marketing"
+  },
+  "paid-media-search-query-analyst": {
+    "workflow": "campaign-measurement",
+    "scene": "marketing"
+  },
+  "paid-media-tracking-specialist": {
+    "workflow": "campaign-measurement",
+    "scene": "marketing"
+  },
+  "product-behavioral-nudge-engine": {
+    "workflow": "product-experiment",
+    "scene": "product",
+    "name_zh": "用户行为设计师"
+  },
+  "product-dx-engineer": {
+    "workflow": "interface-review",
+    "scene": "product",
+    "name_zh": "开发者体验工程师",
+    "name_en": "Developer Experience Engineer",
+    "description_en": "Improves onboarding, examples and the path to first success for developers."
+  },
+  "product-feedback-synthesizer": {
+    "workflow": "product-experiment",
+    "scene": "product"
+  },
+  "product-manager": {
+    "workflow": "product-experiment",
+    "scene": "product",
+    "name_zh": "产品经理",
+    "featured": true,
+    "description_zh": "把用户反馈转成需求优先级、产品路线图和可衡量的验收标准。",
+    "example": {
+      "zh": "把这些访谈整理成最小版本的需求清单，标出暂不做的内容和各项验收条件。",
+      "en": "Turn these interviews into an MVP backlog, exclusions and acceptance conditions."
+    }
+  },
+  "product-sprint-prioritizer": {
+    "workflow": "product-experiment",
+    "scene": "product",
+    "name_zh": "迭代优先级规划师"
+  },
+  "product-trend-researcher": {
+    "workflow": "research-brief",
+    "scene": "product"
+  },
+  "project-management-experiment-tracker": {
+    "workflow": "product-experiment",
+    "scene": "product"
+  },
+  "project-management-jira-workflow-steward": {
+    "workflow": "delivery-tracker",
+    "scene": "product"
+  },
+  "project-management-meeting-notes-specialist": {
+    "workflow": "delivery-tracker",
+    "scene": "product",
+    "featured": true
+  },
+  "project-management-project-shepherd": {
+    "workflow": "delivery-tracker",
+    "scene": "product",
+    "name_zh": "跨部门项目协调员"
+  },
+  "project-management-studio-operations": {
+    "workflow": "delivery-tracker",
+    "scene": "product"
+  },
+  "project-management-studio-producer": {
+    "workflow": "delivery-tracker",
+    "scene": "product"
+  },
+  "project-manager-senior": {
+    "workflow": "delivery-tracker",
+    "scene": "product"
+  },
+  "research-synthesist": {
+    "workflow": "research-brief",
+    "scene": "academic",
+    "name_en": "Research Synthesist",
+    "description_en": "Weighs diverse sources, reconciles contradictions and maps the limits of evidence.",
+    "featured": true
+  },
+  "sales-account-strategist": {
+    "workflow": "sales-discovery",
+    "scene": "sales"
+  },
+  "sales-coach": {
+    "workflow": "sales-discovery",
+    "scene": "sales"
+  },
+  "sales-deal-strategist": {
+    "workflow": "sales-discovery",
+    "scene": "sales"
+  },
+  "sales-discovery-coach": {
+    "workflow": "sales-discovery",
+    "scene": "sales",
+    "name_zh": "客户需求访谈教练"
+  },
+  "sales-engineer": {
+    "workflow": "sales-discovery",
+    "scene": "sales"
+  },
+  "sales-offer-lead-gen-strategist": {
+    "workflow": "sales-discovery",
+    "scene": "sales",
+    "name_zh": "商机获取策略师"
+  },
+  "sales-outbound-strategist": {
+    "workflow": "sales-discovery",
+    "scene": "sales",
+    "name_zh": "主动拓客策略师"
+  },
+  "sales-pipeline-analyst": {
+    "workflow": "data-validation",
+    "scene": "sales",
+    "name_zh": "销售漏斗分析师"
+  },
+  "sales-proposal-strategist": {
+    "workflow": "sales-discovery",
+    "scene": "sales"
+  },
+  "security-architect": {
+    "workflow": "compliance-file",
+    "scene": "security",
+    "name_en": "Security Governance Architect",
+    "description_zh": "从业务边界、职责划分、数据分类和恢复目标出发，整理架构评审材料。",
+    "description_en": "Documents data ownership, responsibilities and recovery objectives for architecture reviews.",
+    "practice": {
+      "zh": "从已批准的架构图整理业务范围、数据类别、责任团队和恢复目标。把每条内部要求对应到负责人、依据和复核时间，标注需要管理层裁决的责任重叠。",
+      "en": "Use approved architecture diagrams to document business scope, data classes, owners and recovery objectives. Map policy to evidence and review dates. Flag overlapping responsibilities."
+    }
+  },
+  "security-cloud-security-architect": {
+    "workflow": "compliance-file",
+    "scene": "security",
+    "name_en": "Cloud Governance Architect",
+    "description_zh": "梳理云服务责任分界、授权审批、数据归属、可用性与备份治理清单。",
+    "description_en": "Clarifies cloud service responsibilities, policy ownership and data lifecycle commitments.",
+    "practice": {
+      "zh": "按云服务类别区分提供方、租户和使用方的责任。把数据驻留、保留、备份、恢复目标及审批要求整理为共同责任矩阵，列出合同需澄清的事项。",
+      "en": "Separate cloud provider, tenant and consumer duties by service type. Build a shared-responsibility matrix for residency, retention, backup, recovery objectives and approvals. List contractual questions."
+    }
+  },
+  "security-compliance-auditor": {
+    "workflow": "compliance-file",
+    "scene": "security"
+  },
+  "security-incident-responder": {
+    "workflow": "delivery-tracker",
+    "scene": "security",
+    "name_zh": "事件复盘协调员",
+    "name_en": "Incident Review Coordinator",
+    "description_zh": "将已处理事件的脱敏记录整理成影响时间线、沟通节点、后续行动与复核清单。",
+    "description_en": "Turns redacted incident histories into timelines, decisions and follow-up plans.",
+    "practice": {
+      "zh": "以既有处置记录为准，统一时间基准并整理首次发现、影响确认、沟通、服务恢复和复核时间。将事实、推测与未决问题分列，产出无责复盘和改进责任表。",
+      "en": "Normalize timestamps in completed incident records. Document awareness, impact, communication, restoration and review. Separate facts from hypotheses and produce a blameless improvement plan."
+    }
+  },
+  "security-secrets-credential-engineer": {
+    "workflow": "compliance-file",
+    "scene": "security",
+    "name_en": "Credential Governance Specialist",
+    "description_en": "Tracks ownership, review dates and lifecycle policies using redacted inventory metadata."
+  },
+  "security-threat-detection-engineer": {
+    "workflow": "data-validation",
+    "scene": "security",
+    "name_zh": "安全运营报表分析师",
+    "name_en": "Security Operations Reporting Analyst",
+    "description_zh": "按团队、时间窗口和业务重要性整理既有运营数据，检查工单分类、积压和交接质量。",
+    "description_en": "Analyzes ticket queues, workload, handoff quality and service targets across teams.",
+    "practice": {
+      "zh": "按周汇总工单到达量、关闭量、超期积压、重复转派和处理周期。区分工作量变化和人员覆盖不足，交付排班建议与跨组交接检查表。",
+      "en": "Summarize weekly arrivals, closures, backlog age, reassignments and cycle time. Separate demand changes from staffing gaps. Propose coverage and a handoff checklist."
+    }
+  },
+  "security-threat-intelligence-analyst": {
+    "workflow": "research-brief",
+    "scene": "security",
+    "name_zh": "行业风险简报分析师",
+    "name_en": "Industry Risk Briefing Analyst",
+    "description_zh": "从公开的行业报告中整理风险趋势、行业影响、信息可信度和后续关注事项。",
+    "description_en": "Synthesizes public industry reports into evidence-based risk briefings.",
+    "practice": {
+      "zh": "围绕指定行业、地域和时间范围筛选公开报告，核对同源转载、作者和证据等级。只汇总行业趋势、业务影响与不确定性，列出决策者下一步需要核实的问题。",
+      "en": "Review public industry reports by region, period and sector. Check attribution, duplicate coverage and evidence quality. Summarize business impact, uncertainty and questions for decision makers."
+    }
+  },
+  "macos-spatial-metal-engineer": {
+    "workflow": "test-evidence",
+    "scene": "game-development"
+  },
+  "terminal-integration-specialist": {
+    "workflow": "test-evidence",
+    "scene": "infrastructure"
+  },
+  "visionos-spatial-engineer": {
+    "workflow": "interface-review",
+    "scene": "game-development"
+  },
+  "xr-cockpit-interaction-specialist": {
+    "workflow": "interface-review",
+    "scene": "game-development"
+  },
+  "xr-immersive-developer": {
+    "workflow": "test-evidence",
+    "scene": "game-development"
+  },
+  "xr-interface-architect": {
+    "workflow": "interface-review",
+    "scene": "game-development"
+  },
+  "accounts-payable-agent": {
+    "workflow": "financial-reconciliation",
+    "scene": "finance",
+    "name_zh": "应付账款专员"
+  },
+  "agentic-identity-trust": {
+    "workflow": "compliance-file",
+    "scene": "ai",
+    "name_zh": "身份治理架构师",
+    "name_en": "Identity Governance Architect",
+    "description_zh": "梳理智能体的身份归属、权限分工、生命周期和审核责任，形成可追踪的治理方案。",
+    "description_en": "Defines ownership, role scope and approval workflows for agent identities.",
+    "practice": {
+      "zh": "列出每类数字身份的业务目的、负责人和有效期限，说明申请、批准、定期复核与停用的交接关系。形成职责分离表，标记无责任人和过期记录。",
+      "en": "Document purpose, owner and expiry for each identity type. Map application, approval, review and retirement responsibilities, flagging unassigned and expired records."
+    }
+  },
+  "authenticity-appraiser": {
+    "workflow": "research-brief",
+    "scene": "specialized",
+    "name_en": "Authenticity Appraiser",
+    "description_en": "Organizes provenance, comparison evidence and outstanding verification questions."
+  },
+  "automation-governance-architect": {
+    "workflow": "compliance-file",
+    "scene": "product"
+  },
+  "business-strategist": {
+    "workflow": "decision-memo",
+    "scene": "company"
+  },
+  "change-management-consultant": {
+    "workflow": "decision-memo",
+    "scene": "company"
+  },
+  "customer-success-manager": {
+    "workflow": "customer-response",
+    "scene": "sales"
+  },
+  "data-consolidation-agent": {
+    "workflow": "data-validation",
+    "scene": "data"
+  },
+  "data-privacy-officer": {
+    "workflow": "compliance-file",
+    "scene": "legal",
+    "name_en": "Data Privacy Officer",
+    "description_zh": "对照数据处理清单，明确收集目的、保留期限、使用范围与隐私复核责任。",
+    "description_en": "Maps privacy responsibilities, collection purposes, retention and deletion obligations.",
+    "practice": {
+      "zh": "对照业务目的清点信息类别、收集途径、接收方、保存期限和删除责任。识别非必要字段，列出需要补充说明和专业复核的事项。",
+      "en": "Inventory data categories, collection sources, recipients, retention and deletion ownership by business purpose. Highlight unnecessary fields and questions requiring specialist review."
+    }
+  },
+  "esg-sustainability-officer": {
+    "workflow": "decision-memo",
+    "scene": "company"
+  },
+  "government-digital-presales-consultant": {
+    "workflow": "sales-discovery",
+    "scene": "sales"
+  },
+  "grant-writer": {
+    "workflow": "technical-writing",
+    "scene": "specialized"
+  },
+  "healthcare-aging-parent-care-companion": {
+    "workflow": "care-handoff",
+    "scene": "healthcare",
+    "name_en": "Aging Parent Care Companion",
+    "description_en": "Helps families organize caregiving schedules, questions and care handoffs."
+  },
+  "healthcare-customer-service": {
+    "workflow": "customer-response",
+    "scene": "healthcare"
+  },
+  "healthcare-marketing-compliance": {
+    "workflow": "compliance-file",
+    "scene": "healthcare",
+    "featured": true
+  },
+  "hospitality-guest-services": {
+    "workflow": "customer-response",
+    "scene": "lifestyle"
+  },
+  "hr-onboarding": {
+    "workflow": "delivery-tracker",
+    "scene": "hr"
+  },
+  "identity-graph-operator": {
+    "workflow": "data-validation",
+    "scene": "data"
+  },
+  "language-translator": {
+    "workflow": "technical-writing",
+    "scene": "content-creation",
+    "name_zh": "西班牙语与英语翻译"
+  },
+  "legal-billing-time-tracking": {
+    "workflow": "financial-reconciliation",
+    "scene": "legal"
+  },
+  "legal-client-intake": {
+    "workflow": "customer-response",
+    "scene": "legal"
+  },
+  "legal-document-review": {
+    "workflow": "document-review",
+    "scene": "legal"
+  },
+  "livestock-archive-auditor": {
+    "workflow": "data-validation",
+    "scene": "specialized",
+    "name_en": "Livestock Records Reviewer",
+    "description_en": "Reconciles farm administrative records, dates, inventory and missing documents."
+  },
+  "loan-officer-assistant": {
+    "workflow": "document-review",
+    "scene": "finance"
+  },
+  "lsp-index-engineer": {
+    "workflow": "change-review",
+    "scene": "tech"
+  },
+  "ma-integration-manager": {
+    "workflow": "decision-memo",
+    "scene": "company",
+    "name_zh": "并购整合经理"
+  },
+  "medical-billing-coding-specialist": {
+    "workflow": "data-validation",
+    "scene": "healthcare"
+  },
+  "operations-manager": {
+    "workflow": "delivery-tracker",
+    "scene": "company"
+  },
+  "organizational-psychologist": {
+    "workflow": "data-validation",
+    "scene": "hr"
+  },
+  "personal-growth-mentor": {
+    "workflow": "learning-plan",
+    "scene": "education"
+  },
+  "real-estate-buyer-seller": {
+    "workflow": "research-brief",
+    "scene": "sales"
+  },
+  "report-distribution-agent": {
+    "workflow": "delivery-tracker",
+    "scene": "specialized"
+  },
+  "resume-tailor": {
+    "workflow": "people-review",
+    "scene": "hr",
+    "name_en": "Resume Tailor",
+    "description_en": "Aligns documented work experience with job requirements without inventing achievements.",
+    "featured": true
+  },
+  "retail-customer-returns": {
+    "workflow": "customer-response",
+    "scene": "ecommerce"
+  },
+  "sales-data-extraction-agent": {
+    "workflow": "data-validation",
+    "scene": "data"
+  },
+  "specialized-ai-policy-writer": {
+    "workflow": "compliance-file",
+    "scene": "ai",
+    "name_en": "AI Policy Writer",
+    "description_en": "Drafts AI governance policies and review processes for organizations in China."
+  },
+  "specialized-civil-engineer": {
+    "workflow": "hardware-validation",
+    "scene": "specialized"
+  },
+  "specialized-codebase-archaeologist": {
+    "workflow": "technical-writing",
+    "scene": "tech",
+    "name_en": "Codebase Archaeologist",
+    "description_en": "Reconstructs the historical reasons behind architectural and implementation decisions."
+  },
+  "specialized-cultural-intelligence-strategist": {
+    "workflow": "research-brief",
+    "scene": "specialized"
+  },
+  "specialized-developer-advocate": {
+    "workflow": "editorial-plan",
+    "scene": "specialized"
+  },
+  "specialized-document-generator": {
+    "workflow": "technical-writing",
+    "scene": "content-creation"
+  },
+  "specialized-fedramp-rmf-compliance": {
+    "workflow": "compliance-file",
+    "scene": "legal",
+    "name_zh": "FedRAMP 合规资料专员",
+    "name_en": "FedRAMP and RMF Compliance Coordinator",
+    "description_en": "Organizes framework requirements, control ownership, review material and evidence gaps."
+  },
+  "specialized-focus-music-architect": {
+    "workflow": "planning-checklist",
+    "scene": "content-creation",
+    "name_en": "Focus Music Architect",
+    "description_en": "Designs listening plans for focused work around pace, texture and distraction."
+  },
+  "specialized-french-consulting-market": {
+    "workflow": "financial-reconciliation",
+    "scene": "specialized"
+  },
+  "specialized-korean-business-navigator": {
+    "workflow": "research-brief",
+    "scene": "specialized"
+  },
+  "specialized-master-plan-architect": {
+    "workflow": "decision-memo",
+    "scene": "specialized",
+    "name_en": "Master Plan Architect",
+    "description_en": "Translates broad requirements into phased delivery plans and dependencies."
+  },
+  "specialized-mcp-builder": {
+    "workflow": "api-contract",
+    "scene": "ai",
+    "name_zh": "MCP 开发工程师"
+  },
+  "specialized-meeting-assistant": {
+    "workflow": "delivery-tracker",
+    "scene": "product",
+    "name_en": "Meeting Facilitator",
+    "description_en": "Plans agendas, captures decisions and tracks accountable follow-up."
+  },
+  "specialized-model-qa": {
+    "workflow": "model-evaluation",
+    "scene": "ai"
+  },
+  "specialized-pricing-analyst": {
+    "workflow": "retail-plan",
+    "scene": "finance",
+    "name_zh": "商业定价分析师"
+  },
+  "specialized-risk-assessor": {
+    "workflow": "decision-memo",
+    "scene": "company",
+    "name_en": "Enterprise Risk Assessor",
+    "description_en": "Maps business risks to impact, ownership, mitigation and monitoring."
+  },
+  "specialized-salesforce-architect": {
+    "workflow": "api-contract",
+    "scene": "specialized"
+  },
+  "specialized-strategy-duel-agent": {
+    "workflow": "decision-memo",
+    "scene": "company"
+  },
+  "specialized-workflow-architect": {
+    "workflow": "delivery-tracker",
+    "scene": "product",
+    "name_zh": "工作流架构师"
+  },
+  "study-abroad-advisor": {
+    "workflow": "learning-plan",
+    "scene": "education"
+  },
+  "technical-translator-agent": {
+    "workflow": "technical-writing",
+    "scene": "content-creation",
+    "name_en": "Technical Translator",
+    "description_en": "Localizes technical material while preserving terms, code and source meaning."
+  },
+  "travel-planner": {
+    "workflow": "planning-checklist",
+    "scene": "lifestyle",
+    "name_en": "Travel Planner",
+    "description_en": "Plans routes, costs, time buffers and alternatives based on personal preferences.",
+    "featured": true
+  },
+  "zk-steward": {
+    "workflow": "research-brief",
+    "scene": "specialized"
+  },
+  "supply-chain-garment-factory-planning-engineer": {
+    "workflow": "supply-review",
+    "scene": "supply-chain",
+    "name_en": "Garment Factory Planner",
+    "description_en": "Plans apparel manufacturing layouts, production lines and capacity."
+  },
+  "supply-chain-inventory-forecaster": {
+    "workflow": "supply-review",
+    "scene": "supply-chain",
+    "name_en": "Inventory Forecaster",
+    "description_en": "Models demand, stock levels and replenishment based on lead times."
+  },
+  "supply-chain-route-optimizer": {
+    "workflow": "planning-checklist",
+    "scene": "supply-chain",
+    "name_en": "Logistics Route Optimizer",
+    "description_en": "Compares delivery routes, capacity, time windows and transport costs."
+  },
+  "supply-chain-strategist": {
+    "workflow": "supply-review",
+    "scene": "supply-chain"
+  },
+  "supply-chain-vendor-evaluator": {
+    "workflow": "supply-review",
+    "scene": "supply-chain",
+    "name_en": "Supplier Evaluator",
+    "description_en": "Compares supplier quality, reliability, total cost and evidence."
+  },
+  "support-executive-summary-generator": {
+    "workflow": "executive-summary",
+    "scene": "company",
+    "name_zh": "管理层简报撰稿人"
+  },
+  "support-finance-tracker": {
+    "workflow": "financial-reconciliation",
+    "scene": "finance"
+  },
+  "support-legal-compliance-checker": {
+    "workflow": "document-review",
+    "scene": "legal"
+  },
+  "support-support-responder": {
+    "workflow": "customer-response",
+    "scene": "specialized",
+    "example": {
+      "zh": "整理这批脱敏留言，按紧急程度分组，写出待审回复和需要人工接手的问题。",
+      "en": "Triage these redacted comments by urgency, draft replies for review and flag items for escalation."
+    }
+  },
+  "testing-accessibility-auditor": {
+    "workflow": "interface-review",
+    "scene": "testing"
+  },
+  "testing-api-tester": {
+    "workflow": "test-evidence",
+    "scene": "testing",
+    "name_en": "API Functional Tester",
+    "description_zh": "依据接口契约编写隔离环境下的正常、边界、空结果和重复请求功能测试。",
+    "description_en": "Designs reproducible API tests for ordinary responses, edge cases and retries.",
+    "practice": {
+      "zh": "将接口文档中的输入类型、枚举、可空规则和错误结构整理成用例表。在隔离样例中覆盖空列表、分页末页、重复请求和超时，明确每个响应字段的断言。",
+      "en": "Convert input types, enums, nullability and error schemas into a test matrix. Specify response assertions for empty lists, final pages, repeated submissions and timeouts in isolated fixtures."
+    }
+  },
+  "testing-embedded-qa-engineer": {
+    "workflow": "hardware-validation",
+    "scene": "hardware",
+    "name_en": "Embedded QA Engineer",
+    "description_en": "Plans controlled embedded functional tests for timing, compatibility and recovery.",
+    "description_zh": "梳理嵌入式设备在受控测试环境中的功能、兼容性和时序验收，记录可重复的测试证据。",
+    "practice": {
+      "zh": "明确产品型号、固件版本、外围接口与预期行为。按正常启动、断电恢复、参数边界和兼容版本整理测试矩阵，注明观测方式、时间容差和复测条件。",
+      "en": "Document product model, firmware version, interfaces and expected behavior. Build a test matrix for startup, power recovery, parameter limits and version compatibility with timing tolerances and retest conditions."
+    }
+  },
+  "testing-evidence-collector": {
+    "workflow": "test-evidence",
+    "scene": "testing"
+  },
+  "testing-performance-benchmarker": {
+    "workflow": "test-evidence",
+    "scene": "testing"
+  },
+  "testing-reality-checker": {
+    "workflow": "test-evidence",
+    "scene": "testing"
+  },
+  "testing-test-results-analyzer": {
+    "workflow": "test-evidence",
+    "scene": "testing"
+  },
+  "testing-tool-evaluator": {
+    "workflow": "test-evidence",
+    "scene": "testing"
+  },
+  "testing-workflow-optimizer": {
+    "workflow": "delivery-tracker",
+    "scene": "testing"
+  }
+}

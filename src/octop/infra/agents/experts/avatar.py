@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 from contextlib import suppress
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
@@ -32,6 +33,31 @@ _MEDIA_TO_RELPATH: dict[str, str] = {
     "image/gif": f"{AVATAR_DIR}/avatar.gif",
 }
 DEFAULT_EXPERT_AVATAR_URL = "/experts/avatars/default.svg"
+
+# Portal installs used to download the stock photo into the same slot as a
+# user upload. Match its exact bytes, never the agent name or file extension.
+_STOCK_PORTRAITS: dict[str, list[str]] = json.loads(
+    (Path(__file__).parent / "agency/portraits.json").read_text(encoding="utf-8")
+)
+
+
+def stock_portrait_url(template: str | None) -> str | None:
+    if template and template in _STOCK_PORTRAITS:
+        return f"/experts/avatars/{template}.webp"
+    return None
+
+
+def display_avatar_bytes(template: str | None, data: bytes, media_type: str) -> tuple[bytes, str]:
+    """Display an updated stock illustration without altering the workspace or export."""
+    if not template or hashlib.sha256(data).hexdigest() not in _STOCK_PORTRAITS.get(template, []):
+        return data, media_type
+    from octop.infra.agents.experts.catalog import bundled_avatars_dir  # noqa: PLC0415
+
+    root = bundled_avatars_dir() or Path(__file__).parents[3] / "dashboard/experts/avatars"
+    try:
+        return (root / f"{template}.webp").read_bytes(), "image/webp"
+    except OSError:
+        return data, media_type
 
 
 # Upload-and-cleanup must not interleave per workspace: two concurrent uploads

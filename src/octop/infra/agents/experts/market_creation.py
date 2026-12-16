@@ -7,10 +7,13 @@ import logging
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
-from octop.infra.agents.experts.avatar import materialize_remote_icon_url
+from octop.infra.agents.experts.avatar import materialize_remote_icon_url, stock_portrait_url
 from octop.infra.agents.experts.catalog import (
-    apply_workspace_quick_prompts,
     build_create_spec_from_expert,
+)
+from octop.infra.agents.experts.composer_files import (
+    ComposerApplyReport,
+    prepare_expert_initializer,
 )
 from octop.infra.agents.settings.runtime_limits import AGENT_RUNTIME_CONFIG_KEYS
 from octop.infra.errors import ErrorCode, OctopError
@@ -35,6 +38,8 @@ class SkillHubMarketAgentCreateOptions:
     color: str | None = None
     agent_id: str | None = None
     welcome_message: str | None = None
+    optional_skills: list[str] | None = None
+    install_extension: bool = False
     skill_package_ids: list[str] | None = None
     knowledge_base_ids: list[str] | None = None
     mcp_servers: list[str] | None = None
@@ -160,7 +165,9 @@ async def create_agent_from_skillhub_skillset(
         user_id=user.id,
     )
     customized_welcome = options.welcome_message is not None
-    portrait_url = portal_install.icon_url or expert.summary.icon_url
+    portrait_url = (
+        stock_portrait_url(expert_id) or portal_install.icon_url or expert.summary.icon_url
+    )
     spec = build_create_spec_from_expert(
         expert_id=expert_id,
         expert=expert,
@@ -170,6 +177,7 @@ async def create_agent_from_skillhub_skillset(
         locale=locale,
         default_model=options.default_model,
         config_extra=config_extra,
+        optional_skills=options.optional_skills,
         agent_id=options.agent_id,
         runtime_config=_runtime_config(options),
         icon_url=portrait_url,
@@ -181,36 +189,18 @@ async def create_agent_from_skillhub_skillset(
     )
     registry = server.app_runtime.agent_registry
 
-    async def apply_patch(_row: Any, workspace: Any) -> None:
-        from octop.infra.agents.experts.composer_files import (
-            ComposerWorkspacePatch,
-            apply_composer_workspace_patch,
-        )
-
-        patch = options.workspace_patch
-        need_composer = (
-            patch is not None and not getattr(patch, "is_empty", lambda: True)()
-        ) or bool(options.composer_copies)
-        if need_composer:
-            await apply_composer_workspace_patch(
-                workspace,
-                patch if patch is not None else ComposerWorkspacePatch(),
-                copies=options.composer_copies,
-                report=options.composer_report,
-            )
-        if options.quick_prompts is not None:
-            await apply_workspace_quick_prompts(workspace, options.quick_prompts)
-
-    patch = options.workspace_patch
-    need_apply = (
-        (patch is not None and not getattr(patch, "is_empty", lambda: True)())
-        or bool(options.composer_copies)
-        or options.quick_prompts is not None
+    initializer = await prepare_expert_initializer(
+        expert,
+        install_extension=options.install_extension,
+        report=options.composer_report or ComposerApplyReport(),
+        patch=options.workspace_patch,
+        copies=options.composer_copies,
+        quick_prompts=options.quick_prompts,
     )
     row = await registry.create(
         spec,
         defer_bootstrap=True,
-        workspace_initializer=apply_patch if need_apply else None,
+        workspace_initializer=initializer,
     )
 
     workspace = registry.workspace_for_agent(row.agent_id)

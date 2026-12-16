@@ -11,6 +11,7 @@ from octop.infra.agents.experts.catalog import (
     welcome_payload_from_manifest_data,
 )
 from octop.infra.agents.settings.profile import welcome_from_row
+from octop.infra.agents.teams import rednote
 from octop.infra.agents.teams.service import is_team_agent
 from octop.infra.db.repos.agents import AgentRow
 
@@ -91,7 +92,8 @@ async def team_host_welcome_payload(
     """Host welcome copy plus each member's existing quick cards.
 
     The team itself is not turned into cards: host ``quick_prompts`` are ignored.
-    Member cards follow the same resolution as 1:1 chat (workspace, then the
+    Unless a preset has a specific member assignment, cards follow the same
+    resolution as 1:1 chat (workspace, then the
     member's expert template, then the shared default set). Identical cards
     from several members are kept once.
     """
@@ -108,6 +110,7 @@ async def team_host_welcome_payload(
     seen: set[tuple[str, str, str, str, str]] = set()
     teams = getattr(registry, "teams", None)
     member_ids = teams.visible_member_ids(row.agent_id) if teams is not None else []
+    operations = rednote.is_operations_team(row)
     for member_id in member_ids:
         if member_id == row.agent_id:
             continue
@@ -115,7 +118,13 @@ async def team_host_welcome_payload(
         if member is None or is_team_agent(member):
             continue
         expert_name = str(getattr(member, "name", "") or "").strip()
-        for card in await _member_quick_prompts(registry, member, catalog):
+        role = rednote.role_of(member) if operations else None
+        cards = (
+            [rednote.welcome_card(role)]
+            if role
+            else await _member_quick_prompts(registry, member, catalog)
+        )
+        for card in cards:
             key = (*_card_key(card), member.agent_id)
             if not any(key[:4]) or key in seen:
                 continue

@@ -289,9 +289,13 @@ def _download_skillhub_package(
     host: str,
     slug: str,
     *,
+    version: str | None = None,
     timeout: float,
 ) -> list[tuple[str, bytes]]:
-    params = urllib.parse.urlencode({"slug": slug})
+    query = {"slug": slug}
+    if version:
+        query["version"] = version
+    params = urllib.parse.urlencode(query)
     payload = _http_request(
         f"{host}{DOWNLOAD_ENDPOINT}?{params}",
         accept="application/zip,application/octet-stream,*/*",
@@ -304,6 +308,7 @@ def _download_skillhub_package(
 def download_skillhub_package_files(
     slug: str,
     *,
+    version: str | None = None,
     host: str | None = None,
     timeout: float = 30.0,
 ) -> list[tuple[str, bytes]]:
@@ -312,6 +317,7 @@ def download_skillhub_package_files(
         _resolve_host(host),
         slug,
         timeout=timeout,
+        version=version,
     )
 
 
@@ -365,6 +371,7 @@ async def search_skillhub(
 async def download_skillhub_package(
     slug: str,
     *,
+    version: str | None = None,
     host: str | None = None,
     timeout: float = 30.0,
 ) -> list[tuple[str, bytes]]:
@@ -374,6 +381,7 @@ async def download_skillhub_package(
         slug,
         host=host,
         timeout=timeout,
+        version=version,
     )
 
 

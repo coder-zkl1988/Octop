@@ -22,6 +22,17 @@ export interface ExpertExtension {
   mirrored?: boolean;
 }
 
+export interface ExpertSkillProfile {
+  slug: string;
+  title: LocalizedText;
+  task: LocalizedText;
+  preferred_skills: string[];
+  optional_skills: string[];
+  tools: string[];
+  connectors: Record<string, LocalizedText>;
+  extension?: ExpertExtension | null;
+}
+
 export interface MarketExpert {
   id: string;
   slug: string;
@@ -33,6 +44,12 @@ export interface MarketExpert {
   icon_name?: string | null;
   color?: string | null;
   skill_slugs?: string[];
+  skill_labels?: Record<string, LocalizedText>;
+  preferred_skills?: string[];
+  skill_profile?: ExpertSkillProfile | null;
+  file_contents?: { name: string; content: string }[] | null;
+  welcome_message?: LocalizedText;
+  bundled?: boolean;
   skill_count?: number;
   source?: string;
   /** True when this card is a template that ships with Octop. */
@@ -66,6 +83,8 @@ export interface CreateMarketExpertResponse {
     welcome_enrichment: "pending" | "skipped" | "succeeded" | "failed" | string;
   };
   bootstrap_pending: boolean;
+  installed_extensions?: string[];
+  extension_errors?: string[];
   hub_skill_errors?: string[];
   copy_skill_errors?: string[];
 }
@@ -77,6 +96,8 @@ export interface CreateMarketExpertBody extends AgentRuntimeApiFields {
   default_model?: string;
   backend?: Record<string, unknown>;
   skill_package_ids?: string[];
+  optional_skills?: string[];
+  install_extension?: boolean;
   knowledge_base_ids?: string[];
   mcp_servers?: string[];
   color?: string;
@@ -115,6 +136,38 @@ function hubListPath(query: string, scene: string, skillset = false): string {
 }
 
 export const expertMarketApi = {
+  bundled: async (): Promise<MarketExpert[]> => {
+    const rows = await request<Omit<MarketExpert, "slug">[]>("/experts");
+    return rows.map((row) => ({
+      ...row,
+      slug: row.id,
+      bundled: true,
+    }));
+  },
+
+  bundledDetail: (id: string) =>
+    request<{ file_contents?: { name: string; content: string }[] }>(
+      `/experts/${encodeURIComponent(id)}`,
+    ),
+
+  installExtension: (id: string) =>
+    request<{ slug: string; installed: boolean }>(
+      `/agents/${encodeURIComponent(id)}/skills/expert-extension`,
+      { method: "POST" },
+    ),
+
+  ensureBundled: (id: string, installExtension = true) =>
+    request<{
+      agent_id: string;
+      reused?: boolean;
+      name: string;
+      state: string;
+      extension_errors?: string[];
+    }>(`/agents/from-expert/${encodeURIComponent(id)}`, {
+      method: "POST",
+      body: JSON.stringify({ install_extension: installExtension }),
+    }),
+
   list: (query: string, scene = "", options?: { skillset?: boolean }) =>
     request<ExpertHubListResponse>(
       hubListPath(query, scene, Boolean(options?.skillset)),

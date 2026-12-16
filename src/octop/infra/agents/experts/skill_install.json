@@ -1,0 +1,1567 @@
+{
+  "ab-testing": {
+    "sha256": "3c3f22e8e4dc92156518f197f484ed21e22aa76cb71f599b0d1bbea6d55d8c25",
+    "files": {
+      "SKILL.md": 13329,
+      "evals/evals.json": 9025,
+      "references/sample-size-guide.md": 9183,
+      "references/test-templates.md": 6473
+    }
+  },
+  "accessibility-review": {
+    "sha256": "bb8c372d8ee19be33d5d79d6b5c75fe7ca58876c399019fdf1429f5ed4a80a87",
+    "files": {
+      "SKILL.md": 4278
+    }
+  },
+  "account-plan": {
+    "sha256": "114941aa460cbab0ee61d0836b6a43ec5d7e5aea02b9f2602185be22d75e8d06",
+    "files": {
+      "SKILL.md": 10000
+    }
+  },
+  "ad-creative": {
+    "sha256": "e9145fab4b7db55636f0a4949bf1df3f87435f421182ff367209b07bcf775535",
+    "files": {
+      "SKILL.md": 27691,
+      "assets/creative-review-template.html": 26092,
+      "evals/evals.json": 29078,
+      "references/awareness-headlines.md": 6765,
+      "references/creative-review-page.md": 9602,
+      "references/creative-roadmap.md": 9010,
+      "references/generative-tools.md": 26886,
+      "references/hook-system.md": 10030,
+      "references/imessage-video-ads.md": 19922,
+      "references/meta-creative-formats.md": 10938,
+      "references/motion-video-ads.md": 11790,
+      "references/platform-specs.md": 6845,
+      "references/short-form-video-specs.md": 19389,
+      "references/static-ad-templates.md": 37143
+    }
+  },
+  "adobe-edit-quick-cut": {
+    "sha256": "14eeb99330e00d97648d05bd21fd061ab04dec34394367179216d72603a924e0",
+    "files": {
+      "SKILL.md": 15519,
+      "agents/openai.yaml": 200,
+      "assets/icon-large.svg": 488,
+      "assets/icon-small.svg": 488
+    }
+  },
+  "ads": {
+    "sha256": "02963c7aa9e0cfe357875dd68360f7f2805d7cbc9eb4dbbf581a8916b2b5a8bc",
+    "files": {
+      "SKILL.md": 31533,
+      "evals/evals.json": 27158,
+      "references/abm-playbook.md": 8100,
+      "references/ad-copy-templates.md": 4821,
+      "references/audience-targeting.md": 6067,
+      "references/audit-guardrails.md": 8158,
+      "references/b2b-paid-playbook.md": 7951,
+      "references/chatgpt-ads.md": 5885,
+      "references/creative-research-automation.md": 10459,
+      "references/google-ads-audit-checklist.md": 14698,
+      "references/google-search-playbook.md": 10873,
+      "references/linkedin-b2b-playbook.md": 9222,
+      "references/meta-andromeda-playbook.md": 12839,
+      "references/meta-decision-system.md": 15625,
+      "references/operating-check.md": 7746,
+      "references/payback-period.md": 6920,
+      "references/platform-setup-checklists.md": 7774,
+      "references/reading-google-ads-data.md": 8750,
+      "references/rsa-output-spec.md": 3689
+    }
+  },
+  "ai-seo": {
+    "sha256": "7d72fe198573e0aa9ae51e1ba87772207724cd46628fa4011971acb08f7c8a48",
+    "files": {
+      "SKILL.md": 34688,
+      "evals/evals.json": 22337,
+      "references/agent-defaults.md": 9344,
+      "references/agent-readiness.md": 21329,
+      "references/ai-attribution.md": 4302,
+      "references/answer-accuracy.md": 5829,
+      "references/citations-vs-recommendations.md": 13244,
+      "references/content-patterns.md": 13220,
+      "references/content-types.md": 3558,
+      "references/fact-consistency.md": 8652,
+      "references/format-volatility.md": 7269,
+      "references/how-ai-search-works.md": 6356,
+      "references/linkedin-ai-citations.md": 9367,
+      "references/multilingual-and-commerce.md": 4880,
+      "references/okf.md": 6342,
+      "references/platform-ranking-factors.md": 19101,
+      "references/positioning-and-consensus.md": 7283,
+      "references/prompt-portfolio.md": 7712,
+      "references/youtube-ai-citations.md": 4478,
+      "scripts/check-ai-crawlers.mjs": 20011
+    }
+  },
+  "analyze-data-quality": {
+    "sha256": "423c937a52e8c8bad462134a680fd17aa43b08d593df1d43d13d40e5993f193f",
+    "files": {
+      "SKILL.md": 10699,
+      "agents/openai.yaml": 284
+    }
+  },
+  "ap-processor": {
+    "sha256": "9f35e5835c0e6a2da0f855db9d37f6658287980f88210eed8036b144973151ba",
+    "files": {
+      "SKILL.md": 14923,
+      "reference/coding_rules.md": 3793,
+      "reference/gotchas.md": 4090,
+      "reference/intake_and_extraction.md": 4208,
+      "reference/matching_and_exceptions.md": 3367,
+      "reference/payment_run.md": 3240
+    }
+  },
+  "architecture": {
+    "sha256": "37d18a303ada6d62ec5949e50dbba2b32d4ef474828389ef8d299c12f5f0246e",
+    "files": {
+      "SKILL.md": 2410
+    }
+  },
+  "aso": {
+    "sha256": "b828192ae7b2d42ff0aa8bc324e4ec817a94818a810b40339fc0392ec9a78de0",
+    "files": {
+      "SKILL.md": 17248,
+      "evals/evals.json": 8766,
+      "references/apple-specs.md": 6546,
+      "references/benchmarks.md": 5444,
+      "references/google-play-specs.md": 6599,
+      "references/report-template.md": 5124,
+      "references/scoring-criteria.md": 13756
+    }
+  },
+  "attribution": {
+    "sha256": "ef6f86828f49f4e411ad13f7e6dee96f13f68d0c3543e273b60cbfba802c6604",
+    "files": {
+      "SKILL.md": 24348,
+      "evals/evals.json": 13186,
+      "references/attribution-models.md": 6783,
+      "references/by-business-type.md": 7857,
+      "references/demo-attribution.md": 3406,
+      "references/first-party-tracking.md": 19867,
+      "references/measurement-paradigms.md": 10598
+    }
+  },
+  "audit-support": {
+    "sha256": "1e372b36890948ae8804af659d80fde5a65e6b46d250cdfb794e34d33b57a7b5",
+    "files": {
+      "SKILL.md": 16801
+    }
+  },
+  "blender-skills-zh": {
+    "sha256": "56208294c2bcddfc38cd0d06b65dbd54dd63c982fc5d93ef555c2c67e6c05bf3",
+    "files": {
+      "CHANGELOG.md": 5027,
+      "LICENSE.md": 2034,
+      "LICENSE.upstream.md": 1084,
+      "NOTICE.md": 2220,
+      "QUICKSTART.md": 3277,
+      "README.md": 9898,
+      "SKILL.md": 36603,
+      "SKILLS_GUIDE.md": 10986,
+      "TRANSLATION-GLOSSARY.md": 3462,
+      "docs/BLENDER_MCP_SETUP.md": 4410,
+      "docs/local_skill_development.md": 4283,
+      "pack/analog-found-footage-horror/analog-found-footage-horror.md": 1737,
+      "pack/animation/animation.md": 5941,
+      "pack/anime-style/anime-style.md": 3379,
+      "pack/apocalypse-worlds/apocalypse-worlds.md": 1619,
+      "pack/archviz/archviz.md": 2933,
+      "pack/asset-optimization/asset-optimization.md": 4709,
+      "pack/biome-worlds/biome-worlds.md": 1512,
+      "pack/blender-director/blender-director.md": 24520,
+      "pack/blender-modeler/blender-modeler.md": 7842,
+      "pack/body-horror-style/body-horror-style.md": 1530,
+      "pack/brutalist-mood/brutalist-mood.md": 1301,
+      "pack/camera-cinematography/camera-cinematography.md": 4313,
+      "pack/cartoon-style/cartoon-style.md": 1845,
+      "pack/character-archetypes/character-archetypes.md": 2485,
+      "pack/character-artist/character-artist.md": 6209,
+      "pack/chibi-style/chibi-style.md": 1284,
+      "pack/cloth-sim/cloth-sim.md": 4343,
+      "pack/collision-proxy/collision-proxy.md": 3395,
+      "pack/comic-book-style/comic-book-style.md": 1676,
+      "pack/compositing/compositing.md": 3713,
+      "pack/cosmic-eldritch-horror/cosmic-eldritch-horror.md": 1683,
+      "pack/cozy-wholesome-mood/cozy-wholesome-mood.md": 1402,
+      "pack/creature-artist/creature-artist.md": 6807,
+      "pack/dark-gritty-mood/dark-gritty-mood.md": 1385,
+      "pack/dream-surreal-mood/dream-surreal-mood.md": 1296,
+      "pack/dream-weirdcore-style/dream-weirdcore-style.md": 1607,
+      "pack/environment-artist/environment-artist.md": 7822,
+      "pack/export-pipeline/export-pipeline.md": 5388,
+      "pack/fantasy-worlds/fantasy-worlds.md": 2028,
+      "pack/folk-horror-style/folk-horror-style.md": 1505,
+      "pack/frutiger-aero-style/frutiger-aero-style.md": 1323,
+      "pack/genre-action-combat/genre-action-combat.md": 1422,
+      "pack/genre-card-party-idle/genre-card-party-idle.md": 1461,
+      "pack/genre-metroidvania-roguelike/genre-metroidvania-roguelike.md": 1393,
+      "pack/genre-narrative-vn/genre-narrative-vn.md": 1406,
+      "pack/genre-open-world-sandbox/genre-open-world-sandbox.md": 1332,
+      "pack/genre-puzzle-platformer/genre-puzzle-platformer.md": 1363,
+      "pack/genre-racing-sports/genre-racing-sports.md": 1296,
+      "pack/genre-rpg/genre-rpg.md": 1378,
+      "pack/genre-shooter/genre-shooter.md": 1574,
+      "pack/genre-soulslike/genre-soulslike.md": 1343,
+      "pack/genre-stealth/genre-stealth.md": 1245,
+      "pack/genre-strategy-sim/genre-strategy-sim.md": 1599,
+      "pack/genre-survival/genre-survival.md": 1327,
+      "pack/geometry-nodes/geometry-nodes.md": 6151,
+      "pack/godot-export/godot-export.md": 2556,
+      "pack/hair-groom/hair-groom.md": 4378,
+      "pack/hand-painted-style/hand-painted-style.md": 1459,
+      "pack/hard-surface/hard-surface.md": 7878,
+      "pack/hd-2d-style/hd-2d-style.md": 1349,
+      "pack/historical-worlds/historical-worlds.md": 1870,
+      "pack/horror-style/horror-style.md": 7344,
+      "pack/indie-horror-aesthetics/indie-horror-aesthetics.md": 2381,
+      "pack/isometric-style/isometric-style.md": 3050,
+      "pack/lighting/lighting.md": 6412,
+      "pack/liminal-space-style/liminal-space-style.md": 1782,
+      "pack/lod-pipeline/lod-pipeline.md": 3329,
+      "pack/lookdev/lookdev.md": 2906,
+      "pack/lowpoly-style/lowpoly-style.md": 5433,
+      "pack/manga-style/manga-style.md": 1640,
+      "pack/mascot-puppet-horror/mascot-puppet-horror.md": 1642,
+      "pack/materials/materials.md": 6090,
+      "pack/minimalist-style/minimalist-style.md": 1336,
+      "pack/neon-retrofuturism/neon-retrofuturism.md": 1445,
+      "pack/noir-style/noir-style.md": 1454,
+      "pack/painterly-style/painterly-style.md": 1667,
+      "pack/physics-sim/physics-sim.md": 3797,
+      "pack/pixel-art-style/pixel-art-style.md": 1616,
+      "pack/procedural-modeling/procedural-modeling.md": 3941,
+      "pack/prop-artist/prop-artist.md": 5152,
+      "pack/psx-horror-style/psx-horror-style.md": 3318,
+      "pack/qa-review/qa-review.md": 3275,
+      "pack/realistic-style/realistic-style.md": 7396,
+      "pack/references/asset-pipeline.md": 5552,
+      "pack/references/mcp-integration.md": 3620,
+      "pack/references/mcp-tools.md": 3587,
+      "pack/references/naming-conventions.md": 2369,
+      "pack/references/polycount-budgets.md": 2691,
+      "pack/references/reference-analysis-template.md": 3032,
+      "pack/references/reference-image-match.md": 9350,
+      "pack/references/validation-checklist.md": 3329,
+      "pack/references/visual-match-checklist.md": 3625,
+      "pack/rendering/rendering.md": 7195,
+      "pack/retopology/retopology.md": 6558,
+      "pack/retro-16bit-style/retro-16bit-style.md": 1238,
+      "pack/retro-8bit-style/retro-8bit-style.md": 1316,
+      "pack/rigging/rigging.md": 6563,
+      "pack/scene-assembly/scene-assembly.md": 3468,
+      "pack/sci-fi-punk-worlds/sci-fi-punk-worlds.md": 2402,
+      "pack/sculpting/sculpting.md": 5859,
+      "pack/set-dressing/set-dressing.md": 2942,
+      "pack/stop-motion-craft-style/stop-motion-craft-style.md": 1723,
+      "pack/stylized-style/stylized-style.md": 7217,
+      "pack/texture-workflow/texture-workflow.md": 6707,
+      "pack/unity-export/unity-export.md": 3489,
+      "pack/unreal-export/unreal-export.md": 3379,
+      "pack/uv-workflow/uv-workflow.md": 6138,
+      "pack/vector-style/vector-style.md": 1167,
+      "pack/vegetation-artist/vegetation-artist.md": 3068,
+      "pack/vehicle-artist/vehicle-artist.md": 4822,
+      "pack/vfx-fx/vfx-fx.md": 4022,
+      "pack/visual-console-eras/visual-console-eras.md": 1875,
+      "pack/voxel-style/voxel-style.md": 2849,
+      "version.json": 117
+    }
+  },
+  "brainstorming": {
+    "sha256": "7a0c663b11777893caf3f69d791e3f7ea2fc596201c7293527e3d65b5144b600",
+    "files": {
+      "SKILL.md": 15456,
+      "agents/openai.yaml": 129,
+      "scripts/frame-template.html": 8094,
+      "scripts/helper.js": 5615,
+      "scripts/server.cjs": 25693,
+      "scripts/start-server.sh": 6908,
+      "scripts/stop-server.sh": 3263,
+      "spec-document-reviewer-prompt.md": 1747,
+      "visual-companion.md": 13383
+    }
+  },
+  "brand-review": {
+    "sha256": "4d41378cd643c4a31d9dc88cb33f61246fa703edcdddb09841110ddc87e709d5",
+    "files": {
+      "SKILL.md": 12936
+    }
+  },
+  "brief": {
+    "sha256": "14c46249c18ec6e13182e781914d3146fe953501a40417999adb1c17f308c136",
+    "files": {
+      "SKILL.md": 7014
+    }
+  },
+  "build-dashboard": {
+    "sha256": "f1d955c645bf08af981a2ff9fbbdeb8e4ce317ae7c932ae1a62f2cff17fb5a6c",
+    "files": {
+      "SKILL.md": 16041,
+      "agents/openai.yaml": 348,
+      "specifications/bi-platform-dashboard.md": 1668,
+      "specifications/html-dashboard.md": 4500,
+      "specifications/mcp-artifact-dashboard.md": 12703,
+      "specifications/streamlit-dashboard.md": 4466
+    }
+  },
+  "call-prep": {
+    "sha256": "3a5dd1ba1ebb8019e6f380fbef75f864c9af2ac86f2aa1271eda8a7f0c6cb12c",
+    "files": {
+      "SKILL.md": 11197
+    }
+  },
+  "call-summary": {
+    "sha256": "c6ff1033c56ff66a790cc7333e241215f2f0ed8e53cc701b165ae4b1f6ebca25",
+    "files": {
+      "SKILL.md": 11620
+    }
+  },
+  "canvas-design": {
+    "sha256": "b9ae310f12090043d02f69749c78436707c50258051bfd4fe6219041552c8193",
+    "files": {
+      "LICENSE.txt": 11345,
+      "SKILL.md": 11939,
+      "canvas-fonts/ArsenalSC-OFL.txt": 4373,
+      "canvas-fonts/ArsenalSC-Regular.ttf": 165848,
+      "canvas-fonts/BigShoulders-Bold.ttf": 94528,
+      "canvas-fonts/BigShoulders-OFL.txt": 4397,
+      "canvas-fonts/BigShoulders-Regular.ttf": 94396,
+      "canvas-fonts/Boldonse-OFL.txt": 4390,
+      "canvas-fonts/Boldonse-Regular.ttf": 77168,
+      "canvas-fonts/BricolageGrotesque-Bold.ttf": 90952,
+      "canvas-fonts/BricolageGrotesque-OFL.txt": 4403,
+      "canvas-fonts/BricolageGrotesque-Regular.ttf": 90920,
+      "canvas-fonts/CrimsonPro-Bold.ttf": 107352,
+      "canvas-fonts/CrimsonPro-Italic.ttf": 108828,
+      "canvas-fonts/CrimsonPro-OFL.txt": 4394,
+      "canvas-fonts/CrimsonPro-Regular.ttf": 106696,
+      "canvas-fonts/DMMono-OFL.txt": 4392,
+      "canvas-fonts/DMMono-Regular.ttf": 48852,
+      "canvas-fonts/EricaOne-OFL.txt": 4410,
+      "canvas-fonts/EricaOne-Regular.ttf": 24872,
+      "canvas-fonts/GeistMono-Bold.ttf": 78304,
+      "canvas-fonts/GeistMono-OFL.txt": 4388,
+      "canvas-fonts/GeistMono-Regular.ttf": 78232,
+      "canvas-fonts/Gloock-OFL.txt": 4381,
+      "canvas-fonts/Gloock-Regular.ttf": 95156,
+      "canvas-fonts/IBMPlexMono-Bold.ttf": 136008,
+      "canvas-fonts/IBMPlexMono-OFL.txt": 4363,
+      "canvas-fonts/IBMPlexMono-Regular.ttf": 133796,
+      "canvas-fonts/IBMPlexSerif-Bold.ttf": 161000,
+      "canvas-fonts/IBMPlexSerif-BoldItalic.ttf": 169840,
+      "canvas-fonts/IBMPlexSerif-Italic.ttf": 170004,
+      "canvas-fonts/IBMPlexSerif-Regular.ttf": 160380,
+      "canvas-fonts/InstrumentSans-Bold.ttf": 68084,
+      "canvas-fonts/InstrumentSans-BoldItalic.ttf": 70004,
+      "canvas-fonts/InstrumentSans-Italic.ttf": 69900,
+      "canvas-fonts/InstrumentSans-OFL.txt": 4403,
+      "canvas-fonts/InstrumentSans-Regular.ttf": 68028,
+      "canvas-fonts/InstrumentSerif-Italic.ttf": 70868,
+      "canvas-fonts/InstrumentSerif-Regular.ttf": 69312,
+      "canvas-fonts/Italiana-OFL.txt": 4394,
+      "canvas-fonts/Italiana-Regular.ttf": 27184,
+      "canvas-fonts/JetBrainsMono-Bold.ttf": 114828,
+      "canvas-fonts/JetBrainsMono-OFL.txt": 4399,
+      "canvas-fonts/JetBrainsMono-Regular.ttf": 114904,
+      "canvas-fonts/Jura-Light.ttf": 154308,
+      "canvas-fonts/Jura-Medium.ttf": 154488,
+      "canvas-fonts/Jura-OFL.txt": 4380,
+      "canvas-fonts/LibreBaskerville-OFL.txt": 4449,
+      "canvas-fonts/LibreBaskerville-Regular.ttf": 147584,
+      "canvas-fonts/Lora-Bold.ttf": 133828,
+      "canvas-fonts/Lora-BoldItalic.ttf": 140332,
+      "canvas-fonts/Lora-Italic.ttf": 139328,
+      "canvas-fonts/Lora-OFL.txt": 4423,
+      "canvas-fonts/Lora-Regular.ttf": 133888,
+      "canvas-fonts/NationalPark-Bold.ttf": 79208,
+      "canvas-fonts/NationalPark-OFL.txt": 4399,
+      "canvas-fonts/NationalPark-Regular.ttf": 76424,
+      "canvas-fonts/NothingYouCouldDo-OFL.txt": 4363,
+      "canvas-fonts/NothingYouCouldDo-Regular.ttf": 32020,
+      "canvas-fonts/Outfit-Bold.ttf": 55392,
+      "canvas-fonts/Outfit-OFL.txt": 4389,
+      "canvas-fonts/Outfit-Regular.ttf": 54912,
+      "canvas-fonts/PixelifySans-Medium.ttf": 51072,
+      "canvas-fonts/PixelifySans-OFL.txt": 4395,
+      "canvas-fonts/PoiretOne-OFL.txt": 4366,
+      "canvas-fonts/PoiretOne-Regular.ttf": 45244,
+      "canvas-fonts/RedHatMono-Bold.ttf": 34420,
+      "canvas-fonts/RedHatMono-OFL.txt": 4394,
+      "canvas-fonts/RedHatMono-Regular.ttf": 34488,
+      "canvas-fonts/Silkscreen-OFL.txt": 4394,
+      "canvas-fonts/Silkscreen-Regular.ttf": 31960,
+      "canvas-fonts/SmoochSans-Medium.ttf": 59704,
+      "canvas-fonts/SmoochSans-OFL.txt": 4396,
+      "canvas-fonts/Tektur-Medium.ttf": 76248,
+      "canvas-fonts/Tektur-OFL.txt": 4385,
+      "canvas-fonts/Tektur-Regular.ttf": 75604,
+      "canvas-fonts/WorkSans-Bold.ttf": 191304,
+      "canvas-fonts/WorkSans-BoldItalic.ttf": 175772,
+      "canvas-fonts/WorkSans-Italic.ttf": 174280,
+      "canvas-fonts/WorkSans-OFL.txt": 4397,
+      "canvas-fonts/WorkSans-Regular.ttf": 188916,
+      "canvas-fonts/YoungSerif-OFL.txt": 4398,
+      "canvas-fonts/YoungSerif-Regular.ttf": 105136
+    }
+  },
+  "capacity-plan": {
+    "sha256": "aedb429fd616e9521f01e70c5797e6475891b524b64c5040503611079de1ae7f",
+    "files": {
+      "SKILL.md": 3487
+    }
+  },
+  "cash-flow-snapshot": {
+    "sha256": "eafac3cb5792beb5438b13d226454f0c3b6e02ae49e44f95c3013820c1e60e29",
+    "files": {
+      "SKILL.md": 12709,
+      "reference/examples/worked-example.md": 3690,
+      "reference/gotchas.md": 2406,
+      "reference/v2_sources.md": 5358
+    }
+  },
+  "change-request": {
+    "sha256": "5d3a34df1dd1afa099f30fc458e2654f481b82470e4550dd4894ef6d5603af04",
+    "files": {
+      "SKILL.md": 3764
+    }
+  },
+  "churn-prevention": {
+    "sha256": "aa7a6232428f4906a280013e7daf9ad95d95d7a531309940d8447ee88da8b4c8",
+    "files": {
+      "SKILL.md": 20225,
+      "evals/evals.json": 9636,
+      "references/cancel-flow-patterns.md": 10650,
+      "references/dunning-playbook.md": 14292
+    }
+  },
+  "close-management": {
+    "sha256": "0285c37e07a92592d8efa97d7b50505a9ac7054ee08f95e8681c12cbfd66f9bb",
+    "files": {
+      "SKILL.md": 10278
+    }
+  },
+  "code-review": {
+    "sha256": "0b1378f3ffe9b6238fd75acdba8d780d3338f87619126ae2937c55df18fddcdc",
+    "files": {
+      "SKILL.md": 4285
+    }
+  },
+  "community-marketing": {
+    "sha256": "88835602a421de5ba5573fbf40bcbe9081e7fe5a0f5e7bce943f7666b729a8db",
+    "files": {
+      "SKILL.md": 9525,
+      "evals/evals.json": 9451,
+      "references/community-models.md": 4046
+    }
+  },
+  "competitive-brief": {
+    "sha256": "e31bf58fc81bb2c835237d23f2326ccf6012ff3a5d6a41a9a55b3fbdec33a5b7",
+    "files": {
+      "SKILL.md": 13150
+    }
+  },
+  "competitive-intelligence": {
+    "sha256": "2b32064bd859758487c9ffe2d9d29c1feb11e51d718e17c25d2fbcafaaec3a87",
+    "files": {
+      "SKILL.md": 10280
+    }
+  },
+  "competitor-profiling": {
+    "sha256": "05265f14c1c34072d39e38bd264ef828d7649730abb9052b820971128e508d71",
+    "files": {
+      "SKILL.md": 17396,
+      "evals/evals.json": 8565,
+      "references/templates.md": 4668,
+      "references/tool-reference.md": 13132
+    }
+  },
+  "compliance-check": {
+    "sha256": "d6c3228f7a0de5426ad6fc7f32e9d2ffb8a22900fe8cc0e852c16549296e32cc",
+    "files": {
+      "SKILL.md": 14694
+    }
+  },
+  "compliance-tracking": {
+    "sha256": "25c78c5d3b1bd751467c76bd7d6d78b4e22b61268e2b11ea04343d744dc9bd76",
+    "files": {
+      "SKILL.md": 1592
+    }
+  },
+  "content-strategy": {
+    "sha256": "c569c6efaa44ab27618810b4eb8c31b91aa3131012612ff7706467b504316121",
+    "files": {
+      "SKILL.md": 19040,
+      "evals/evals.json": 10190,
+      "references/content-distribution.md": 5576,
+      "references/headless-cms.md": 9070
+    }
+  },
+  "conversion-tracking": {
+    "sha256": "555c43f3587ff414c7ee916083dcf1e6bd4d5bb3ad0214dd9bd070bbe8091718",
+    "files": {
+      "SKILL.md": 30930,
+      "assets/gtm-recipes/README.md": 6405,
+      "assets/gtm-recipes/detect/detect-acuity-scheduling.json": 7154,
+      "assets/gtm-recipes/detect/detect-cal-com.json": 9059,
+      "assets/gtm-recipes/detect/detect-calendly.json": 7873,
+      "assets/gtm-recipes/detect/detect-contact-form-7.json": 6460,
+      "assets/gtm-recipes/detect/detect-divi-forms.json": 5092,
+      "assets/gtm-recipes/detect/detect-elementor-forms.json": 4463,
+      "assets/gtm-recipes/detect/detect-file-download.json": 5098,
+      "assets/gtm-recipes/detect/detect-fluent-forms.json": 6939,
+      "assets/gtm-recipes/detect/detect-formidable-forms.json": 11029,
+      "assets/gtm-recipes/detect/detect-forminator.json": 5616,
+      "assets/gtm-recipes/detect/detect-framer-forms.json": 6487,
+      "assets/gtm-recipes/detect/detect-generic-ajax-form.json": 8012,
+      "assets/gtm-recipes/detect/detect-gravity-forms.json": 15762,
+      "assets/gtm-recipes/detect/detect-hubspot-forms.json": 9472,
+      "assets/gtm-recipes/detect/detect-jotform.json": 3885,
+      "assets/gtm-recipes/detect/detect-ninja-forms.json": 8605,
+      "assets/gtm-recipes/detect/detect-phone-click.json": 4745,
+      "assets/gtm-recipes/detect/detect-squarespace-forms.json": 18966,
+      "assets/gtm-recipes/detect/detect-tally.json": 10662,
+      "assets/gtm-recipes/detect/detect-thank-you-page.json": 6326,
+      "assets/gtm-recipes/detect/detect-typeform.json": 8061,
+      "assets/gtm-recipes/detect/detect-webflow-forms.json": 5695,
+      "assets/gtm-recipes/detect/detect-wix-forms.json": 9772,
+      "assets/gtm-recipes/detect/detect-wix-scheduling.json": 5199,
+      "assets/gtm-recipes/detect/detect-wpforms.json": 11381,
+      "assets/gtm-recipes/detect/detect-ws-form.json": 4777,
+      "assets/gtm-recipes/event-map.json": 3211,
+      "assets/gtm-recipes/send/ga4.json": 1859,
+      "assets/gtm-recipes/send/google-ads.json": 2765,
+      "assets/gtm-recipes/send/linkedin.json": 3851,
+      "assets/gtm-recipes/send/meta.json": 4218,
+      "assets/gtm-recipes/send/microsoft.json": 4105,
+      "assets/gtm-recipes/send/tiktok.json": 4464,
+      "assets/snippets/README.md": 17719,
+      "assets/snippets/acuity-scheduling-field.html": 1290,
+      "assets/snippets/acuity-scheduling.js": 3368,
+      "assets/snippets/cal-com.js": 5650,
+      "assets/snippets/calendly.js": 4923,
+      "assets/snippets/contact-form-7.js": 3964,
+      "assets/snippets/divi-forms.js": 2657,
+      "assets/snippets/elementor-forms.js": 2013,
+      "assets/snippets/file-download.js": 3230,
+      "assets/snippets/fluent-forms.js": 4407,
+      "assets/snippets/formidable-forms.js": 8414,
+      "assets/snippets/forminator.js": 3164,
+      "assets/snippets/framer-forms.js": 3990,
+      "assets/snippets/generic-ajax-form.js": 6069,
+      "assets/snippets/gravity-forms.js": 13094,
+      "assets/snippets/hubspot-forms.js": 6921,
+      "assets/snippets/jotform.js": 1465,
+      "assets/snippets/ninja-forms.js": 6058,
+      "assets/snippets/phone-click.js": 2870,
+      "assets/snippets/squarespace-forms.js": 15690,
+      "assets/snippets/tally.js": 7668,
+      "assets/snippets/thank-you-page.js": 4430,
+      "assets/snippets/typeform.js": 5080,
+      "assets/snippets/webflow-forms.js": 3245,
+      "assets/snippets/wix-forms.js": 7145,
+      "assets/snippets/wix-scheduling.js": 2722,
+      "assets/snippets/wpforms.js": 8797,
+      "assets/snippets/ws-form.js": 2346,
+      "evals/evals.json": 23595,
+      "references/audit-playbook.md": 12862,
+      "references/browser-side.md": 23029,
+      "references/conversion-moments.md": 32010,
+      "references/discrepancies.md": 13767,
+      "references/ecommerce-platforms.md": 10127,
+      "references/google-ads.md": 47295,
+      "references/meta.md": 18249,
+      "references/other-platforms.md": 20004,
+      "references/server-side.md": 31914,
+      "scripts/build_recipe.py": 11107,
+      "scripts/check_recipes.py": 3246
+    }
+  },
+  "copy-editing": {
+    "sha256": "059e099cf6ec780e4c2cb5c961960172e23f653dd2b43bcd349eb85005fd6863",
+    "files": {
+      "SKILL.md": 17963,
+      "evals/evals.json": 11880,
+      "references/checklist.md": 4505,
+      "references/content-refresh.md": 4662,
+      "references/plain-english-alternatives.md": 8258
+    }
+  },
+  "crm-hygiene-check": {
+    "sha256": "587967f5714d51807728ec81ee6b8294fc36418f98b935f643d858b89574e0da",
+    "files": {
+      "SKILL.md": 9343
+    }
+  },
+  "customer-escalation": {
+    "sha256": "b8005677f29bd0a2ae7e8153992973a80066a7dce251b13ea8883f811bdf6fa0",
+    "files": {
+      "SKILL.md": 11205
+    }
+  },
+  "customer-health": {
+    "sha256": "dcd2a03013daa756f945e953c75e240b233e783044c9e99ae3edc0d53b6ae580",
+    "files": {
+      "SKILL.md": 10152
+    }
+  },
+  "customer-research": {
+    "sha256": "a5155712e633f14447547e806a6a64f1cfef143d41a35549db0216034a7ca05c",
+    "files": {
+      "SKILL.md": 10232
+    }
+  },
+  "customer-voice": {
+    "sha256": "b3f7d52688c766d088fbfb715320805272510973abd4474b81d9a479bd84c347",
+    "files": {
+      "SKILL.md": 8984
+    }
+  },
+  "deal-review": {
+    "sha256": "acf0fad3da976cf6bc990f0f96e5883ec66c4a0aed66dc0279603e5fff82495c",
+    "files": {
+      "SKILL.md": 9676
+    }
+  },
+  "debug": {
+    "sha256": "7f2a918c96bd1723eb5dc0a127e54a42d5474e4e250a7b6b207181db01cf1fb7",
+    "files": {
+      "SKILL.md": 4074
+    }
+  },
+  "deploy-checklist": {
+    "sha256": "9d1f3a2b428b5c27f54b2f47cc5647825923b7bce8410e724557f44121c21e21",
+    "files": {
+      "SKILL.md": 2389
+    }
+  },
+  "design-handoff": {
+    "sha256": "0f4c45eec7b3fc5f472831aefec0c5e8855e2d61ae680cae94f05de2729eb9f8",
+    "files": {
+      "SKILL.md": 3953
+    }
+  },
+  "design-kpis": {
+    "sha256": "a743ce3e979c6dc8c54ba9f690c561a5fc6340a86035df2c39d9d5d1394a6e80",
+    "files": {
+      "SKILL.md": 8979,
+      "agents/openai.yaml": 281
+    }
+  },
+  "design-qa": {
+    "sha256": "1e838eb29797619f3e80e5ed2bcfe2338857e3950a0d0e009af6a3fc16fa01e4",
+    "files": {
+      "SKILL.md": 12379,
+      "agents/openai.yaml": 231,
+      "references/qa-rubric.md": 5184
+    }
+  },
+  "design-system": {
+    "sha256": "3a1b88b05cbd40796839d0087ff81ad626f5b57fa05899e7246e34ddd49a8a6f",
+    "files": {
+      "SKILL.md": 5600
+    }
+  },
+  "doc-coauthoring": {
+    "sha256": "c5f02f64a32ef7b61092370fd85e142cda7e4dcf429289f422d3c6c1eb3a81e9",
+    "files": {
+      "SKILL.md": 15815
+    }
+  },
+  "documentation": {
+    "sha256": "cb05f7f1fafb03fa53e31fd0246e4217321f68f4b6297bdd036a4d4632719d00",
+    "files": {
+      "SKILL.md": 1507
+    }
+  },
+  "docx": {
+    "sha256": "3b8cc6ade6c6f52b75205f44220a44ee29956442cbf4db3216308a895a320313",
+    "files": {
+      "LICENSE.txt": 11357,
+      "SKILL.md": 7488,
+      "scripts/__init__.py": 1,
+      "scripts/accept_changes.py": 4051,
+      "scripts/comment.py": 14054,
+      "scripts/merge_runs.py": 9398,
+      "scripts/office/helpers/__init__.py": 4042,
+      "scripts/office/helpers/pptx_chart.py": 9938,
+      "scripts/office/helpers/pptx_slide.py": 3352,
+      "scripts/office/helpers/pptx_theme.py": 3510,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/dml-chart.xsd": 74984,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/dml-chartDrawing.xsd": 6956,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/dml-diagram.xsd": 51302,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/dml-lockedCanvas.xsd": 624,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/dml-main.xsd": 152039,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/dml-picture.xsd": 1231,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/dml-spreadsheetDrawing.xsd": 8862,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/dml-wordprocessingDrawing.xsd": 14795,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/pml.xsd": 83612,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-additionalCharacteristics.xsd": 1269,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-bibliography.xsd": 7328,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-commonSimpleTypes.xsd": 6382,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-customXmlDataProperties.xsd": 1248,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-customXmlSchemaProperties.xsd": 880,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-documentPropertiesCustom.xsd": 2608,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-documentPropertiesExtended.xsd": 3507,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-documentPropertiesVariantTypes.xsd": 7507,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-math.xsd": 23313,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/shared-relationshipReference.xsd": 1367,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/sml.xsd": 242277,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/vml-main.xsd": 26148,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/vml-officeDrawing.xsd": 25279,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/vml-presentationDrawing.xsd": 535,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/vml-spreadsheetDrawing.xsd": 5712,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/vml-wordprocessingDrawing.xsd": 4010,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/wml.xsd": 171367,
+      "scripts/office/schemas/ISO-IEC29500-4_2016/xml.xsd": 4646,
+      "scripts/office/schemas/ecma/fouth-edition/opc-contentTypes.xsd": 1963,
+      "scripts/office/schemas/ecma/fouth-edition/opc-coreProperties.xsd": 2515,
+      "scripts/office/schemas/ecma/fouth-edition/opc-digSig.xsd": 2856,
+      "scripts/office/schemas/ecma/fouth-edition/opc-relationships.xsd": 1344,
+      "scripts/office/schemas/mce/mc.xsd": 3127,
+      "scripts/office/schemas/microsoft/wml-2010.xsd": 26549,
+      "scripts/office/schemas/microsoft/wml-2012.xsd": 3745,
+      "scripts/office/schemas/microsoft/wml-2018.xsd": 901,
+      "scripts/office/schemas/microsoft/wml-cex-2018.xsd": 1778,
+      "scripts/office/schemas/microsoft/wml-cid-2016.xsd": 1002,
+      "scripts/office/schemas/microsoft/wml-sdtdatahash-2020.xsd": 600,
+      "scripts/office/schemas/microsoft/wml-symex-2015.xsd": 745,
+      "scripts/office/soffice.py": 9100,
+      "scripts/office/validate.py": 7808,
+      "scripts/office/validators/__init__.py": 336,
+      "scripts/office/validators/base.py": 34369,
+      "scripts/office/validators/docx.py": 19745,
+      "scripts/office/validators/pptx.py": 21058,
+      "scripts/office/validators/redlining.py": 18983,
+      "scripts/templates/comments.xml": 2603,
+      "scripts/templates/commentsExtended.xml": 2611,
+      "scripts/templates/commentsExtensible.xml": 2707,
+      "scripts/templates/commentsIds.xml": 2619,
+      "scripts/templates/people.xml": 115
+    }
+  },
+  "draft-outreach": {
+    "sha256": "3be49ede3a8934de79d6daf5b4e88d3d978945b935733455c4d43ad7277602ce",
+    "files": {
+      "SKILL.md": 11491
+    }
+  },
+  "draft-response": {
+    "sha256": "4f5991d6e9ded99a241f9cffe556f0f0872e104375cc85c61af38138d765517b",
+    "files": {
+      "SKILL.md": 14581
+    }
+  },
+  "email-sequence": {
+    "sha256": "efed93acbf48372d0fcd7fb90dcec89583ac02e22075a6ecc30d4f03cb0632d8",
+    "files": {
+      "SKILL.md": 10627
+    }
+  },
+  "events": {
+    "sha256": "f34baefe23af6022ae51b3ce34fa79f801f44eb6d25a3c7b46f04a4525b9d8b8",
+    "files": {
+      "SKILL.md": 12423,
+      "evals/evals.json": 11178,
+      "references/event-portfolio-strategy.md": 7981,
+      "references/speaking.md": 5348,
+      "references/sponsorship-roi.md": 6243,
+      "references/webinar-funnel.md": 8191
+    }
+  },
+  "figma-design-to-code": {
+    "sha256": "6095f04caada92bbef46b82026163ef0337e5456c7a824a1ce3811134a7a9642",
+    "files": {
+      "SKILL.md": 4983
+    }
+  },
+  "financial-statements": {
+    "sha256": "7e239fc6438305782567c912a5a44b597edd3994ca5a37f7ab0b271d87f9e5d8",
+    "files": {
+      "SKILL.md": 14699
+    }
+  },
+  "frontend-design": {
+    "sha256": "d43ace63d22e3502ab5c53b63138dafd0431ed5fd2fa63320285c8167ab27de6",
+    "files": {
+      "LICENSE.txt": 10174,
+      "SKILL.md": 9390
+    }
+  },
+  "game-playtest": {
+    "sha256": "f2aaf4286d5ddf20510dee15a6eea9fe608a9e52f03e3f0116ce0bae379074e5",
+    "files": {
+      "SKILL.md": 2912,
+      "agents/openai.yaml": 225
+    }
+  },
+  "game-tech-art": {
+    "sha256": "be754b11f1e20b74175b96cf0b310cce48c7dee63fd6210e0632fce94eef831e",
+    "files": {
+      "SKILL.md": 39423,
+      "agents/openai.yaml": 1772
+    }
+  },
+  "gantt-chart-visualization": {
+    "sha256": "a32f0e96c366f24db68f71e181f38ef422ae640e96c170bb208aec0c8dc9457f",
+    "files": {
+      "SKILL.md": 9414,
+      "agents/openai.yaml": 183,
+      "references/gantt-accessibility-export-and-testing.md": 6181,
+      "references/gantt-api-and-export-format-ingestion.md": 11448,
+      "references/gantt-chart-design-and-use-cases.md": 5141,
+      "references/gantt-data-contracts-and-integrations.md": 6244,
+      "references/gantt-interaction-patterns.md": 4711,
+      "references/gantt-performance-and-rendering.md": 5796
+    }
+  },
+  "geospatial-and-cartographic-visualization": {
+    "sha256": "fe3f7e3cb9486eef4985f92e3ed9c231df42bb934a98f52da26889ee24d13439",
+    "files": {
+      "SKILL.md": 11203,
+      "agents/openai.yaml": 187,
+      "references/adaptive-basemaps-and-layer-stacks.md": 12002,
+      "references/choropleths-symbols-and-flows.md": 1372,
+      "references/deckgl-d3-geo-stack-selection.md": 2058,
+      "references/map-or-not.md": 833,
+      "references/multiscale-symbols-and-zoom-behavior.md": 3174,
+      "references/point-overlap-strategies.md": 4688,
+      "references/projections-and-normalization.md": 826,
+      "references/slippy-map-and-product-stack-selection.md": 3474,
+      "references/source-method-and-coordinate-ledger.md": 1829
+    }
+  },
+  "grant-rfp-writer": {
+    "sha256": "d9425bbf4260f8d062f3fda16a29ec761cf30483b8c588dfd45cd736bff8c6ec",
+    "files": {
+      "SKILL.md": 13458,
+      "reference/drafting.md": 6264,
+      "reference/go_no_go.md": 6140,
+      "reference/gotchas.md": 6417,
+      "reference/opportunity_sources.md": 4453,
+      "reference/org_profile.md": 4188
+    }
+  },
+  "handle-objection": {
+    "sha256": "e1935ab16c739a8f21d56d0df56dfedfad82ef8b965903a5262cff1567796e0d",
+    "files": {
+      "SKILL.md": 9501
+    }
+  },
+  "image-prompt-engineer": {
+    "sha256": "8cb393366766dac444d3c27ffb011b1550f090592d076bcb1cd084168be3376c",
+    "files": {
+      "SKILL.md": 8836
+    }
+  },
+  "incident-response": {
+    "sha256": "f2f5aff0be62d2edddde0a65da7b14f390c5143d7b438bba7547c244be380846",
+    "files": {
+      "SKILL.md": 5669
+    }
+  },
+  "interview-prep": {
+    "sha256": "efdf6c5726032a992bf25b5602f90791cf7abab50f4e35faf4d24298447ebf9a",
+    "files": {
+      "SKILL.md": 1436
+    }
+  },
+  "inventory-planner": {
+    "sha256": "0fc534180f4a563622532d061c4a64becd7cdf2caf862b81e3b5c8631bf0d3bf",
+    "files": {
+      "SKILL.md": 9954,
+      "reference/data_sources.md": 4388,
+      "reference/gotchas.md": 4550,
+      "reference/po_drafting.md": 3939,
+      "reference/seasonality.md": 5414,
+      "reference/velocity_and_reorder.md": 8606
+    }
+  },
+  "knowledge-synthesis": {
+    "sha256": "03eec8f399691be7c8ff52ba222e078a20f2f4eca9dd2276116698326627b0b8",
+    "files": {
+      "SKILL.md": 8526
+    }
+  },
+  "kpi-reporting": {
+    "sha256": "6015359ab2e2f2013e7f62ebd0334a8c92e4fe9d997d31f061a1baf77cec8cad",
+    "files": {
+      "SKILL.md": 12732,
+      "agents/openai.yaml": 278,
+      "references/report-templates.md": 2561
+    }
+  },
+  "lead-magnets": {
+    "sha256": "8380daa6fc1f138ea165065db30af2294b83181cf5044593433a0ed2e5520593",
+    "files": {
+      "SKILL.md": 10863,
+      "evals/evals.json": 9645,
+      "references/benchmarks.md": 4234,
+      "references/content-to-skill-corpus-design.md": 5008,
+      "references/content-to-skill-release.md": 4792,
+      "references/content-to-skill.md": 8406,
+      "references/format-guide.md": 5826
+    }
+  },
+  "legal-response": {
+    "sha256": "029666739b020a9fd499970ed17e85adcef294baeb99bbd5eac39bf63213eca7",
+    "files": {
+      "SKILL.md": 16174
+    }
+  },
+  "legal-risk-assessment": {
+    "sha256": "36199929dc5baf9cba0c2a7933c70248f8b1f6535c69162ce47265445807f563",
+    "files": {
+      "SKILL.md": 12581
+    }
+  },
+  "marketing-plan": {
+    "sha256": "aaaaf9a8952a6112c05a1f608bb328019617274bda63fe94e7656bb7192ace18",
+    "files": {
+      "SKILL.md": 27529,
+      "evals/evals.json": 18181,
+      "references/aarrr-framework.md": 11434,
+      "references/budget-planning.md": 10877,
+      "references/client-types.md": 12133,
+      "references/current-state-rubric.md": 12029,
+      "references/example-quietude.md": 69811,
+      "references/funding-stage-unlocks.md": 10352,
+      "references/growth-patterns.md": 14095,
+      "references/idea-cross-reference.md": 13717,
+      "references/market-sizing.md": 10223,
+      "references/measurement-framework.md": 11528,
+      "references/methodology.md": 18076,
+      "references/ops-stack-mapping.md": 12609,
+      "references/plan-template.md": 19902,
+      "references/team-and-agency-model.md": 15213
+    }
+  },
+  "mcp-builder": {
+    "sha256": "f8e859b421059ba94694ae55e7132475f25ddc61bb14150340cad9d67b474c34",
+    "files": {
+      "LICENSE.txt": 11345,
+      "SKILL.md": 11129,
+      "reference/evaluation.md": 21663,
+      "reference/mcp_best_practices.md": 7330,
+      "reference/node_mcp_server.md": 28745,
+      "reference/node_mcp_server_v2.md": 35171,
+      "reference/python_mcp_server.md": 25099,
+      "scripts/connections.py": 4875,
+      "scripts/evaluation.py": 12579,
+      "scripts/example_evaluation.xml": 1194,
+      "scripts/requirements.txt": 29
+    }
+  },
+  "metric-diagnostics": {
+    "sha256": "985acabe7f8c481e2034eda345b7480aaf2c511063bdc48ac5ff7748b855a091",
+    "files": {
+      "SKILL.md": 10142,
+      "agents/openai.yaml": 292
+    }
+  },
+  "node-link-and-diagram-layout": {
+    "sha256": "43573bb0251bef1f7f932c5aff40e7da5414cb4fbe13dbb1ffd42904a826d905",
+    "files": {
+      "SKILL.md": 11360,
+      "agents/openai.yaml": 172,
+      "references/algorithm-selection.md": 3443,
+      "references/layered-tree-force-and-radial-layouts.md": 4558,
+      "references/routing-overlap-and-quality.md": 4575
+    }
+  },
+  "offers": {
+    "sha256": "7f2946848316f4391009fb23df7127da8dc72de8832aec60e498d4edcb86cb4b",
+    "files": {
+      "SKILL.md": 9593,
+      "evals/evals.json": 3190,
+      "references/bonus-stacking.md": 7758,
+      "references/examples.md": 10203,
+      "references/guarantee-design.md": 8173,
+      "references/offer-anatomy.md": 8857,
+      "references/offer-formats.md": 10690,
+      "references/saas-offers.md": 7869,
+      "references/scarcity-urgency.md": 7106,
+      "references/value-equation.md": 7883
+    }
+  },
+  "onboarding": {
+    "sha256": "53c04b6ad37aec78599c0e4706e3f780460136d836c5896bf75b73c4bbe756c2",
+    "files": {
+      "SKILL.md": 3195
+    }
+  },
+  "pdf": {
+    "sha256": "f8eb9632978f0cbb080ae2f4cc99d8e46b8b7b6cb4410d5ea72f81c7b2e34982",
+    "files": {
+      "FORMS.md": 11857,
+      "LICENSE.txt": 11357,
+      "REFERENCE.md": 16724,
+      "SKILL.md": 8058,
+      "scripts/check_bounding_boxes.py": 2774,
+      "scripts/check_fillable_fields.py": 268,
+      "scripts/convert_pdf_to_images.py": 1008,
+      "scripts/create_validation_image.py": 1258,
+      "scripts/extract_form_field_info.py": 4300,
+      "scripts/extract_form_structure.py": 3945,
+      "scripts/fill_fillable_fields.py": 3819,
+      "scripts/fill_pdf_form_with_annotations.py": 3235
+    }
+  },
+  "people-report": {
+    "sha256": "69b92a8610bee23d45d1faba7fd10b3bd30ac0ba1bcf0b74021d8a2f6c46d1ec",
+    "files": {
+      "SKILL.md": 2782
+    }
+  },
+  "performance-review": {
+    "sha256": "16f635e4c4b0b84395e8b4c462eeaf92965cc969bcd81a7a7410ece3925deae5",
+    "files": {
+      "SKILL.md": 4910
+    }
+  },
+  "pipeline-review": {
+    "sha256": "2f011ad9b4a407fec0882f7f5d5c884e824e5d9b00e45998d16a775a9cec27a6",
+    "files": {
+      "SKILL.md": 9350
+    }
+  },
+  "pricing": {
+    "sha256": "8725199003225353a9b39b3e9753ab904694a58395be277c1e7ba73ef71e2ddb",
+    "files": {
+      "SKILL.md": 13272,
+      "evals/evals.json": 11295,
+      "references/pricing-models.md": 4681,
+      "references/pricing-page-teardown.md": 7283,
+      "references/research-methods.md": 6677,
+      "references/tier-structure.md": 7199
+    }
+  },
+  "process-doc": {
+    "sha256": "194b7f8d0dbb1f57597284f3c9694c4bec685fdfcb6289fa4c24f57975e966e8",
+    "files": {
+      "SKILL.md": 2503
+    }
+  },
+  "process-optimization": {
+    "sha256": "aa7d6eda73a10746a8ec6d58762ac4671fc6b234adee0d1e8cd04e499c89b528",
+    "files": {
+      "SKILL.md": 1288
+    }
+  },
+  "product-marketing": {
+    "sha256": "a4dbd5158f6f49f7dccffd358a44a6e82f5eaa893b25444ff136b5c04330552b",
+    "files": {
+      "SKILL.md": 15928,
+      "evals/evals.json": 8129,
+      "references/brand-voice.md": 8361
+    }
+  },
+  "proposal-builder": {
+    "sha256": "3e307287d41a34ef9da0fa100e125fd84fe07b2b99f5324b67d57b3ae64b551c",
+    "files": {
+      "SKILL.md": 15265,
+      "reference/discovery_extraction.md": 6214,
+      "reference/gotchas.md": 5311,
+      "reference/output_template.md": 4033,
+      "reference/pricing_method.md": 5222,
+      "reference/proposal_structure.md": 4760
+    }
+  },
+  "public-relations": {
+    "sha256": "94e5b8e0d90fffc9c801d6faabbbfc6c36e3eae77463cced920e586e09d8b162",
+    "files": {
+      "SKILL.md": 9867,
+      "evals/evals.json": 7268,
+      "references/crisis-communications.md": 8599,
+      "references/journalist-pitching.md": 11065,
+      "references/media-outlets.md": 9307,
+      "references/newsjacking.md": 8650,
+      "references/podcast-guest-prep.md": 5593,
+      "references/press-platforms.md": 6909,
+      "references/press-releases.md": 11899,
+      "references/statement-templates.md": 5637,
+      "references/story-angles.md": 6509
+    }
+  },
+  "reconciliation": {
+    "sha256": "6b99800784e6a0a70ec2fe8acfb793666753de9dcc622e62b1655e36c9e164d0",
+    "files": {
+      "SKILL.md": 8144
+    }
+  },
+  "report-pack": {
+    "sha256": "4cb72a8197d71c90ca4ac0d9589fc8e0816d42d96e408634de51883cb77c6e3b",
+    "files": {
+      "SKILL.md": 6199
+    }
+  },
+  "research-synthesis": {
+    "sha256": "8738c852e7982efb93aba5ae32d0635329165b9ae1196a585cf99047306f9848",
+    "files": {
+      "SKILL.md": 3014
+    }
+  },
+  "review-contract": {
+    "sha256": "3fdfcb0df161300e22349182ba5c4ca8064801204ee9bc218690bd7ca00804b6",
+    "files": {
+      "SKILL.md": 16708
+    }
+  },
+  "risk-assessment": {
+    "sha256": "cc7d223c1dd1cba472c6ae8637aa08ea8925df0e3134b686501b146f7d5cbe60",
+    "files": {
+      "SKILL.md": 1630
+    }
+  },
+  "roadmap-update": {
+    "sha256": "c343236f12411ab04fb909fc80028d5304b8183516ebaaef2a6a0596d1d7c2f5",
+    "files": {
+      "SKILL.md": 12372
+    }
+  },
+  "runbook": {
+    "sha256": "d494bdd5b43fc516a33942752aa7bf5865a891d6191030abc9fd453036fb3c9b",
+    "files": {
+      "SKILL.md": 2519
+    }
+  },
+  "schema": {
+    "sha256": "66f06f34e245a9fa39c20e6d08e983b8f23c867c76b015989f7eafb746e24a7b",
+    "files": {
+      "SKILL.md": 6914,
+      "evals/evals.json": 9815,
+      "references/schema-examples.md": 9298
+    }
+  },
+  "search-strategy": {
+    "sha256": "83dda721ebcdb711f9eb95117392522e5746e5a137b3e897a8447e3b59983304",
+    "files": {
+      "SKILL.md": 7198
+    }
+  },
+  "seo-audit": {
+    "sha256": "55dbbc37531f71d351dba46ef37a965edf70c8ce7062ed8ee92a34b1306ca1fa",
+    "files": {
+      "SKILL.md": 13012,
+      "evals/evals.json": 15717,
+      "references/ai-writing-detection.md": 6528,
+      "references/international-seo.md": 20467,
+      "references/local-seo-pages-and-measurement.md": 4036,
+      "references/local-seo-profile-and-citations.md": 3971,
+      "references/local-seo.md": 7249,
+      "references/on-page-and-content.md": 4207,
+      "references/rankings-push.md": 4888,
+      "references/technical-seo.md": 3903,
+      "references/title-tags.md": 5533
+    }
+  },
+  "site-architecture": {
+    "sha256": "816246c7f17f836c3a3ec9692c6cdbcc445ecf7ecf086c46b898c24549fdc773",
+    "files": {
+      "SKILL.md": 13554,
+      "evals/evals.json": 8386,
+      "references/mermaid-templates.md": 4922,
+      "references/navigation-patterns.md": 10733,
+      "references/platforms-and-migration.md": 9915,
+      "references/site-type-templates.md": 9624
+    }
+  },
+  "social": {
+    "sha256": "8d33b7f6a647163f6074edb3b38b6470bfe9399884536ba576383597ccf9e070",
+    "files": {
+      "SKILL.md": 21125,
+      "evals/evals.json": 17109,
+      "references/carousel-frameworks.md": 11737,
+      "references/chinese-platforms.md": 14886,
+      "references/listening-sources-template.md": 3967,
+      "references/listening.md": 15492,
+      "references/platform-limits.md": 3072,
+      "references/platforms.md": 8434,
+      "references/post-templates.md": 4016,
+      "references/reverse-engineering.md": 5551,
+      "references/ship-post.md": 6355,
+      "references/short-form-video.md": 10872,
+      "references/x-algorithm.md": 7113
+    }
+  },
+  "source-management": {
+    "sha256": "07c912a75114f37f6255bb453337350ca59ea5ef3ee7d3ba6723f719212354fd",
+    "files": {
+      "SKILL.md": 5734
+    }
+  },
+  "sprint-planning": {
+    "sha256": "4f2b2dcab2f705a77eeb8f710c3235cb7a67fe2d50233ec50d626aec8eb4ba1e",
+    "files": {
+      "SKILL.md": 4144
+    }
+  },
+  "sql-queries": {
+    "sha256": "8d816b5ede4e32a32b00abfbfb079eb23eb99fb913cd4fecd28adca57514fcde",
+    "files": {
+      "SKILL.md": 11126
+    }
+  },
+  "stakeholder-update": {
+    "sha256": "6b2d626e45253f468b273004af9f5f77df00a4e4b3ed3f616aa551af92cf1b7a",
+    "files": {
+      "SKILL.md": 14677
+    }
+  },
+  "statistical-analysis": {
+    "sha256": "76e7c1a729a15a74c27712ceae551054502aaa418f6d180af7a08e599780bca7",
+    "files": {
+      "SKILL.md": 10434
+    }
+  },
+  "statistical-and-uncertainty-visualization": {
+    "sha256": "6d033be4d04c82f93e66aa75947d123e11ac514dbae03b072d7e60e7cb0c9c02",
+    "files": {
+      "SKILL.md": 2074,
+      "agents/openai.yaml": 202,
+      "references/distribution-and-summary-choices.md": 930,
+      "references/experimental-and-analytical-pitfalls.md": 879,
+      "references/missingness-and-confidence.md": 816,
+      "references/uncertainty-encodings.md": 844
+    }
+  },
+  "status-report": {
+    "sha256": "adebe7b4d56be91cd30e5514a02198217bec7eb05de0fd090e755a54f622c38a",
+    "files": {
+      "SKILL.md": 2571
+    }
+  },
+  "system-design": {
+    "sha256": "a7f146689d1678ed7360f77fb5c96a334eac365214421c6b9feb33df20eb6282",
+    "files": {
+      "SKILL.md": 1310
+    }
+  },
+  "task-management": {
+    "sha256": "7b590ee5a76a25fb71962a22586b05b13139592fe9aa46a57a961b1a25238f60",
+    "files": {
+      "SKILL.md": 2604
+    }
+  },
+  "tax-season-organizer": {
+    "sha256": "f2a277bcb06dd19f29d3f3d42da990fedfd630469cf3041d53f0969b1895382d",
+    "files": {
+      "SKILL.md": 14588,
+      "reference/calculation-assumptions.md": 7133,
+      "reference/connector-queries.md": 11978,
+      "reference/examples/quarterly-estimate.md": 2915,
+      "reference/examples/year-end-1099.md": 4540,
+      "reference/gotchas.md": 3242,
+      "reference/output-formats.md": 3105
+    }
+  },
+  "tech-debt": {
+    "sha256": "94dc1b065800f0e44330bd0bf9a8d25971be2fafb4b7bce8edd7bd402506500d",
+    "files": {
+      "SKILL.md": 1458
+    }
+  },
+  "test-driven-development": {
+    "sha256": "0d69bcc8c9890c05a0448661bf4cc31e62d45539968b282e3f67d85ca0cbe2a9",
+    "files": {
+      "SKILL.md": 9015,
+      "agents/openai.yaml": 137,
+      "writing-good-tests.md": 8268
+    }
+  },
+  "testing-strategy": {
+    "sha256": "85d11f849ec5dc110bbf36294e69fc5f30dc69b16fa67d6e6be0342553d57c61",
+    "files": {
+      "SKILL.md": 1279
+    }
+  },
+  "threejs-data-visualization": {
+    "sha256": "0aebf94f1faaebc6829d94506eede46c9cbb8a1201ea743814527f56644f1cf2",
+    "files": {
+      "SKILL.md": 12416,
+      "agents/openai.yaml": 178,
+      "references/cutaway-terrain-and-domain-scenes.md": 2864,
+      "references/gpu-scaling-and-interaction.md": 4472,
+      "references/particle-effects-and-flow.md": 7590,
+      "references/scene-architecture-and-encodings.md": 4335,
+      "references/scene-readiness-and-interaction-qa.md": 2698,
+      "references/webgl-2d-animation-patterns.md": 5701,
+      "references/webgl-library-selection.md": 7670,
+      "references/when-3d-is-justified.md": 4145
+    }
+  },
+  "ticket-triage": {
+    "sha256": "679cb1dcded27490deaca3753790aa1c2d524ff5243c242e74394a2d33a979ee",
+    "files": {
+      "SKILL.md": 11276
+    }
+  },
+  "travel-planner": {
+    "sha256": "25b806670e3708acffcc99238406f6f697c95a380203f870e7921e2747bd92e3",
+    "files": {
+      "README.md": 2682,
+      "SKILL.md": 8085,
+      "references/00-路由总索引.md": 3404,
+      "references/01-目的地研究与行程设计.md": 3156,
+      "references/02-预算与省钱.md": 2878,
+      "references/03-签证与证件.md": 3268,
+      "references/04-交通与住宿.md": 3488,
+      "references/05-行前准备与行李.md": 2936,
+      "references/06-在途应急与安全.md": 4090,
+      "references/07-特殊人群出行.md": 3576,
+      "references/08-境内游与节假日.md": 3420
+    }
+  },
+  "user-research": {
+    "sha256": "1afef2d286f89e43de930ca24bc7b47ce5cf5a1eec1acf10ff2ac2796bae4bea",
+    "files": {
+      "SKILL.md": 1751
+    }
+  },
+  "validate-data": {
+    "sha256": "824373580111458589706eb8d59c037431d02a0d2ac18fea70789d45c6b53cdb",
+    "files": {
+      "SKILL.md": 14916
+    }
+  },
+  "variance-analysis": {
+    "sha256": "4bd8360b02a55dec766a2d126889d640e6e9eeb7dd1fd26981fb44231af20bc3",
+    "files": {
+      "SKILL.md": 11232
+    }
+  },
+  "vendor-review": {
+    "sha256": "2b140591e1145635c7a59ab3736e007adcdc404eb959a8873b1442ee0f4af391",
+    "files": {
+      "SKILL.md": 3170
+    }
+  },
+  "vercel-react-best-practices": {
+    "sha256": "f1483bb162655d230068500396ae564963ac2d78173cfed5b00dcd8141581fa2",
+    "files": {
+      "README.md": 3375,
+      "REFERENCE.md": 108261,
+      "SKILL.md": 7254,
+      "metadata.json": 921,
+      "rules/_sections.md": 1554,
+      "rules/_template.md": 631,
+      "rules/advanced-effect-event-deps.md": 1802,
+      "rules/advanced-event-handler-refs.md": 1483,
+      "rules/advanced-init-once.md": 958,
+      "rules/advanced-use-latest.md": 1072,
+      "rules/async-api-routes.md": 1125,
+      "rules/async-cheap-condition-before-await.md": 1220,
+      "rules/async-defer-await.md": 2208,
+      "rules/async-dependencies.md": 1293,
+      "rules/async-parallel.md": 654,
+      "rules/async-suspense-boundaries.md": 2510,
+      "rules/bundle-analyzable-paths.md": 2382,
+      "rules/bundle-barrel-imports.md": 2795,
+      "rules/bundle-conditional.md": 949,
+      "rules/bundle-defer-third-party.md": 920,
+      "rules/bundle-dynamic-imports.md": 791,
+      "rules/bundle-preload.md": 1149,
+      "rules/client-event-listeners.md": 1969,
+      "rules/client-localstorage-schema.md": 1950,
+      "rules/client-passive-event-listeners.md": 1644,
+      "rules/client-swr-dedup.md": 1159,
+      "rules/js-batch-dom-css.md": 3266,
+      "rules/js-cache-function-results.md": 1949,
+      "rules/js-cache-property-access.md": 532,
+      "rules/js-cache-storage.md": 1651,
+      "rules/js-combine-iterations.md": 753,
+      "rules/js-early-exit.md": 1133,
+      "rules/js-flatmap-filter.md": 1411,
+      "rules/js-hoist-regexp.md": 1028,
+      "rules/js-index-maps.md": 837,
+      "rules/js-length-check-first.md": 1747,
+      "rules/js-min-max-loop.md": 2290,
+      "rules/js-request-idle-callback.md": 2647,
+      "rules/js-set-map-lookups.md": 532,
+      "rules/js-tosorted-immutable.md": 1782,
+      "rules/rendering-activity.md": 564,
+      "rules/rendering-animate-svg-wrapper.md": 1185,
+      "rules/rendering-conditional-render.md": 980,
+      "rules/rendering-content-visibility.md": 815,
+      "rules/rendering-hoist-jsx.md": 1039,
+      "rules/rendering-hydration-no-flicker.md": 2308,
+      "rules/rendering-hydration-suppress-warning.md": 872,
+      "rules/rendering-resource-hints.md": 2549,
+      "rules/rendering-script-defer-async.md": 1868,
+      "rules/rendering-svg-precision.md": 588,
+      "rules/rendering-usetransition-loading.md": 2074,
+      "rules/rerender-defer-reads.md": 973,
+      "rules/rerender-dependencies.md": 824,
+      "rules/rerender-derived-state-no-effect.md": 1201,
+      "rules/rerender-derived-state.md": 728,
+      "rules/rerender-functional-setstate.md": 2968,
+      "rules/rerender-lazy-state-init.md": 2016,
+      "rules/rerender-memo-with-default-value.md": 1173,
+      "rules/rerender-memo.md": 1148,
+      "rules/rerender-move-effect-to-event.md": 1268,
+      "rules/rerender-no-inline-components.md": 2135,
+      "rules/rerender-simple-expression-in-memo.md": 1018,
+      "rules/rerender-split-combined-hooks.md": 1844,
+      "rules/rerender-transitions.md": 1055,
+      "rules/rerender-use-deferred-value.md": 1846,
+      "rules/rerender-use-ref-transient-values.md": 1742,
+      "rules/server-after-nonblocking.md": 2012,
+      "rules/server-auth-actions.md": 2649,
+      "rules/server-cache-lru.md": 1353,
+      "rules/server-cache-react.md": 2228,
+      "rules/server-dedup-props.md": 2060,
+      "rules/server-hoist-static-io.md": 4423,
+      "rules/server-no-shared-module-state.md": 1766,
+      "rules/server-parallel-fetching.md": 1554,
+      "rules/server-parallel-nested-fetching.md": 992,
+      "rules/server-serialization.md": 996
+    }
+  },
+  "vercel-react-native-skills": {
+    "sha256": "08a5b267f54b513fe8ac5bcd376a0becc34cc941b92476beaac02b8bfe2bfe32",
+    "files": {
+      "README.md": 5067,
+      "REFERENCE.md": 73771,
+      "SKILL.md": 4442,
+      "metadata.json": 896,
+      "rules/_sections.md": 2228,
+      "rules/_template.md": 631,
+      "rules/animation-derived-value.md": 1373,
+      "rules/animation-gesture-detector-press.md": 2559,
+      "rules/animation-gpu-properties.md": 2059,
+      "rules/design-system-compound-components.md": 1625,
+      "rules/fonts-config-plugin.md": 1393,
+      "rules/imports-design-system-folder.md": 1418,
+      "rules/js-hoist-intl.md": 1645,
+      "rules/list-performance-callbacks.md": 1059,
+      "rules/list-performance-function-references.md": 4133,
+      "rules/list-performance-images.md": 1417,
+      "rules/list-performance-inline-objects.md": 2308,
+      "rules/list-performance-item-expensive.md": 2466,
+      "rules/list-performance-item-memo.md": 2250,
+      "rules/list-performance-item-types.md": 2749,
+      "rules/list-performance-virtualize.md": 1742,
+      "rules/monorepo-native-deps-in-app.md": 1091,
+      "rules/monorepo-single-dependency-versions.md": 1351,
+      "rules/navigation-native-navigators.md": 4941,
+      "rules/react-compiler-destructure-functions.md": 1274,
+      "rules/react-compiler-reanimated-shared-values.md": 1268,
+      "rules/react-state-dispatcher.md": 2255,
+      "rules/react-state-fallback.md": 1735,
+      "rules/react-state-minimize.md": 1740,
+      "rules/rendering-no-falsy-and.md": 1812,
+      "rules/rendering-text-in-text-component.md": 697,
+      "rules/scroll-position-no-state.md": 1936,
+      "rules/state-ground-truth.md": 2172,
+      "rules/ui-expo-image.md": 1648,
+      "rules/ui-image-gallery.md": 2546,
+      "rules/ui-measure-views.md": 2232,
+      "rules/ui-menus.md": 4598,
+      "rules/ui-native-modals.md": 1859,
+      "rules/ui-pressable.md": 1534,
+      "rules/ui-safe-area-scroll.md": 1579,
+      "rules/ui-scrollview-content-inset.md": 1317,
+      "rules/ui-styling.md": 2212
+    }
+  },
+  "vercel-react-view-transitions": {
+    "sha256": "ed1292fb024b2ecb534e5f7e842e7299f43770c9189f116bdfe2c48bed489136",
+    "files": {
+      "README.md": 2234,
+      "REFERENCE.md": 59091,
+      "SKILL.md": 14505,
+      "metadata.json": 852,
+      "references/css-recipes.md": 8337,
+      "references/implementation.md": 9280,
+      "references/nextjs.md": 10700,
+      "references/patterns.md": 11941,
+      "references/troubleshooting.md": 4940
+    }
+  },
+  "video": {
+    "sha256": "5b92fd9941c44e6a8f9864b238038aac6aa5f3377799ca21ecce147c6737e099",
+    "files": {
+      "SKILL.md": 19634,
+      "evals/evals.json": 14569,
+      "references/ai-video-prompting.md": 5248,
+      "references/code-rendered-product-films.md": 8825,
+      "references/edit-anatomy.md": 7593,
+      "references/product-demo-recording.md": 11371
+    }
+  },
+  "video-prompt-expert": {
+    "sha256": "558aa7df32f3db6e4e0972a8bba4f90507250af1c711078d838dd48aaa2d1d57",
+    "files": {
+      "README.en.md": 5708,
+      "README.md": 5062,
+      "SKILL.md": 5946,
+      "assets/templates/prompt_templates.json": 2088,
+      "references/core_workflow.md": 11230,
+      "scripts/spec.json": 986,
+      "scripts/videogen.py": 20585
+    }
+  },
+  "visualization-strategy-and-critique": {
+    "sha256": "d7dfe9babba053fa073738abb0fe308e4820085a14ef2c6d252961bb1d663e02",
+    "files": {
+      "SKILL.md": 20465,
+      "agents/openai.yaml": 190,
+      "references/chart-selection-patterns.md": 2793,
+      "references/critique-lenses.md": 905,
+      "references/decision-framing.md": 864,
+      "references/tufte-munzner-cairo-synthesis.md": 1037
+    }
+  },
+  "web-3d-asset-pipeline": {
+    "sha256": "419957ac026b26c1bda01fdd356f0bf7e5ebe1d21c5fd804a3102d3cbc1ea0a0",
+    "files": {
+      "SKILL.md": 3453,
+      "agents/openai.yaml": 236
+    }
+  },
+  "web-artifacts-builder": {
+    "sha256": "65e2d003a783b68c0525fa194e21550d4d63218234d8399a92a0cd5f2953cf85",
+    "files": {
+      "LICENSE.txt": 11345,
+      "SKILL.md": 3087,
+      "scripts/bundle-artifact.sh": 1517,
+      "scripts/init-artifact.sh": 9924,
+      "scripts/shadcn-components.tar.gz": 19967
+    }
+  },
+  "web-design-guidelines": {
+    "sha256": "31367f892daf8ff0601d34f5aa31c01b01a16a364591775e33d4c3342d30b999",
+    "files": {
+      "SKILL.md": 2077,
+      "references/command.md": 8055
+    }
+  },
+  "webapp-testing": {
+    "sha256": "3ded4688bd2037c39fe7f604a7e0ae8abac53fd95861e6b3c829baad25b29482",
+    "files": {
+      "LICENSE.txt": 11345,
+      "SKILL.md": 3913,
+      "examples/console_logging.py": 1027,
+      "examples/element_discovery.py": 1463,
+      "examples/static_html_automation.py": 953,
+      "scripts/with_server.py": 3693
+    }
+  },
+  "write-spec": {
+    "sha256": "dc26deba3e57a36d994f4dae143241c427c529d53ed25015162959f9c4f40b5d",
+    "files": {
+      "SKILL.md": 12326
+    }
+  },
+  "writing-plans": {
+    "sha256": "fb10543b010846b1c1f84d492a3476e3abc8131db9557e86f62c5311f0395e83",
+    "files": {
+      "SKILL.md": 7053,
+      "agents/openai.yaml": 123,
+      "plan-document-reviewer-prompt.md": 1713
+    }
+  }
+}

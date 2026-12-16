@@ -59,7 +59,15 @@ export function canonicalExpertPresetId(id: string | null): string | null {
 }
 
 export function expertPresetSrc(id: string): string {
-  return `/experts/avatars/${id}.svg`;
+  const aliases: Record<string, string> = {
+    "engineering-expert": "engineering",
+    "design-expert": "design",
+    "efficiency-expert": "productivity",
+    "plugin-manager": "cowork-plugin-management",
+    "team-1": "team-default",
+    "team-2": "team-rednote",
+  };
+  return `/experts/avatars/${aliases[id] ?? id}.webp`;
 }
 
 /** Prefabricated expert portraits; first tile is the bundled default portrait. */

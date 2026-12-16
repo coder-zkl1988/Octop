@@ -1,19 +1,19 @@
 /** True when ``url`` points at an uploaded Octop avatar API resource. */
 export function isUploadedAvatarUrl(url?: string | null): boolean {
-  const text = (url || "").trim().split("?")[0];
+  const text = (url || "").trim().split(/[?#]/)[0];
   if (!text) return false;
   return /\/avatar\/?$/.test(text);
 }
 
 /**
- * Extract a bundled expert/team portrait id from ``/experts/avatars/{id}.svg``.
+ * Extract a bundled expert/team portrait id from a legacy SVG or a WebP URL.
  * Returns null for empty, uploaded, or non-bundled URLs.
  */
 export function presetIdFromExpertAvatarUrl(
   url?: string | null,
 ): string | null {
-  const text = (url || "").trim().split("?")[0];
-  const match = /^\/experts\/avatars\/([^/]+)\.svg$/i.exec(text);
+  const text = (url || "").trim().split(/[?#]/)[0];
+  const match = /^\/experts\/avatars\/([^/?#]+)\.(?:svg|webp)$/i.exec(text);
   return match?.[1] ?? null;
 }
 

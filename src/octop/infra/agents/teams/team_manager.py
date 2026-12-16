@@ -16,7 +16,7 @@ import asyncio
 import inspect
 import json
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
 from dataclasses import fields, replace
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -34,6 +34,7 @@ from octop_harness.teams.util import (
 
 from octop.i18n import tr
 from octop.i18n.domains.stream import format_stream_error
+from octop.infra.agents.teams import rednote
 from octop.infra.agents.teams.service import _user_may_use_member, is_team_agent
 from octop.infra.agents.threads.artifact import artifact_path_allowed, extract_artifact_paths
 from octop.infra.db.repos.agents import AgentRow
@@ -125,7 +126,7 @@ _STREAM_SPEAKER_TYPES = frozenset(
 )
 
 
-def host_system_prompt(row: Any, user_repo: Any) -> str:
+def host_system_prompt(row: Any, user_repo: Any, *, members: Iterable[AgentRow | None] = ()) -> str:
     """Runtime host briefing, appended to any custom ``system_prompt``."""
     uid = getattr(row, "user_id", None)
     locale = (
@@ -134,6 +135,14 @@ def host_system_prompt(row: Any, user_repo: Any) -> str:
         else DEFAULT_LOCALE
     )
     briefing = tr("teams.host_briefing", locale)
+    if rednote.is_operations_team(row):
+        # Resolve by template rather than display name so renamed experts keep their job.
+        roster = [
+            f"{member.agent_id} · {tr(f'teams.rednote.{role}.title', locale)}"
+            for member in members
+            if member and (role := rednote.role_of(member))
+        ]
+        briefing = "\n".join([briefing, tr("teams.rednote.host", locale), *roster])
     custom = str(getattr(row, "system_prompt", None) or "").strip()
     return f"{custom}\n\n{briefing}".strip() if custom else briefing
 
@@ -1500,12 +1509,17 @@ class TeamManager:
             locale,
         )
         if transcript:
-            return tr(
+            briefing = tr(
                 "teams.member_briefing_with_history",
                 locale,
                 history=transcript,
             )
-        return tr("teams.member_briefing", locale)
+        else:
+            briefing = tr("teams.member_briefing", locale)
+        if rednote.is_operations_team(self._agent_manager.get_row(call.from_agent_id)):
+            member = self._agent_manager.get_row(call.to_agent_id)
+            briefing = f"{rednote.assignment(member, locale)}\n\n{briefing}"
+        return briefing
 
     async def _visible_user_prompt(self, call: PeerCall) -> str:
         last = await self._last_room_user_text(call.source_thread_id, call.from_agent_id)

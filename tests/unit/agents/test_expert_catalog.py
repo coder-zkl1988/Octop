@@ -109,12 +109,12 @@ def test_skillhub_market_manifest_gets_scene_icon_url(tmp_path: Path) -> None:
     from octop.infra.agents.experts.catalog import ExpertCatalog
 
     market_root = tmp_path / "market"
-    expert_dir = market_root / "healthcare-nursing-plan"
+    expert_dir = market_root / "unlisted-nursing-plan"
     expert_dir.mkdir(parents=True)
     _write_manifest(
         expert_dir,
         extra={
-            "id": "healthcare-nursing-plan",
+            "id": "unlisted-nursing-plan",
             "icon_name": "heart",
             "source": {"type": "skillhub", "scene": "healthcare"},
         },
@@ -124,7 +124,7 @@ def test_skillhub_market_manifest_gets_scene_icon_url(tmp_path: Path) -> None:
     (tmp_path / "bundled").mkdir()
     catalog.refresh()
 
-    expert = catalog.get("healthcare-nursing-plan")
+    expert = catalog.get("unlisted-nursing-plan")
     assert expert is not None
     assert expert.summary.icon_url == "/experts/avatars/cvm-ai-doctor.svg"
 
