@@ -279,6 +279,7 @@ async def list_threads(
             "unread_count": int(unread.get(r.thread_id, 0)),
             "contributed": bool(r.contributed),
             "owned": r.user_id == effective_uid,
+            "project_id": r.project_id if r.user_id == effective_uid else None,
             "model_ref": r.model_ref,
             "reasoning_mode": r.reasoning_mode,
             "reasoning_effort": r.reasoning_effort,
@@ -372,6 +373,7 @@ async def create_thread(
     agent_id: str,
     as_user: int | None = None,
     rebind: bool = True,
+    project_id: str | None = None,
     user: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
@@ -379,9 +381,11 @@ async def create_thread(
 
     ``rebind=false`` inserts a thread without moving the agent's current
     dashboard session, so an embedded panel can keep its own conversation.
+    ``project_id`` files the new conversation under one of the caller's groups.
     """
     require_agent_row(agent_id, user=user, as_user=as_user, server=server)
     effective_uid = as_user if as_user is not None else user.id
+    project = _owned_project(server, effective_uid, project_id)
     sk = ThreadRegistry.dashboard_key(agent_id=agent_id, user_id=effective_uid)
     registry = server.app_runtime.gateway.thread_registry
     if rebind:
@@ -398,7 +402,21 @@ async def create_thread(
             channel_type=ThreadRegistry.CHANNEL_DASHBOARD,
             session_key=sk,
         )
+    if project is not None:
+        server.services.thread_repo.set_project(tid, project.project_id)
+        server.services.project_repo.touch(project.project_id)
     return {"thread_id": tid, "session_key": sk}
+
+
+def _owned_project(server: Any, user_id: int, project_id: str | None) -> Any:
+    """The caller's group for *project_id*, ``None`` when unset."""
+    pid = (project_id or "").strip()
+    if not pid:
+        return None
+    row = server.services.project_repo.get_for_owner(pid, user_id)
+    if row is None:
+        raise OctopError(ErrorCode.PROJECT_NOT_FOUND, "group not found")
+    return row
 
 
 def _parse_csv_query(raw: str | None) -> list[str] | None:
@@ -709,6 +727,7 @@ async def patch_thread(
         body.title is None
         and body.pinned is None
         and "contributed" not in body.model_fields_set
+        and "project_id" not in body.model_fields_set
         and not body.model_fields_set.intersection(composer_fields)
     ):
         return {
@@ -717,6 +736,7 @@ async def patch_thread(
             "pinned": row.pinned,
             "contributed": bool(row.contributed),
             "owned": row.user_id == effective_uid,
+            "project_id": row.project_id if row.user_id == effective_uid else None,
             "model_ref": row.model_ref,
             "reasoning_mode": row.reasoning_mode,
             "reasoning_effort": row.reasoning_effort,
@@ -739,6 +759,13 @@ async def patch_thread(
         registry.update_title(thread_id, body.title)
     if body.pinned is not None:
         registry.set_pinned(thread_id, body.pinned)
+    if "project_id" in body.model_fields_set:
+        project = _owned_project(server, row.user_id, body.project_id)
+        server.services.thread_repo.set_project(
+            thread_id, project.project_id if project is not None else None
+        )
+        if project is not None:
+            server.services.project_repo.touch(project.project_id)
     model_ref: str | None | object = ...
     reasoning_mode: str | None | object = ...
     reasoning_effort: str | None | object = ...
@@ -796,6 +823,7 @@ async def patch_thread(
         "pinned": updated.pinned,
         "contributed": bool(updated.contributed),
         "owned": updated.user_id == effective_uid,
+        "project_id": updated.project_id,
         "model_ref": updated.model_ref,
         "reasoning_mode": updated.reasoning_mode,
         "reasoning_effort": updated.reasoning_effort,

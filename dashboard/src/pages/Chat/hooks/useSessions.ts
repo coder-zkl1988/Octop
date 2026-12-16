@@ -6,6 +6,12 @@ import {
   octopThreadsApi,
   type ThreadArtifact,
 } from "../../../api/modules/octopThreads";
+import {
+  getDraftProjectId,
+  notifyProjectThreadsChanged,
+  setDraftProjectId,
+  touchProject,
+} from "../projects/projectStore";
 import type { HitlSessionPolicy } from "../../../api/types/hitl";
 import * as chatStore from "./chatStore";
 import { onSessionEvent } from "./chatStore";
@@ -35,6 +41,8 @@ export interface Session {
   contributed?: boolean;
   /** False when another user contributed this conversation. */
   owned?: boolean;
+  /** Conversation group ("分组") this thread is filed under. */
+  projectId?: string | null;
 }
 
 /** Result of probing whether a thread exists for the current agent. */
@@ -64,6 +72,7 @@ export function toSession(row: {
   unread_count?: number;
   contributed?: boolean;
   owned?: boolean;
+  project_id?: string | null;
 }): Session {
   const hasActivity =
     Boolean(row.has_messages) || Boolean(row.title) || row.last_active > 0;
@@ -102,6 +111,7 @@ export function toSession(row: {
     unreadCount: row.unread_count ?? 0,
     contributed: Boolean(row.contributed),
     owned: row.owned !== false,
+    projectId: row.project_id ?? null,
   };
 }
 
@@ -714,9 +724,21 @@ export function useSessions(agentId: string | null) {
       channelType: "dashboard",
     };
     setModuleSessions((prev) => sortSessions([placeholder, ...prev]));
+    let projectId = getDraftProjectId();
     const resolvedId = octopThreadsApi
-      .create(agentId)
+      .create(agentId, { projectId })
+      .catch((error) => {
+        if (!projectId) throw error;
+        // The group may be gone; start the chat ungrouped rather than fail it.
+        projectId = null;
+        setDraftProjectId(null);
+        return octopThreadsApi.create(agentId);
+      })
       .then((created) => {
+        if (projectId) {
+          touchProject(projectId);
+          notifyProjectThreadsChanged();
+        }
         markPendingThread(created.thread_id);
         const now = Math.floor(Date.now() / 1000);
         const session = toSession({
@@ -727,6 +749,7 @@ export function useSessions(agentId: string | null) {
           created_at: now,
           channel_type: "dashboard",
           agent_id: agentId,
+          project_id: projectId,
         });
         setModuleSessions((prev) => {
           const pending = prev.find((s) => s.id === "__pending__");

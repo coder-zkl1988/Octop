@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Shield, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, Shield, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { Popover, Tooltip } from "antd";
 import cx from "classnames";
 import { useToolDisplayNames } from "../hooks/toolDisplayNames";
@@ -37,6 +37,8 @@ interface HitlPolicyPickerProps {
   onChange: (policy: HitlSessionPolicy) => void;
   disabled?: boolean;
   disabledHint?: string;
+  /** ``chip`` names the policy beside its icon (Tabby composer tray). */
+  variant?: "icon" | "chip";
 }
 
 export default function HitlPolicyPicker({
@@ -44,6 +46,7 @@ export default function HitlPolicyPicker({
   onChange,
   disabled = false,
   disabledHint,
+  variant = "icon",
 }: HitlPolicyPickerProps) {
   const { t } = useTranslation();
   const toolLabelOf = useToolDisplayNames();
@@ -61,6 +64,15 @@ export default function HitlPolicyPicker({
       : policy.mode === "allow_tools"
       ? t("chat.hitl.policy.allowToolsCount", { count: toolNames.length })
       : t("chat.hitl.policy.ask");
+  const icon =
+    policy.mode === "ask" ? (
+      <ShieldAlert size={16} />
+    ) : policy.mode === "smart" ? (
+      <ShieldAi />
+    ) : (
+      <ShieldCheck size={16} />
+    );
+  const ariaLabel = `${t("chat.hitl.policy.picker")}: ${triggerLabel}`;
 
   return (
     <Popover
@@ -156,28 +168,40 @@ export default function HitlPolicyPicker({
         </div>
       }
     >
-      <Tooltip
-        title={disabled ? disabledHint || triggerLabel : triggerLabel}
-        mouseEnterDelay={0.4}
-      >
-        <button
-          className={cx(
-            styles.secondaryBtn,
-            bypass && styles.secondaryBtnModelActive,
-          )}
-          type="button"
-          aria-label={`${t("chat.hitl.policy.picker")}: ${triggerLabel}`}
-          data-testid="hitl-policy-picker"
+      {variant === "chip" ? (
+        <Tooltip title={disabled ? disabledHint : ""} mouseEnterDelay={0.4}>
+          <button
+            className={cx(
+              styles.composerChip,
+              policy.mode === "allow_all" && styles.composerChipDanger,
+            )}
+            type="button"
+            aria-label={ariaLabel}
+            data-testid="hitl-policy-picker"
+          >
+            {icon}
+            <span>{triggerLabel}</span>
+            <ChevronDown size={14} aria-hidden />
+          </button>
+        </Tooltip>
+      ) : (
+        <Tooltip
+          title={disabled ? disabledHint || triggerLabel : triggerLabel}
+          mouseEnterDelay={0.4}
         >
-          {policy.mode === "ask" ? (
-            <ShieldAlert size={16} />
-          ) : policy.mode === "smart" ? (
-            <ShieldAi />
-          ) : (
-            <ShieldCheck size={16} />
-          )}
-        </button>
-      </Tooltip>
+          <button
+            className={cx(
+              styles.secondaryBtn,
+              bypass && styles.secondaryBtnModelActive,
+            )}
+            type="button"
+            aria-label={ariaLabel}
+            data-testid="hitl-policy-picker"
+          >
+            {icon}
+          </button>
+        </Tooltip>
+      )}
     </Popover>
   );
 }

@@ -217,6 +217,11 @@ class RenameThreadBody(BaseModel):
         description="ACP session mode id for a managed expert.",
     )
     hitl_policy: HitlSessionPolicyBody | None = None
+    project_id: str | None = Field(
+        default=None,
+        max_length=64,
+        description="File the conversation under one of your groups; null or empty leaves it.",
+    )
 
 
 class HitlResumeBody(BaseModel):

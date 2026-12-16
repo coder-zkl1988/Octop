@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import ChatInput, { type ChatInputHandle } from "./ChatInput";
@@ -94,9 +94,9 @@ describe("Tabby simple composer", () => {
       if (value) expect(mascot).toBeNull();
       else expect(mascot).toHaveAttribute("aria-hidden", "true");
       const open = vi.spyOn(input, "click");
-      fireEvent.click(
-        screen.getByRole("button", { name: "chat.composerAddFile" }),
-      );
+      fireEvent.click(screen.getByTestId("composer-plus"));
+      fireEvent.click(await screen.findByTestId("composer-plus-upload"));
+      fireEvent.click(await screen.findByText("chat.composerLocalFiles"));
       expect(open).toHaveBeenCalledOnce();
       expect(screen.getByTestId("composer-model-chip")).toBeEnabled();
       const usage = screen.getByText("0%");
@@ -108,7 +108,9 @@ describe("Tabby simple composer", () => {
       expect(screen.queryByTestId("composer-context-chip")).toBeNull();
       expect(screen.queryByTestId("composer-skill")).toBeNull();
       expect(screen.queryByTestId("composer-expert")).toBeNull();
-      expect(screen.queryByText("Workspace")).toBeNull();
+      expect(
+        within(screen.getByTestId("composer-footer")).getByText("Workspace"),
+      ).toBeInTheDocument();
     },
   );
   it("keeps the draft while the expanded editor takes the mascot's space", () => {
@@ -161,20 +163,54 @@ describe("Tabby simple composer", () => {
     renderComposer(true);
     expect(screen.getByTestId("composer-model-chip")).toBeDisabled();
   });
-  it("moves resources to More, with workspace and modes one level deeper", async () => {
+  it("groups the plus menu: inputs first, then mode, experts and skills", async () => {
+    mobile.mockReturnValue(false);
+    renderComposer();
+    const plus = screen.getByTestId("composer-plus");
+    expect(plus).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(plus);
+    const menu = await screen.findByRole("menu");
+    expect(plus).toHaveAttribute("aria-expanded", "true");
+    const rows = within(menu)
+      .getAllByRole("button")
+      .map((row) => row.getAttribute("data-testid"));
+    expect(rows).toEqual([
+      "composer-plus-upload",
+      "composer-plus-shortcut",
+      "composer-plus-mode",
+      "composer-plus-expert",
+      "composer-plus-skill",
+    ]);
+    expect(within(menu).getByRole("separator")).toBeInTheDocument();
+    // Workspace stays on the tray under the card, not in the menu.
+    expect(within(menu).queryByText("Workspace")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("composer-plus-upload"));
+    expect(
+      await screen.findByText("chat.composerLocalFiles"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("upload.folder")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("chat.composerLibrary"));
+    expect(screen.queryByText("chat.composerLocalFiles")).toBeNull();
+    expect(screen.getByTestId("composer-plus-upload")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+  it("opens a submenu when its row is hovered", async () => {
+    mobile.mockReturnValue(false);
     renderComposer();
     fireEvent.click(screen.getByTestId("composer-plus"));
-    expect(await screen.findByText("chat.composerInvite")).toBeInTheDocument();
-    expect(screen.getByText("chat.composerPickSkill")).toBeInTheDocument();
-    expect(screen.getByText("chat.composerAddKnowledge")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("chat.composerAdvanced"));
-    expect(screen.getByText("Workspace")).toBeInTheDocument();
-    expect(
-      screen.getByText("chat.conversationMode.picker"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("chat.composerInvite")).toBeNull();
-    fireEvent.click(screen.getByText("chat.composerAdvanced"));
-    expect(screen.getByText("chat.composerInvite")).toBeInTheDocument();
+    fireEvent.mouseEnter(await screen.findByTestId("composer-plus-expert"));
+    expect(await screen.findByText("Sam")).toBeInTheDocument();
+    expect(screen.getByTestId("composer-plus-panel")).toBeInTheDocument();
+  });
+  it("sends with an icon-only round button", () => {
+    mobile.mockReturnValue(false);
+    renderComposer();
+    const send = screen.getByRole("button", { name: "Send" });
+    expect(send).toHaveTextContent("");
+    expect(send.querySelector("svg.lucide-arrow-up")).not.toBeNull();
   });
   it("fills an editable starter, preserving text written by the user", () => {
     const { onSend } = renderComposer();

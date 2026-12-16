@@ -312,6 +312,7 @@ class GlobalProcessor:
         gateway: Any | None = None,
         hitl: HitlChannelCoordinator | None = None,
         trajectory_service: Any | None = None,
+        project_repo: Any | None = None,
     ) -> None:
         self._agent_manager = agent_manager
         self._thread_registry = thread_registry
@@ -333,6 +334,7 @@ class GlobalProcessor:
         self._usage_repo = usage_repo
         self._thread_message_repo = thread_message_repo
         self._care_push_repo = care_push_repo
+        self._project_repo = project_repo
         self._gateway = gateway
         self._hitl = hitl or HitlChannelCoordinator()
         self._trajectory_service = trajectory_service
@@ -2247,7 +2249,34 @@ class GlobalProcessor:
             agent=agent,
             member_agent_id=agent_id,
         )
+        self._stamp_project_folder(request, thread_id=thread_id, locale=locale)
         return request
+
+    def _stamp_project_folder(
+        self, request: dict[str, Any], *, thread_id: str, locale: str
+    ) -> None:
+        """Point the expert at the linked folder of the conversation's group."""
+        if self._project_repo is None or not thread_id:
+            return
+        row = self._thread_registry.get_thread(thread_id)
+        project_id = getattr(row, "project_id", None) if row is not None else None
+        if not project_id:
+            return
+        project = self._project_repo.get(project_id)
+        if project is None or not project.folder:
+            return
+        from octop.infra.agents.middleware.team_dispatch import CONFIG_KEY  # noqa: PLC0415
+
+        note = tr("projects.folder_briefing", locale, name=project.name, folder=project.folder)
+        cfg = request.get("configurable")
+        if not isinstance(cfg, dict):
+            cfg = {}
+            request["configurable"] = cfg
+        existing = cfg.get(CONFIG_KEY)
+        if isinstance(existing, str) and existing.strip():
+            cfg[CONFIG_KEY] = f"{existing.rstrip()}\n\n{note}"
+        else:
+            cfg[CONFIG_KEY] = note
 
     def _apply_turn_hitl_policy(self, thread_id: str, meta: dict[str, Any] | None) -> None:
         raw = (meta or {}).get("hitl_policy")

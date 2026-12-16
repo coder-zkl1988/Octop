@@ -310,6 +310,18 @@ async def dashboard_chat_ws(
                 await websocket.close()
 
 
+def _user_workspace_root(server: Any, user_id: int) -> str | None:
+    """Workspace-root policy of *user_id*; a bridge local directory stays inside it."""
+    from octop.infra.users.resource_policy import (  # noqa: PLC0415
+        POLICY_WORKSPACE_ROOT_DIR,
+        effective_workspace_root_dir,
+    )
+
+    return effective_workspace_root_dir(
+        server.services.user_policy_repo.get(user_id, POLICY_WORKSPACE_ROOT_DIR)
+    )
+
+
 async def _bridge_chat_ws(
     websocket: WebSocket,
     *,
@@ -423,6 +435,7 @@ async def _bridge_chat_ws(
                 remote_agent_id=ref.remote_agent_id,
                 turn_payload=turn_payload,
                 on_frame=capture,
+                local_root=_user_workspace_root(server, user.id),
             )
         except asyncio.CancelledError:
             raise

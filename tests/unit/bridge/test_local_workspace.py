@@ -44,6 +44,33 @@ def test_open_rejects_a_relative_or_missing_directory(tmp_path: Any) -> None:
     assert absent.value.code == "missing"
 
 
+def test_open_refuses_the_octop_home_and_system_folders(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    (home / "agents" / "EXPERT1").mkdir(parents=True)
+    monkeypatch.setenv("OCTOP_HOME", str(home))
+    for blocked in (home, tmp_path, "/etc"):
+        with pytest.raises(LocalDirectoryError) as refused:
+            open_local_workspace(str(blocked), "conn")
+        assert refused.value.code == "forbidden"
+    # The expert's own default workspace under the Octop home stays usable.
+    assert open_local_workspace(str(home / "agents" / "EXPERT1"), "conn").directory
+
+
+def test_open_stays_inside_the_user_workspace_root(tmp_path: Any) -> None:
+    allowed = tmp_path / "allowed"
+    inside = allowed / "project"
+    inside.mkdir(parents=True)
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    grant = open_local_workspace(str(inside), "conn", restrict_to_root=str(allowed))
+    assert grant.directory == str(inside.resolve())
+    with pytest.raises(LocalDirectoryError) as refused:
+        open_local_workspace(str(outside), "conn", restrict_to_root=str(allowed))
+    assert refused.value.code == "forbidden"
+
+
 @pytest.mark.asyncio
 async def test_a_different_connection_cannot_use_the_grant(tmp_path: Any) -> None:
     grant = open_local_workspace(str(tmp_path), "conn")

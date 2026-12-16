@@ -199,6 +199,9 @@
     "CONNECTOR_ALREADY_BOUND": "连接器已绑定。",
     "CONNECTOR_MCP_LOAD_FAILED": "无法加载 MCP 工具：{{servers}}",
     "CONNECTOR_AUTH_REQUIRED": "以下连接器需要授权后才能使用：{{servers}}",
+    "PROJECT_NOT_FOUND": "未找到这个分组。",
+    "PROJECT_NAME_TAKEN": "已有同名分组，请换个名字。",
+    "PROJECT_FOLDER_INVALID": "这个文件夹不能关联。请选择一个已存在、且你有权限访问的本地文件夹。",
     "BRIDGE_NOT_FOUND": "未找到云端协同连接。",
     "BRIDGE_AUTH_FAILED": "对端 Tabby 拒绝了登录凭证。请核对地址、用户名和密码；也可先点「探测」验证账号是否可用。",
     "BRIDGE_PEER_UNREACHABLE": "无法连接对端 Tabby 实例。请确认：地址可访问、账号密码正确，且对端已升级到支持云端协同的版本（需开放 /api/bridge/ws）。若对端在内网，需由可达的一侧主动发起连接。",
@@ -1610,6 +1613,33 @@
     "tool_call_run_limit": "本轮工具调用已超过上限（{{count}}/{{limit}}）。请前往「运行配置」的「工具调用上限」，调高「连续相同调用上限」或关闭限制，保存后重新加载该专家。"
   },
   "chat": {
+    "projects": {
+      "label": "分组",
+      "choose": "选择分组",
+      "search": "搜索分组",
+      "noMatch": "没有匹配的分组",
+      "new": "新建分组",
+      "pickFolder": "选择本地文件夹",
+      "none": "不使用分组",
+      "ownerOnly": "只有对话创建人可以更改分组",
+      "newTitle": "新建分组",
+      "namePlaceholder": "输入分组名称",
+      "hintBefore": "分组可用于整理你的任务列表，还可 ",
+      "linkFolder": "关联电脑上的文件夹",
+      "hintAfter": "，让 Tabby 参考已有资料，并优先将生成的产物文件保存到关联文件夹内",
+      "unlinkFolder": "取消关联文件夹",
+      "createFailed": "新建分组失败",
+      "moveFailed": "更改分组失败",
+      "untitled": "新对话",
+      "sectionEmpty": "暂无对话",
+      "rename": "重命名",
+      "delete": "删除分组",
+      "deleteConfirm": "删除分组「{{name}}」？其中的对话会保留，只是不再属于这个分组。",
+      "deleteFailed": "删除分组失败",
+      "renameFailed": "重命名失败",
+      "newChat": "在此分组中新建对话",
+      "folderLinked": "已关联文件夹：{{folder}}"
+    },
     "sharedExpert": {
       "banner": "共享专家 · 由 {{name}} 提供"
     },
@@ -1837,12 +1867,10 @@
         "prompt": "请根据需求整理可逐项验证的验收清单，包含正常流程和异常情况。"
       }
     },
-    "composerAdvanced": "高级设置",
     "composerAddFile": "添加文件",
-    "composerMoreShort": "更多",
-    "composerAddKnowledge": "从资料库添加",
-    "composerPickSkill": "选择技能",
-    "composerInvite": "邀请专家",
+    "composerLocalFiles": "本地文件",
+    "composerLibrary": "资料库",
+    "composerMode": "模式",
     "composerAutoModel": "自动",
     "composerModel": "选择模型，当前为{{model}}",
     "composerMobilePlaceholder": "说说你想做什么，也可以添加文件",
@@ -9800,6 +9828,7 @@
     "sidebar": {
       "recent": "最近",
       "groups": "分组",
+      "experts": "专家",
       "noTasks": "暂无任务",
       "waiting": "待确认",
       "filterTasks": "筛选任务"

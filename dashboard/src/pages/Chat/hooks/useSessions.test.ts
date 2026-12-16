@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emitSessionEvent } from "./chatStore";
+import { getDraftProjectId, setDraftProjectId } from "../projects/projectStore";
 import {
   resetSessionStoreForTests,
   sortSessions,
@@ -290,5 +291,38 @@ describe("useSessions agent switch", () => {
       hitlPolicy: { mode: "allow_all" },
       sessionMode: "auto",
     });
+  });
+
+  it("files a new chat under the draft group, or ungrouped when it is gone", async () => {
+    listMock.mockResolvedValue([]);
+    setDraftProjectId("p1");
+    createMock.mockResolvedValueOnce({ thread_id: "thr_grouped" });
+    const { result } = renderHook(() => useSessions("agent-a"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let resolvedId!: Promise<string>;
+    act(() => {
+      ({ resolvedId } = result.current.createSession());
+    });
+    await act(async () => {
+      await resolvedId;
+    });
+    expect(createMock).toHaveBeenLastCalledWith("agent-a", { projectId: "p1" });
+    expect(result.current.sessions[0]).toMatchObject({
+      id: "thr_grouped",
+      projectId: "p1",
+    });
+
+    createMock
+      .mockRejectedValueOnce(new Error("PROJECT_NOT_FOUND"))
+      .mockResolvedValueOnce({ thread_id: "thr_loose" });
+    act(() => {
+      ({ resolvedId } = result.current.createSession());
+    });
+    await act(async () => {
+      await expect(resolvedId).resolves.toBe("thr_loose");
+    });
+    expect(createMock).toHaveBeenLastCalledWith("agent-a");
+    expect(getDraftProjectId()).toBeNull();
   });
 });

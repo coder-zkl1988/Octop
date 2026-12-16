@@ -132,11 +132,52 @@ def _ensure_default_agent_workspace(path: Path) -> None:
         return
 
 
-def open_local_workspace(directory: str, connection_id: str) -> LocalWorkspaceGrant:
-    """Root a local backend at ``directory`` and reuse its token for this link."""
+def _default_workspace_owner(path: Path) -> str | None:
+    """Agent id when *path* is that agent's default workspace, which Octop allocates."""
+    from octop.infra.agents.workspace.dir import default_agent_workspace_dir
+    from octop.infra.utils.paths import PathLayout
+
+    try:
+        default_path = default_agent_workspace_dir(PathLayout.from_env(), path.name, ensure=False)
+        return path.name if default_path.resolve() == path.resolve() else None
+    except OSError:
+        return None
+
+
+def _assert_safe_local_directory(path: Path, restrict_to_root: str | None) -> None:
+    """Same rules as an expert workspace: no system roots, no Octop control plane.
+
+    The expert's own default workspace (under the Octop home) stays allowed.
+    """
+    import os
+
+    from octop.infra.agents.workspace.dir import assert_safe_workspace_dir
+    from octop.infra.errors import OctopError
+    from octop.infra.utils.host_dirs import assert_safe_host_path
+
+    try:
+        safe = assert_safe_host_path(
+            os.fspath(path), restrict_to_home=False, restrict_to_root=restrict_to_root
+        )
+        assert_safe_workspace_dir(os.fspath(safe), agent_id=_default_workspace_owner(path))
+    except (OctopError, ValueError) as exc:
+        raise LocalDirectoryError("forbidden") from exc
+
+
+def open_local_workspace(
+    directory: str,
+    connection_id: str,
+    *,
+    restrict_to_root: str | None = None,
+) -> LocalWorkspaceGrant:
+    """Root a local backend at ``directory`` and reuse its token for this link.
+
+    ``restrict_to_root`` is the chatting user's workspace-root policy, if any.
+    """
     path = Path(directory).expanduser()
     if not path.is_absolute():
         raise LocalDirectoryError("relative")
+    _assert_safe_local_directory(path, restrict_to_root)
     _ensure_default_agent_workspace(path)
     if not path.is_dir():
         raise LocalDirectoryError("missing")

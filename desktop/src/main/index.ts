@@ -590,6 +590,23 @@ function registerIpcHandlers(): void {
     return saved;
   });
 
+  // The preload has exposed these pickers; answer with the chosen path or null.
+  const pickPath = async (
+    event: Electron.IpcMainInvokeEvent,
+    property: "openDirectory" | "openFile",
+  ): Promise<string | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options: Electron.OpenDialogOptions = {
+      properties: [property, "createDirectory"],
+    };
+    const result = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options);
+    return result.canceled ? null : result.filePaths[0] ?? null;
+  };
+  ipcMain.handle(IPC_CHANNELS.openDirectoryPicker, (event) => pickPath(event, "openDirectory"));
+  ipcMain.handle(IPC_CHANNELS.openFilePicker, (event) => pickPath(event, "openFile"));
+
   // Synchronous on purpose: the renderer builds WebSocket URLs inside render
   // paths and cannot await (§5.2). Answers null (never the sidecar port) while
   // no relay is listening.

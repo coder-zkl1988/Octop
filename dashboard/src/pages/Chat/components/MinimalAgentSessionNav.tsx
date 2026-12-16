@@ -43,6 +43,7 @@ import { sortSessions, toSession, type Session } from "../hooks/useSessions";
 import { openAgentUnread } from "../utils/openUnreadSession";
 import { saveSessionShared } from "../utils/shareSession";
 import { formatThreadTitle } from "../utils/threadTitle";
+import ProjectNavSection from "../projects/ProjectNavSection";
 import { onSessionEvent } from "../hooks/chatStore";
 import { useExpertSessionCatalog } from "../hooks/useExpertSessionCatalog";
 import { useHiddenSharedExperts } from "../hooks/useHiddenSharedExperts";
@@ -617,6 +618,10 @@ export default function MinimalAgentSessionNav({
   activeForkDisabledHint,
 }: MinimalAgentSessionNavProps) {
   const { t } = useTranslation();
+  const rosterIds = useMemo(
+    () => new Set(agents.map((agent) => agent.agent_id)),
+    [agents],
+  );
   const enterpriseShell = isEnterpriseDesktopShell();
   const [searchOpen, setSearchOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -1173,11 +1178,22 @@ export default function MinimalAgentSessionNav({
               })}
             </div>
           )}
-          {visibleAgents.length > 0 && (
-            <div className={styles.entSectionLabel}>
-              {t("enterpriseShell.sidebar.groups", "分组")}
-            </div>
-          )}
+        </div>
+      )}
+      {enterpriseShell && !searching && (
+        <ProjectNavSection
+          activeThreadId={activeId}
+          activeAgentId={activeAgentId}
+          visibleAgentIds={rosterIds}
+          onSelect={onSelect}
+          onNewChat={onNewChat}
+        />
+      )}
+      {enterpriseShell && !searching && visibleAgents.length > 0 && (
+        <div className={styles.entRecentSection}>
+          <div className={styles.entSectionLabel}>
+            {t("enterpriseShell.sidebar.experts", "专家")}
+          </div>
         </div>
       )}
       {visibleAgents.length === 0 &&

@@ -29,6 +29,7 @@ from octop.infra.db.repos.knowledge import KnowledgeRepo
 from octop.infra.db.repos.plugin_state import PluginStateRepo
 from octop.infra.db.repos.proactive_care_config import ProactiveCareConfigRepo
 from octop.infra.db.repos.profile_avatars import ProfileAvatarRepo
+from octop.infra.db.repos.projects import ProjectRepo
 from octop.infra.db.repos.providers import ProviderRepo
 from octop.infra.db.repos.published_experts import PublishedExpertRepo
 from octop.infra.db.repos.resource_group_grants import ResourceGroupGrantRepo
@@ -70,6 +71,7 @@ class RepoBundle:
     thread_repo: ThreadRepo
     thread_message_repo: ThreadMessageRepo
     thread_share_repo: ThreadShareRepo
+    project_repo: ProjectRepo
     trajectory_event_repo: TrajectoryEventRepo
     secret_repo: SecretRepo
     audit_repo: AuditRepo
@@ -113,6 +115,7 @@ class RepoBundle:
             thread_repo=ThreadRepo(db),
             thread_message_repo=ThreadMessageRepo(db),
             thread_share_repo=ThreadShareRepo(db),
+            project_repo=ProjectRepo(db),
             trajectory_event_repo=TrajectoryEventRepo(db),
             secret_repo=secret_repo,
             audit_repo=AuditRepo(db),
@@ -205,6 +208,10 @@ class SharedServices:
     @property
     def thread_share_repo(self) -> ThreadShareRepo:
         return self.repos.thread_share_repo
+
+    @property
+    def project_repo(self) -> ProjectRepo:
+        return self.repos.project_repo
 
     @property
     def trajectory_event_repo(self) -> TrajectoryEventRepo:

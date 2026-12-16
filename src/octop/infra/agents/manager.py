@@ -818,6 +818,7 @@ class AgentManager:
                 self._harness_manager.team,
                 load_agent=self.get_row,
                 load_user=self._repos.user_repo.get,
+                roster_visible=self._teams.viewer_may_run_roster_member,
             )
             self._harness_manager.set_security_policy(self._security.harness_policy())
 
@@ -1308,6 +1309,7 @@ class AgentManager:
                     octop_config=self._config,
                     workspace_dir=workspace_dir,
                     paths=self._paths,
+                    namespace=self._runtime_memory_namespace(agent_id),
                 )
                 from octop.infra.agents.workspace.dir import remove_agent_host_dirs  # noqa: PLC0415
 
@@ -1315,7 +1317,13 @@ class AgentManager:
                     remove_agent_host_dirs, cfg, paths=self._paths, agent_id=agent_id
                 )
             elif await asyncio.to_thread(workspace_dir.exists):
-                await asyncio.to_thread(shutil.rmtree, workspace_dir)
+                # Never remove a user-chosen directory; only ones Octop allocated.
+                managed = {
+                    self._paths.agent_workspace(agent_id).resolve(),
+                    (self._paths.root / "workspaces" / agent_id).resolve(),
+                }
+                if workspace_dir.resolve() in managed:
+                    await asyncio.to_thread(shutil.rmtree, workspace_dir)
         except OSError:
             logger.exception("abort team create: rmtree failed for %s", agent_id)
         except Exception:
@@ -5774,6 +5782,7 @@ class AgentManager:
             SharedAgentAssetGuardMiddleware,
         )
         from octop.infra.agents.middleware.team_dispatch import TeamDispatchBriefingMiddleware
+        from octop.infra.agents.middleware.team_file_target import TeamFileTargetMiddleware
         from octop.infra.agents.middleware.thread_artifacts import ThreadArtifactsMiddleware
         from octop.infra.agents.middleware.token_quota import TokenQuotaMiddleware
         from octop.infra.agents.middleware.workspace_image import (
@@ -5802,6 +5811,7 @@ class AgentManager:
             ),
             ReasoningRequestMiddleware(),
             TeamDispatchBriefingMiddleware(),
+            TeamFileTargetMiddleware(agent_id=row.agent_id, lookup=self.get_agent),
             KnowledgeSearchHintMiddleware(),
             BrowserProfileMiddleware(),
             BinaryReadGuardMiddleware(),

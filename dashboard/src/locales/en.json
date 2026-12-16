@@ -199,6 +199,9 @@
     "CONNECTOR_ALREADY_BOUND": "Connector is already bound.",
     "CONNECTOR_MCP_LOAD_FAILED": "Failed to load tools for MCP server(s): {{servers}}",
     "CONNECTOR_AUTH_REQUIRED": "Connector(s) need authorization before use: {{servers}}",
+    "PROJECT_NOT_FOUND": "Group not found.",
+    "PROJECT_NAME_TAKEN": "A group with this name already exists. Choose another name.",
+    "PROJECT_FOLDER_INVALID": "This folder cannot be linked. Choose an existing local folder you are allowed to access.",
     "BRIDGE_NOT_FOUND": "Cloud collab connection not found.",
     "BRIDGE_AUTH_FAILED": "Peer Tabby rejected the credentials. Check the address, username, and password — or use Probe to verify the account first.",
     "BRIDGE_PEER_UNREACHABLE": "Could not reach the peer Tabby instance. Confirm the URL is reachable, credentials are correct, and the peer has cloud collab support (needs /api/bridge/ws). If the peer is behind NAT, initiate the link from the side that can reach the other.",
@@ -1610,6 +1613,33 @@
     "tool_call_run_limit": "This turn exceeded its tool-call limit ({{count}}/{{limit}}). Open Configuration, raise Repeated calls in a row under Tool call limit (or turn the limit off), save, and reload the expert."
   },
   "chat": {
+    "projects": {
+      "label": "Group",
+      "choose": "Choose group",
+      "search": "Search groups",
+      "noMatch": "No matching groups",
+      "new": "New group",
+      "pickFolder": "Choose local folder",
+      "none": "No group",
+      "ownerOnly": "Only the person who started this conversation can change its group",
+      "newTitle": "New group",
+      "namePlaceholder": "Group name",
+      "hintBefore": "Groups organize your task list. You can also ",
+      "linkFolder": "link a folder on this computer",
+      "hintAfter": " so Tabby reads its existing material and saves the files it produces there first.",
+      "unlinkFolder": "Unlink folder",
+      "createFailed": "Could not create the group",
+      "moveFailed": "Could not change the group",
+      "untitled": "New conversation",
+      "sectionEmpty": "No conversations yet",
+      "rename": "Rename",
+      "delete": "Delete group",
+      "deleteConfirm": "Delete the group “{{name}}”? Its conversations stay; they just leave the group.",
+      "deleteFailed": "Could not delete the group",
+      "renameFailed": "Could not rename the group",
+      "newChat": "New conversation in this group",
+      "folderLinked": "Linked folder: {{folder}}"
+    },
     "sharedExpert": {
       "banner": "Shared expert · provided by {{name}}"
     },
@@ -1837,12 +1867,10 @@
         "prompt": "Turn the requirements into testable acceptance checks for normal and unexpected conditions."
       }
     },
-    "composerAdvanced": "Advanced settings",
     "composerAddFile": "Add files",
-    "composerMoreShort": "More",
-    "composerAddKnowledge": "Add from library",
-    "composerPickSkill": "Choose a skill",
-    "composerInvite": "Invite an expert",
+    "composerLocalFiles": "Local files",
+    "composerLibrary": "Library",
+    "composerMode": "Mode",
     "composerAutoModel": "Auto model",
     "composerModel": "Choose a model, currently {{model}}",
     "composerMobilePlaceholder": "Tell me what you need or add a file",
@@ -9800,6 +9828,7 @@
     "sidebar": {
       "recent": "Recent",
       "groups": "Groups",
+      "experts": "Experts",
       "noTasks": "No tasks yet",
       "waiting": "Action needed",
       "filterTasks": "Filter tasks"

@@ -54,6 +54,7 @@ class ThreadRow:
     pending_plan_path: str | None = None
     hitl_policy: str | None = None
     contributed: bool = False
+    project_id: str | None = None
 
     @classmethod
     def from_row(cls, r: DbRow) -> ThreadRow:
@@ -77,6 +78,10 @@ class ThreadRow:
             contributed = bool(r["contributed"])
         except (KeyError, IndexError):
             contributed = False
+        try:
+            project_id = r["project_id"]
+        except (KeyError, IndexError):
+            project_id = None
         return cls(
             id=r["id"],
             thread_id=r["thread_id"],
@@ -96,6 +101,7 @@ class ThreadRow:
             pending_plan_path=str(pending_plan_path) if pending_plan_path else None,
             hitl_policy=str(hitl_policy) if hitl_policy else None,
             contributed=contributed,
+            project_id=str(project_id) if project_id else None,
         )
 
 
@@ -339,6 +345,27 @@ class ThreadRepo:
                 "UPDATE threads SET title = ? WHERE thread_id = ?",
                 (clip_thread_title(title), thread_id),
             )
+
+    def set_project(self, thread_id: str, project_id: str | None) -> None:
+        with self._db.transaction() as conn:
+            conn.execute(
+                "UPDATE threads SET project_id = ? WHERE thread_id = ?",
+                (project_id or None, thread_id),
+            )
+
+    def list_for_project(
+        self, *, project_id: str, user_id: int, limit: int = 50
+    ) -> list[ThreadRow]:
+        """The owner's conversations filed under one group, across experts."""
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM threads WHERE project_id = ? AND user_id = ? "
+                "ORDER BY pinned DESC, "
+                "CASE WHEN last_active > 0 THEN last_active ELSE created_at END DESC, "
+                "thread_id DESC LIMIT ?",
+                (project_id, user_id, limit),
+            ).fetchall()
+        return map_rows(rows, ThreadRow)
 
     def set_pinned(self, thread_id: str, pinned: bool) -> None:
         with self._db.transaction() as conn:

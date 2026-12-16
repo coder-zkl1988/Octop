@@ -76,6 +76,8 @@ import MessageList from "./components/MessageList";
 import ChatInput, { type ChatInputHandle } from "./components/ChatInput";
 import WelcomeScreen from "./components/WelcomeScreen";
 import WorkspaceChip from "./components/WorkspaceChip";
+import ProjectChip from "./projects/ProjectChip";
+import { isDraftExecutionThread } from "./localExecution";
 import AgentNotReadyScreen from "./components/AgentNotReadyScreen";
 import ModelConfigEmpty from "./components/ModelConfigEmpty";
 import AgentProfileDrawer from "../../components/AgentProfileDrawer";
@@ -2266,14 +2268,30 @@ function ChatPageInner() {
             <ChatInput
               ref={chatInputRef}
               workspaceChip={
-                resolvedAgentId && !isTeamChat && !isManagedChat ? (
+                !resolvedAgentId || isManagedChat ? null : enterpriseShell &&
+                  !activeAgent?.bridge ? (
+                  // Tabby files conversations into groups (WorkBuddy "分组").
+                  <ProjectChip
+                    agentId={resolvedAgentId}
+                    threadId={
+                      isDraftExecutionThread(activeThreadId)
+                        ? null
+                        : activeThreadId
+                    }
+                    projectId={composerSession?.projectId ?? null}
+                    owned={composerSession?.owned !== false}
+                  />
+                ) : !isTeamChat ? (
                   <WorkspaceChip
                     agentId={resolvedAgentId}
                     threadId={activeThreadId}
                     bridge={Boolean(activeAgent?.bridge)}
                     hitlPolicy={hitlPolicy ?? { mode: "ask" }}
+                    // Tabby shows approval as its own chip beside this one.
                     onHitlPolicyChange={
-                      hitlEnabled ? handleComposerHitlPolicyChange : undefined
+                      hitlEnabled && !enterpriseShell
+                        ? handleComposerHitlPolicyChange
+                        : undefined
                     }
                     hitlDisabled={composerSession?.owned === false}
                   />

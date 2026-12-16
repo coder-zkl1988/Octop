@@ -951,18 +951,24 @@
   }
 }
 
+/* The app runs antd with prefixCls "octop"; keep ant- for tests and embeds. */
 .plusMenuPopover {
   :global(.ant-popover-content),
   :global(.ant-popover-inner),
-  :global(.ant-popover-inner-content) {
+  :global(.ant-popover-inner-content),
+  :global(.octop-popover-content),
+  :global(.octop-popover-inner),
+  :global(.octop-popover-inner-content) {
     overflow: visible;
     height: auto;
   }
 
-  :global(.ant-popover-inner) {
+  :global(.ant-popover-inner),
+  :global(.octop-popover-inner) {
     padding: 0;
+    border: none;
     background: transparent;
-    box-shadow: none;
+    box-shadow: none !important;
   }
 }
 

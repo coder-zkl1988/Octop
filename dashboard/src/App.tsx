@@ -1,5 +1,5 @@
 import { ConfigProvider, Empty } from "antd";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   applyDayjsLocale,
   cachedAntdLocale,
@@ -107,7 +107,11 @@ function ThemedApp() {
     if (enterpriseShell) return installAutoHideScrollbars();
   }, [enterpriseShell]);
 
-  const themeConfig = ispaceAntdTheme(isDark, isMobile, enterpriseShell);
+  // A new theme object re-renders every antd consumer; rebuild only on change.
+  const themeConfig = useMemo(
+    () => ispaceAntdTheme(isDark, isMobile, enterpriseShell),
+    [isDark, isMobile, enterpriseShell],
+  );
 
   return (
     <ConfigProvider

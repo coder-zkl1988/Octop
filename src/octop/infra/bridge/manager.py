@@ -2360,6 +2360,8 @@ class BridgeManager:
         connection_id: str,
         owner_user_id: int,
         turn_payload: dict[str, Any],
+        *,
+        local_root: str | None = None,
     ) -> dict[str, Any]:
         directory = str(turn_payload.get("local_directory") or "").strip()
         if not directory:
@@ -2369,7 +2371,9 @@ class BridgeManager:
         from octop.infra.utils.locale import resolve_user_locale
 
         try:
-            grant = await asyncio.to_thread(open_local_workspace, directory, connection_id)
+            grant = await asyncio.to_thread(
+                open_local_workspace, directory, connection_id, restrict_to_root=local_root
+            )
         except LocalDirectoryError as exc:
             locale = resolve_user_locale(
                 user_repo=self._users,
@@ -2426,14 +2430,19 @@ class BridgeManager:
         remote_agent_id: str,
         turn_payload: dict[str, Any],
         on_frame: Any,
+        local_root: str | None = None,
     ) -> None:
-        """Send turn.start to peer and forward turn.chunk frames to ``on_frame``."""
+        """Send turn.start to peer and forward turn.chunk frames to ``on_frame``.
+
+        ``local_root`` is the chatting user's workspace-root policy; a picked
+        local directory must stay inside it.
+        """
         import uuid
 
         self.get_usable(connection_id, owner_user_id)
         sess = await self._require_live_session(connection_id)
         turn_payload = await self._attach_local_directory(
-            connection_id, owner_user_id, turn_payload
+            connection_id, owner_user_id, turn_payload, local_root=local_root
         )
         request_id = uuid.uuid4().hex
         queue = await self.open_turn_waiter(request_id)

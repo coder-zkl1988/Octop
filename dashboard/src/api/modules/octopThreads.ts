@@ -72,6 +72,8 @@ export interface OctopThread {
   contributed?: boolean;
   /** False when the thread was contributed by someone else. */
   owned?: boolean;
+  /** The caller's conversation group, when the caller owns the thread. */
+  project_id?: string | null;
 }
 
 export interface OctopThreadHistory {
@@ -130,6 +132,8 @@ export interface OctopThreadPatch {
   conversation_mode?: "ask" | "plan" | "craft" | null;
   session_mode?: string | null;
   hitl_policy?: HitlSessionPolicy | null;
+  /** File under one of your groups; null leaves the group. */
+  project_id?: string | null;
 }
 
 export type ContextUsageSegmentKey =
@@ -215,13 +219,19 @@ export const octopThreadsApi = {
       `/agents/${encodeURIComponent(agentId)}/threads?limit=${limit}`,
     ),
 
-  create: (agentId: string, options?: { rebind?: boolean }) =>
-    request<{ thread_id: string; session_key: string }>(
-      `/agents/${encodeURIComponent(agentId)}/threads${
-        options?.rebind === false ? "?rebind=false" : ""
-      }`,
+  create: (
+    agentId: string,
+    options?: { rebind?: boolean; projectId?: string | null },
+  ) => {
+    const search = new URLSearchParams();
+    if (options?.rebind === false) search.set("rebind", "false");
+    if (options?.projectId) search.set("project_id", options.projectId);
+    const qs = search.toString();
+    return request<{ thread_id: string; session_key: string }>(
+      `/agents/${encodeURIComponent(agentId)}/threads${qs ? `?${qs}` : ""}`,
       { method: "POST" },
-    ),
+    );
+  },
 
   historyMigrationStatus: (agentId: string) =>
     request<HistoryMigrationStatus>(
@@ -298,6 +308,7 @@ export const octopThreadsApi = {
       session_mode?: string | null;
       pending_plan_path?: string | null;
       hitl_policy?: HitlSessionPolicy | null;
+      project_id?: string | null;
     }>(
       `/agents/${encodeURIComponent(agentId)}/threads/${encodeURIComponent(
         threadId,

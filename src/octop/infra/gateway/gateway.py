@@ -303,6 +303,7 @@ class Gateway:
             gateway=self,
             hitl=HitlChannelCoordinator(store=HitlPendingStore(repo=self._repos.hitl_pending_repo)),
             trajectory_service=self._trajectory_service,
+            project_repo=getattr(self._repos, "project_repo", None),
         )
         self._processor.hitl_coordinator.set_resume_handoff(self._session_executions.submit)
         self._processor.hitl_coordinator.set_native_approval_sender(self._send_native_approval)
