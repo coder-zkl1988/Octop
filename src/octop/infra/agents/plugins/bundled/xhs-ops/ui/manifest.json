@@ -15,6 +15,7 @@
     {
       "id": "xhs_card",
       "tools": [
+        "xhs_operations_brief",
         "xhs_generate_profile",
         "xhs_generate_personas",
         "xhs_prepare_content",

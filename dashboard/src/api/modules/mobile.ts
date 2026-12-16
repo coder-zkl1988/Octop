@@ -185,6 +185,7 @@ export interface CompanionSettings {
   model: string;
   max_tokens: number | null;
   ready: boolean;
+  automatic?: boolean;
   candidates: CompanionVlmCandidate[];
 }
 

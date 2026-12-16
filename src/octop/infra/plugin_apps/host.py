@@ -188,6 +188,18 @@ class AppContext:
             "asset_url": f"/api/plugin-apps/{self.plugin_id}/assets/{item['asset_id']}",
         }
 
+    async def save_attachment(
+        self, encoded: str, filename: str
+    ) -> tuple[dict[str, Any], str | None]:
+        feature = self.execution_feature
+        if not feature:
+            raise PluginAppError("license_required", status=403)
+        await self.require(feature)
+        item, text = await asyncio.to_thread(self.asset_store().save_attachment, encoded, filename)
+        await self.require(feature)
+        item["asset_url"] = f"/api/plugin-apps/{self.plugin_id}/assets/{item['asset_id']}"
+        return item, text
+
     async def read_asset(self, asset_id: str) -> tuple[bytes, dict[str, Any]]:
         return await asyncio.to_thread(self.asset_store().load, asset_id)
 
@@ -726,8 +738,11 @@ class AppContext:
             policy = await enterprise_request(
                 self.host.server, self.user_id, "GET", "/desktop/v1/policy"
             )
-            if "mobile" not in enterprise_policy_permissions(policy):
+            permissions = enterprise_policy_permissions(policy)
+            if "mobile" not in permissions:
                 raise PluginAppError("permission_required", status=403)
+            if self.plugin_id == "xhs-ops" and "model_phone" not in permissions:
+                raise PluginAppError("phone_model_not_ready", status=409)
 
     def _require_xhs_task_contract(self, device_id: str, policy: dict[str, Any]) -> None:
         """Recheck the phone contract immediately before an XHS dispatch.
@@ -753,6 +768,8 @@ class AppContext:
             or device.get("skill_sync_status") != "current"
         ):
             raise PluginAppError("phone_skills_not_ready", status=409)
+        if device.get("vlm_ready") is not True:
+            raise PluginAppError("phone_model_not_ready", status=409)
 
     async def media(
         self, device_id: str, items: list[dict[str, Any]], *, album: str = "Tabby"
@@ -1146,6 +1163,15 @@ class PluginAppHost:
             identity["member_id"],
         ):
             raise PluginAppError("license_identity_changed", status=403)
+        if asset_id.endswith(".bin"):
+            # Only the original referenced by a visible material can be downloaded.
+            if not any(
+                (row.get("attachment") or {}).get("asset_id") == asset_id
+                for row in visible["data"].get("materials", [])
+            ):
+                raise PluginAppError("not_found", status=404)
+            content = await asyncio.to_thread(ctx.asset_store().load_attachment, asset_id)
+            return content, "application/octet-stream"
         if not references_asset(visible["data"], asset_id):
             raise PluginAppError("not_found", status=404)
         data, metadata = await ctx.read_asset(asset_id)

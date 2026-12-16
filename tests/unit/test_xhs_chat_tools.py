@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import yaml
 
 from octop.infra.plugin_apps.contracts import current_context
 from tests.unit.test_xhs_app_domain import domain
@@ -24,7 +25,12 @@ _spec.loader.exec_module(tools)
 
 def _ctx() -> Any:
     ctx = ctx_with(FULL)
-    ctx.host = SimpleNamespace(**vars(ctx.host), module=lambda _id: domain)
+    manifest = yaml.safe_load(
+        Path(domain.__file__).with_name("plugin.yaml").read_text(encoding="utf-8")
+    )
+    ctx.host = SimpleNamespace(
+        **vars(ctx.host), module=lambda _id: domain, definition=lambda *_args, **_kwargs: manifest
+    )
     return ctx
 
 
@@ -136,3 +142,149 @@ async def test_alerts_for_one_paused_account_open_the_identity_recheck_card() ->
     ctx.doc["accounts"][0]["paused"] = False
     general = await _call(ctx, tools.xhs_account_alerts)
     assert "account_id" not in general["data"]
+
+
+async def test_brief_is_scoped_read_only_and_does_not_mix_checkpoints() -> None:
+    ctx = _ctx()
+    ctx.doc["accounts"].append({"id": "a2", "project_id": "p2", "name": "A", "paused": True})
+    ctx.doc["reply_items"] = [
+        {"account_id": "a1", "status": "new", "kind": "negative", "text": "private"},
+        {"account_id": "a2", "status": "new", "kind": "negative", "text": "another"},
+    ]
+    row = {
+        "account_id": "a1",
+        "publish_run_id": "pub",
+        "checkpoint": "24h",
+        "status": "read",
+        "stats": {"views": 100, "likes": 4, "collects": 2, "comments": 2},
+    }
+    ctx.doc["post_stats"] = [
+        row,
+        row,
+        {**row, "account_id": "a2", "publish_run_id": "other"},
+        {**row, "checkpoint": "3d", "stats": {"views": 20}},
+        {**row, "checkpoint": "7d", "status": "unavailable"},
+    ]
+    before = await ctx.read()
+    ambiguous = await _call(ctx, tools.xhs_operations_brief, account="A")
+    assert "唯一" in ambiguous["text"] and "data" not in ambiguous
+    brief = await _call(ctx, tools.xhs_operations_brief, project="P", account="A")
+    assert brief["data"]["kind"] == "brief"
+    lines = {item["label"]: item["value"] for item in brief["data"]["lines"]}
+    assert "暂停 0" in lines["账号"] and "负面 1" in lines["笔记维护"]
+    assert "8.0%" in lines["24 小时"] and "1/1" in lines["24 小时"]
+    assert "未知" in lines["3 天"] and "未知" in lines["7 天"]
+    assert "private" not in str(brief) and "secret-account" not in str(brief)
+    ctx.license.features = ["xhs.analytics"]
+    limited = await _call(ctx, tools.xhs_operations_brief)
+    assert {item["feature"] for item in limited["data"]["lines"]} == {"xhs.analytics"}
+    assert "data" not in await _call(ctx, tools.xhs_operations_brief, account="A")
+    assert before == ctx.doc and not ctx.phone_calls and not ctx.spawned
+
+
+async def test_scoped_planning_rejects_other_accounts_in_prompt_and_result() -> None:
+    ctx = _ctx()
+    ctx.doc["projects"].append({"id": "p2", "name": "Other"})
+    ctx.doc["accounts"].append({"id": "a2", "project_id": "p1", "name": "B"})
+    ctx.doc["materials"] = [
+        {
+            "status": "active",
+            "id": "wrong",
+            "owner": "account",
+            "account_ids": ["a2"],
+            "text": "private",
+        },
+        {
+            "status": "active",
+            "id": "unrelated",
+            "project_id": "p2",
+            "owner": "public",
+            "text": "private",
+        },
+    ]
+    ctx.doc["post_stats"] = [
+        {"account_id": "a2", "stats": {"likes": 3}},
+        {"account_id": "a1", "stats": {"likes": 19}, "checkpoint": "3d"},
+    ]
+    no_scope = await _call(ctx, tools.xhs_prepare_content, "one note")
+    assert "多个项目" in no_scope["text"] and not ctx.doc["content_tasks"]
+    assert (
+        "唯一"
+        in (await _call(ctx, tools.xhs_prepare_content, project="Other", account="A"))["text"]
+    )
+
+    async def plan(_system: str, prompt: str, **_: Any) -> str:
+        data = json.loads(prompt)
+        assert [a["id"] for a in data["accounts"]] == ["a1"]
+        assert "private" not in prompt
+        assert [r["likes"] for r in data["recent_post_stats"]] == [19]
+        return json.dumps(
+            [
+                {"account_id": "a1", "title": "Valid", "material_ids": ["wrong", "unrelated"]},
+                {"account_id": "a2", "title": "Wrong account"},
+            ]
+        )
+
+    ctx.generate_text = plan
+    await domain.command(ctx, "plan.generate", {"project_id": "p1", "account_id": "a1", "count": 2})
+    assert [(t["account_id"], t["material_ids"]) for t in ctx.doc["content_tasks"]] == [("a1", [])]
+    with pytest.raises(domain.PluginAppError, match="account_project_mismatch"):
+        await domain.command(ctx, "plan.generate", {"project_id": "p2", "account_id": "a1"})
+
+
+async def test_comment_collection_respects_selected_account(monkeypatch: Any) -> None:
+    ctx = _ctx()
+    ctx.doc["accounts"].append(
+        {"id": "a2", "project_id": "p1", "name": "B", "device_id": "device2"}
+    )
+    calls = []
+
+    async def record(_ctx: Any, name: str, payload: Any) -> None:
+        calls.append((name, payload))
+
+    monkeypatch.setattr(domain, "command", record)
+    assert "唯一" in (await _call(ctx, tools.xhs_check_comments, "missing"))["text"]
+    await _call(ctx, tools.xhs_check_comments, "B")
+    assert calls == [("inbox.collect", {"account_id": "a2"})]
+
+
+async def test_chat_material_is_bound_to_requested_owner_before_organizing() -> None:
+    ctx = _ctx()
+    ctx.doc["accounts"].append({"id": "a2", "project_id": "p1", "name": "B"})
+
+    async def organize(_system: str, prompt: str) -> str:
+        assert [a["id"] for a in json.loads(prompt)["accounts"]] == ["a1"]
+        return json.dumps({"suggested_account_ids": ["a2", "a1"]})
+
+    ctx.generate_text = organize
+    result = await _call(ctx, tools.xhs_organize_material, "周末行程", project="P", account="A")
+    item = ctx.doc["materials"][0]
+    assert result["data"]["material_id"] == item["id"]
+    assert item["project_id"] == "p1" and item["account_ids"] == ["a1"]
+    assert item["owner"] == "account" and not item["confirmed"]
+
+
+async def test_chat_drafts_target_the_callers_batch_after_another_plan(monkeypatch: Any) -> None:
+    ctx = _ctx()
+    command = domain.command
+    drafted = []
+
+    async def plan(_system: str, _prompt: str, **_kwargs: Any) -> str:
+        return json.dumps([{"account_id": "a1", "title": "first"}])
+
+    async def concurrent(_ctx: Any, name: str, payload: Any) -> None:
+        if name == "plan.generate":
+            await command(ctx, name, payload)
+            ctx.doc["last_plan"] = {"id": "another"}
+            ctx.doc["content_tasks"].append(
+                {"id": "other-task", "account_id": "a1", "project_id": "p1", "batch_id": "another"}
+            )
+        elif name == "task.generate":
+            drafted.append(payload["id"])
+
+    ctx.generate_text = plan
+    monkeypatch.setattr(domain, "command", concurrent)
+    result = await _call(ctx, tools.xhs_prepare_content, project="P", account="A", count=1)
+    first = ctx.doc["content_tasks"][0]
+    assert result["data"]["batch_id"] == first["batch_id"]
+    assert drafted == [first["id"]]

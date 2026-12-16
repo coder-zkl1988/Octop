@@ -53,7 +53,9 @@ def _user_repo(permissions: list[str]) -> MagicMock:
 async def _setup(
     *, permissions: list[str] | None = None
 ) -> tuple[CompanionHub, dict[str, Any], FakePhone, _Workspace]:
-    hub = CompanionHub(PairingStore(FakeSettings()), lambda _b, _k: None, cancel_confirm_s=0.1)
+    hub = CompanionHub(
+        PairingStore(FakeSettings()), lambda _b, _k, _user_id: None, cancel_confirm_s=0.1
+    )
     key, _ = hub.pairing.create(1)
     phone = FakePhone()
     hello = parse_auth(auth_frame("Pixel-1"))

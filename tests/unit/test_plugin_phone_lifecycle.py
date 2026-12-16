@@ -146,7 +146,12 @@ async def test_media_stops_before_next_image_after_enterprise_phone_access_is_re
     ctx.host.server.services.config.enterprise_backend_url = "http://enterprise.invalid"
 
     async def policy(*_args: Any, **_kwargs: Any) -> Any:
-        return {"policy": {"caps": {"cap.phone.adb": "deny" if calls else "allow"}}}
+        return {
+            "policy": {
+                "caps": {"cap.phone.adb": "deny" if calls else "allow"},
+                "resources": {"model.phone.enabled": True},
+            }
+        }
 
     monkeypatch.setattr("octop.infra.plugin_apps.host.enterprise_request", policy)
     with pytest.raises(PluginAppError, match="permission_required"):
@@ -263,6 +268,35 @@ async def test_xhs_dispatch_forwards_after_contract_is_ready() -> None:
         "policy_mode": "enforce",
         "skill_bundle_version": 66,
         "skill_sync_status": "current",
+        "vlm_ready": True,
     }
     await ctx.run_phone("d1", "xhs", task_id="xhs-3", policy=_xhs_policy())
     assert forwarded and forwarded[0][0][:2] == ("d1", "xhs")
+
+
+@pytest.mark.parametrize("ready,permitted", [(False, True), (True, False)])
+async def test_xhs_dispatch_requires_usable_phone_vision(
+    ready: bool, permitted: bool, monkeypatch: Any
+) -> None:
+    ctx = context(SimpleNamespace())
+    ctx.host.server.services.config.enterprise_backend_url = "http://enterprise.invalid"
+    ctx.device = lambda _device: {
+        "device_id": "d1",
+        "online": True,
+        "policy_mode": "enforce",
+        "skill_bundle_version": 66,
+        "skill_sync_status": "current",
+        "vlm_ready": ready,
+    }
+
+    async def policy(*_args: Any, **_kwargs: Any) -> Any:
+        return {
+            "policy": {
+                "caps": {"cap.phone.adb": "allow"},
+                "resources": {"model.phone.enabled": permitted},
+            }
+        }
+
+    monkeypatch.setattr("octop.infra.plugin_apps.host.enterprise_request", policy)
+    with pytest.raises(PluginAppError, match="phone_model_not_ready"):
+        await ctx.run_phone("d1", "xhs", task_id="must-not-start", policy=_xhs_policy())

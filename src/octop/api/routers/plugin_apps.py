@@ -18,15 +18,15 @@ router = APIRouter(prefix="/plugin-apps", tags=["plugins"])
 
 @router.get(
     "/{plugin_id}/assets/{asset_id}",
-    summary="Read a private plugin image visible in the current member's state",
+    summary="Read a private plugin image or download a material attachment",
     response_model=None,
     response_class=Response,
     responses={
         200: {
-            "description": "Private image bytes; the media type matches the stored image.",
+            "description": "Private image bytes or a download-only original file.",
             "content": {
                 mime: {"schema": {"type": "string", "format": "binary"}}
-                for mime in ("image/png", "image/jpeg", "image/webp")
+                for mime in ("image/png", "image/jpeg", "image/webp", "application/octet-stream")
             },
         }
     },
@@ -40,10 +40,13 @@ async def asset(
 ) -> Response:
     try:
         content, mime_type = await _host(server).asset(plugin_id, int(user.id), asset_id)
+        headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+        if mime_type == "application/octet-stream":
+            headers["Content-Disposition"] = 'attachment; filename="attachment.bin"'
         return Response(
             content=content,
             media_type=mime_type,
-            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+            headers=headers,
         )
     except PluginAppError as exc:
         raise _error(exc) from exc

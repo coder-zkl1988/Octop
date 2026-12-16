@@ -611,7 +611,13 @@ async def test_publish_gate_blocks_unapproved_high_risk_and_frozen_material_and_
         scheduled_at=(datetime.now(UTC) - timedelta(minutes=5)).isoformat(),
     )
     ctx.receipts = [
-        {"verified": True, "account_matches": True, "status": "completed", "post_id": "post-99"}
+        {
+            "verified": True,
+            "account_matches": True,
+            "status": "completed",
+            "post_id": "post-99",
+            "platform_status": "approved",
+        }
     ]
     await domain.command(
         ctx,
@@ -828,3 +834,23 @@ async def test_builtin_templates_extract_match_proactive_tick_and_daily_minutes_
     await domain.tick(ctx)
     assert [t["title"] for t in ctx.doc["content_tasks"]] == ["AI主动规划笔记"]
     assert ctx.doc.get("last_proactive_plan_at")
+
+
+@pytest.mark.asyncio
+async def test_stale_weekly_card_dismisses_only_unclaimed_tasks() -> None:
+    ctx = ctx_with(FULL)
+    ctx.doc["content_tasks"] = [
+        {"id": "open", "status": "to_make"},
+        {"id": "busy", "status": "making", "draft_id": "d1"},
+        {"id": "ready", "status": "drafted", "draft_id": "d1"},
+        {"id": "linked", "status": "to_make", "draft_id": "d1"},
+    ]
+    for task_id in ("open", "open", "busy", "ready", "linked"):
+        await domain.command(ctx, "task.dismiss", {"id": task_id})
+    assert [i["status"] for i in ctx.doc["content_tasks"]] == [
+        "dismissed",
+        "making",
+        "drafted",
+        "to_make",
+    ]
+    assert ctx.doc["drafts"][0]["id"] == "d1"

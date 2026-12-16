@@ -58,8 +58,8 @@ class MirrorViewer(Protocol):
     async def close(self, code: int, reason: str) -> None: ...
 
 
-VlmPayloadBuilder = Callable[[str, str], dict[str, Any] | None]
-"""``(public_base_url, device_key) -> connected.vlm`` (``None`` = no model)."""
+VlmPayloadBuilder = Callable[[str, str, int], dict[str, Any] | None]
+"""``(public_base_url, device_key, owner_id) -> connected.vlm`` (``None`` = no model)."""
 PhoneSkillBundleProvider = Callable[[int, str], Awaitable[dict[str, Any] | None]]
 
 
@@ -98,6 +98,7 @@ class DeviceView:
     paired_at: int | None = None
     last_seen: float | None = None
     has_snapshot: bool = False
+    vlm_ready: bool = False
     running_task_id: str | None = None
     running_task: str | None = None
     running_step: int | None = None
@@ -125,6 +126,7 @@ class DeviceView:
             "paired_at": self.paired_at,
             "last_seen": self.last_seen,
             "has_snapshot": self.has_snapshot,
+            "vlm_ready": self.vlm_ready,
             "running_task_id": self.running_task_id,
             "running_task": self.running_task,
             "running_step": self.running_step,
@@ -146,6 +148,7 @@ class _LiveDevice:
     conn: PhoneConnection
     info: PhoneInfo
     last_seen: float
+    vlm_ready: bool = False
     frame: bytes | None = None
     frame_at: float | None = None
     frame_msg: dict[str, Any] | None = None
@@ -222,7 +225,7 @@ class CompanionHub:
             self.pairing.authenticate, key, hello.device_id, model=hello.info.model
         )
         previous = self._live.get(hello.device_id)
-        self._live[hello.device_id] = _LiveDevice(
+        live = self._live[hello.device_id] = _LiveDevice(
             device_id=hello.device_id,
             user_id=record.user_id,
             key=key,
@@ -234,9 +237,7 @@ class CompanionHub:
         if previous is not None and previous.conn is not conn:
             with contextlib.suppress(Exception):
                 await previous.conn.close(4000, "replaced by a newer connection")
-        await conn.send_json(
-            protocol.connected_message(hello.device_id, self._vlm_payload(public_base_url, key))
-        )
+        await self._send_connected(live)
         logger.info("companion phone connected: %s (user %s)", hello.device_id, record.user_id)
         return record
 
@@ -253,15 +254,17 @@ class CompanionHub:
             if self._viewers.get(device_id):
                 self._spawn(self._drop_viewers(device_id))
 
+    async def _send_connected(self, live: _LiveDevice) -> None:
+        live.vlm_ready = False
+        payload = self._vlm_payload(live.public_base_url, live.key, live.user_id)
+        await live.conn.send_json(protocol.connected_message(live.device_id, payload))
+        live.vlm_ready = bool(payload)
+
     async def refresh_credentials(self) -> None:
         """Re-send ``connected`` so phones pick up a changed VLM model."""
         for live in list(self._live.values()):
             with contextlib.suppress(Exception):
-                await live.conn.send_json(
-                    protocol.connected_message(
-                        live.device_id, self._vlm_payload(live.public_base_url, live.key)
-                    )
-                )
+                await self._send_connected(live)
 
     async def handle_message(
         self, device_id: str, conn: PhoneConnection, msg: dict[str, Any]
@@ -801,6 +804,7 @@ class CompanionHub:
                     name=record.name,
                     model=info.model or record.model,
                     online=live is not None,
+                    vlm_ready=bool(live and live.vlm_ready),
                     manufacturer=info.manufacturer,
                     android_sdk=info.android_sdk,
                     screen_width=info.screen_width,

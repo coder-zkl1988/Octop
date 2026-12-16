@@ -28,7 +28,7 @@ from octop.infra.control.mobile.companion.stats import TaskStats
 BASE = "http://octop.lan:8088"
 
 
-def _vlm(base: str, key: str) -> dict[str, Any]:
+def _vlm(base: str, key: str, _user_id: int) -> dict[str, Any]:
     return {"apiUrl": f"{base}/api/mobile/companion/vlm/v1", "apiKey": key, "model": "m"}
 
 

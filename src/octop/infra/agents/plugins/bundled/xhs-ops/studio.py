@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from octop.infra.plugin_apps.contracts import PluginAppError
 
-from . import workspace
+from . import publishing, workspace
 
 IMAGE_GROUPS = ("portrait", "reference", "virtual", "scene")
 CONTENT_STYLES = ("生活记录", "知识分享", "清单整理")
@@ -646,6 +646,8 @@ async def _content_rewrite(ctx: Any, domain: Any, payload: dict[str, Any]) -> No
         _fail("version_conflict", 409)
     if draft.get("review_status") == "published":
         _fail("draft_already_published", 409)
+    if domain.draft_requires_revision(doc, draft):
+        _fail("draft_submitted", 409)
     if body.mode == "imitate" and not body.reference.strip():
         _fail("reference_required")
     template = workspace._template(doc, draft.get("template_id", "")) or {}
@@ -703,6 +705,8 @@ async def _content_rewrite(ctx: Any, domain: Any, payload: dict[str, Any]) -> No
 
     def save(state: dict[str, Any]) -> None:
         current = domain.find(state, "drafts", body.id)
+        if domain.draft_requires_revision(state, current):
+            _fail("draft_submitted", 409)
         log = [*(current.get("review_log") or []), {"at": _now(), "event": label[body.mode]}]
         domain.upsert(
             state,
@@ -719,6 +723,13 @@ async def _content_rewrite(ctx: Any, domain: Any, payload: dict[str, Any]) -> No
         # upsert rewrites the stored row in place, so read it back before changing it further.
         stored = domain.find(state, "drafts", body.id)
         # The text changed after any earlier approval, so it goes back to review.
+        if stored.get("review_status") == publishing.REJECTED:
+            stored.update(
+                review_status="pending_review",
+                platform_status=None,
+                submitted_run_id=None,
+                submitted_at=None,
+            )
         if stored.get("review_status") in {"approved", "scheduled"}:
             stored["review_status"] = "pending_review"
             stored["scheduled_at"] = None
@@ -985,7 +996,9 @@ async def _coldstart_observe(ctx: Any, domain: Any, payload: dict[str, Any]) -> 
     day_id = str(payload.get("day_id") or "").strip()
 
     def save(state: dict[str, Any]) -> None:
-        acct = domain.find(state, "accounts", account_id) if account_id else None
+        acct = workspace.coldstart_account(domain, state, payload) if account_id else None
+        if project_id:
+            domain.find(state, "projects", project_id)
         log = list(state.get("coldstart_observations") or [])
         log.append(
             {
@@ -1008,7 +1021,7 @@ async def _coldstart_pause(ctx: Any, domain: Any, payload: dict[str, Any]) -> No
     paused = payload.get("paused") is True
 
     def save(state: dict[str, Any]) -> None:
-        account = domain.find(state, "accounts", str(payload["account_id"]))
+        account = workspace.coldstart_account(domain, state, payload)
         account["cold_start_paused"] = paused
         account["updated_at"] = _now()
 
@@ -1200,8 +1213,13 @@ def _suggestions(doc: dict[str, Any]) -> list[dict[str, Any]]:
                 d
                 for d in doc.get("drafts", [])
                 if d.get("account_id") == account["id"]
-                and d.get("review_status") in {"published", "scheduled"}
-                and str(d.get("scheduled_at") or d.get("updated_at") or "") >= since_3d
+                and (
+                    d.get("review_status") in publishing.LOCKED
+                    or (
+                        d.get("review_status") in {"published", "scheduled"}
+                        and str(d.get("scheduled_at") or d.get("updated_at") or "") >= since_3d
+                    )
+                )
             ]
             if not recent_3d and doc.get("drafts"):
                 core = (account.get("interest_pool") or {}).get("core") or []

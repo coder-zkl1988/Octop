@@ -777,7 +777,9 @@ class OctopServer:
         asyncio.create_task(_resume_bridges(), name="bridge-auto-resume")
         if self.config is not None and self.config.enterprise_backend_url:
             from octop.infra.cloud_files import sync_loop  # noqa: PLC0415
+            from octop.infra.enterprise_gateway import refresh_managed_owner  # noqa: PLC0415
 
+            await refresh_managed_owner(self)
             self._cloud_files_task: asyncio.Task[None] | None = asyncio.create_task(
                 sync_loop(self), name="enterprise-cloud-files"
             )
@@ -841,11 +843,15 @@ class OctopServer:
 
         assert self.services is not None
 
-        def _vlm_payload(public_base_url: str, device_key: str) -> dict[str, Any] | None:
+        def _vlm_payload(
+            public_base_url: str, device_key: str, user_id: int
+        ) -> dict[str, Any] | None:
             services = self.services
             if services is None:
                 return None
-            target = vlm.resolve_target(services.settings_repo, services.provider_repo)
+            target = vlm.resolve_target(
+                services.settings_repo, services.provider_repo, user_id=user_id
+            )
             return vlm.phone_vlm_payload(public_base_url, device_key, target)
 
         return CompanionHub(

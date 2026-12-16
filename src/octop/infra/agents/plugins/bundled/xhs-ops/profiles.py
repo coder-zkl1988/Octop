@@ -1627,7 +1627,7 @@ async def command(ctx: Any, domain: Any, name: str, payload: dict[str, Any]) -> 
                 "updated_at": domain.now(),
             }
             if resume_mode == "start_stage":
-                first_stage = domain.workspace.stages(state)[0]
+                first_stage = domain.workspace.stages(state, account.get("project_id", ""))[0]
                 prev_op = dict(account.get("operation_settings") or {})
                 browse = {
                     **domain.operations.BrowseDefaults.model_validate(

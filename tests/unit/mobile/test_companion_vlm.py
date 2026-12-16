@@ -231,3 +231,33 @@ def test_retry_delay_backs_off_and_caps_retry_after() -> None:
     assert vlm.retry_delay_s(1, "3600", jitter=0.0) == 20.0
     assert vlm.retry_delay_s(2, "soon", jitter=0.0) == 4.0
     assert vlm.retry_delay_s(1, None, jitter=0.999) < 3.0
+
+
+def test_enterprise_automatic_selection_requires_managed_owner_and_respects_admin_override() -> (
+    None
+):
+    settings = FakeSettings()
+    enterprise = _provider(
+        "enterprise",
+        models=[
+            {"id": "text", "input": ["text"]},
+            {"id": "disabled", "enabled": False, "input": ["text", "image"]},
+            {"id": "cloud", "input": ["text", "image"]},
+        ],
+    )
+    providers = _Providers(enterprise, _provider("personal"))
+    assert vlm.resolve_target(settings, providers, user_id=7) is None
+    enterprise.extra_json = json.dumps(
+        {"integration": "enterprise_gateway", "user_id": 7, "phone_enabled": True}
+    )
+    assert vlm.resolve_target(settings, providers, user_id=8) is None
+    assert vlm.resolve_target(settings, providers, user_id=None) is None
+    chosen, target = vlm.resolve_selection(settings, providers, user_id=7)
+    assert target and target.model == "cloud" and chosen.automatic
+    vlm.save_settings(settings, vlm.VlmSettings("personal", "gpt-4o", 1234))
+    chosen, target = vlm.resolve_selection(settings, providers, user_id=7)
+    assert (
+        target and target.model == "gpt-4o" and not chosen.automatic and target.max_tokens == 1234
+    )
+    vlm.save_settings(settings, vlm.VlmSettings("enterprise", "cloud"))
+    assert vlm.resolve_target(settings, providers, user_id=8) is None

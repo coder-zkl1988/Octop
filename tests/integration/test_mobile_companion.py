@@ -448,3 +448,130 @@ async def test_rename_device(env: Env) -> None:
         "/api/mobile/companion/devices/Ghost", headers=auth, json={"name": "x"}
     )
     assert missing.status_code == 404
+
+
+async def test_enterprise_vision_follows_owner_grant_without_editing_global_settings(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from octop.infra import enterprise_gateway as gateway
+
+    client, server, admin = env
+    member = await create_user(client, admin, username="phone-owner", permissions=["mobile"])
+    uid = await resolve_user_id(client, admin, "phone-owner")
+    app = client._octop_app  # type: ignore[attr-defined]
+    route = "/api/mobile/companion/settings"
+    models = [
+        {"id": "video", "kind": "video", "capabilities": ["vision"]},
+        {"id": "text", "kind": "chat", "capabilities": []},
+        {"id": "other-vision", "kind": "chat", "capabilities": ["vision"]},
+        {"id": "preferred", "kind": "chat", "capabilities": ["vision"], "is_default": True},
+    ]
+    policy = {"modules": {"mobile": "allow"}, "resources": {"model.phone.enabled": True}}
+
+    async def upstream(
+        _server: Any, owner: int, method: str, path: str, **_: Any
+    ) -> dict[str, Any]:
+        assert owner == uid
+        if path == "/desktop/v1/policy":
+            assert method == "GET"
+            return policy
+        assert path == gateway.TOKEN_PATH and method == "POST"
+        return {
+            "gateway_url": "https://example.invalid",
+            "access_token": "fixture",
+            "models": models,
+        }
+
+    monkeypatch.setattr(gateway.enterprise_client, "request", upstream)
+    forwarded = []
+    image = "data:image/jpeg;base64," + JPEG_B64
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        data = json.loads(request.content)
+        assert request.url.path.endswith("/enterprise/gateway/v1/chat/completions")
+        assert data["messages"][0]["content"][0]["image_url"]["url"] == image
+        forwarded.append(data["model"])
+        return httpx.Response(200, json={"choices": []})
+
+    real_forward = vlm.forward_chat_completion
+
+    async def forward(target: vlm.VlmTarget, body: dict[str, Any]) -> Any:
+        return await real_forward(target, body, transport=httpx.MockTransport(respond))
+
+    monkeypatch.setattr(vlm, "forward_chat_completion", forward)
+    sessions = []
+    device_keys = []
+
+    async def request_image(index: int) -> int:
+        response = await client.post(
+            f"{vlm.PROXY_PATH}/chat/completions",
+            headers={"Authorization": "Bearer " + device_keys[index]},
+            json={
+                "model": "ignored-phone-choice",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [{"type": "image_url", "image_url": {"url": image}}],
+                    }
+                ],
+            },
+        )
+        return response.status_code
+
+    try:
+        for i, owner in enumerate([member, member, admin]):
+            device_keys.append(await _pair(client, owner))
+            phone, hello = await _phone_connect(app, device_keys[-1], f"handset-{i}")
+            assert "vlm" not in hello
+            sessions.append(phone)
+        await gateway.sync_provider(server, uid, policy=policy)
+        for phone in sessions[:2]:
+            payload = await phone.receive_json(timeout=4)
+            assert payload["vlm"]["model"] == "preferred"
+            assert payload["vlm"]["apiUrl"].endswith(vlm.PROXY_PATH)
+        assert "vlm" not in await sessions[2].receive_json(timeout=4)
+        assert await request_image(0) == 200
+        assert await request_image(1) == 200
+        assert await request_image(2) == 503
+        assert forwarded == ["preferred", "preferred"]
+        result = (await client.get(route, headers=member)).json()
+        assert result["ready"] and result["automatic"] and result["model"] == "preferred"
+        assert not vlm.load_settings(server.services.settings_repo).configured
+        other = (await client.get(route, headers=admin)).json()
+        assert not other["ready"] and all(
+            c["provider"] != "enterprise" for c in other["candidates"]
+        )
+        denied = await client.put(
+            route, headers=member, json={"provider": "enterprise", "model": "other-vision"}
+        )
+        assert denied.status_code == 403
+        devices = (await client.get("/api/mobile/companion/devices", headers=member)).json()[
+            "devices"
+        ]
+        assert len(devices) == 2 and all(device["vlm_ready"] for device in devices)
+        # A removed default can never pin the old alias. Re-synchronize without the dashboard.
+        models.pop()
+        object.__setattr__(
+            server.services.config, "enterprise_backend_url", "https://example.invalid"
+        )
+        await gateway.refresh_managed_owner(server, uid)
+        for phone in sessions[:2]:
+            assert (await phone.receive_json(timeout=4))["vlm"]["model"] == "other-vision"
+        assert await request_image(1) == 200
+        assert forwarded[-1] == "other-vision"
+        policy["resources"]["model.phone.enabled"] = False
+        await gateway.sync_provider(server, uid, policy=policy)
+        for phone in sessions[:2]:
+            assert "vlm" not in await phone.receive_json(timeout=4)
+        assert not (await client.get(route, headers=member)).json()["ready"]
+        assert await request_image(1) == 503
+        assert len(forwarded) == 3
+        assert all(
+            not device["vlm_ready"]
+            for device in (
+                await client.get("/api/mobile/companion/devices", headers=member)
+            ).json()["devices"]
+        )
+    finally:
+        for phone in sessions:
+            await phone.close()

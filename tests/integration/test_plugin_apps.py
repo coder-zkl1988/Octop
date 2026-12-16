@@ -553,3 +553,47 @@ async def test_generate_image_forwards_reference_images_and_retries_on_422(
     )
     assert len(out2) == 1 and len(fake_provider.requests[0].reference_images) == 1
     assert fake_provider.requests[0].reference_images[0].startswith("data:image/png;base64,")
+
+
+async def test_operations_brief_honors_member_scope_and_current_license(
+    paid_app: Any, monkeypatch: Any
+) -> None:
+    from octop_harness.plugins import build_plugin_tools
+
+    _, server, _, grant = paid_app
+    grant.update(status="active", features=["xhs.content", "xhs.ops"])
+    ctx = await server.plugin_apps.context("xhs-ops", 1)
+    await ctx.update(
+        lambda doc: doc.update(
+            accounts=[{"id": "one", "project_id": "p1", "name": "Test", "paused": True}],
+            drafts=[
+                {
+                    "account_id": "one",
+                    "review_status": "pending_review",
+                    "title": "Never in summary",
+                }
+            ],
+        )
+    )
+    before = await ctx.read()
+    name = "xhs_operations_brief"
+    tools = build_plugin_tools(agent_plugins={"xhs-ops": {"tools": {name: {"enabled": True}}}})
+    tool = next(t for t in tools if t.name == name)
+    server.plugin_apps.guard_tools([tool])
+    conf = {"user": 1}
+    monkeypatch.setattr("langgraph.config.get_config", lambda: {"configurable": conf})
+    assert tool.coroutine is not None
+    result = json.loads(await tool.coroutine(account="Test"))
+    assert "暂停 1" in result["text"] and "待审核 1" in result["text"]
+    assert "Never in summary" not in str(result)
+    assert "发布" not in {line["label"] for line in result["data"]["lines"]}
+    conf["user"] = 2
+    assert "唯一" in json.loads(await tool.coroutine(account="Test"))["text"]
+    conf["user"] = 1
+    grant.update(features=["xhs.content"])
+    restricted = json.loads(await tool.coroutine())
+    assert {line["feature"] for line in restricted["data"]["lines"]} == {"xhs.content"}
+    grant.update(status="revoked", features=[])
+    with pytest.raises(PluginAppError, match="license_required"):
+        await tool.coroutine()
+    assert before == await ctx.read()

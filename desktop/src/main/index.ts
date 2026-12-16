@@ -38,7 +38,7 @@ import { DeviceSessionClient } from "./session/device-session";
 import { safeStorageCipher, warnIfKeychainUnavailable } from "./session/safe-storage-cipher";
 import { ClientSettingsStore, defaultClientSettingsPath } from "./storage/client-settings";
 import { readLoginShellEnv, resolveOctopHome } from "./supervisor/shell-env";
-import { reserveRandomPort } from "./supervisor/random-port";
+import { rememberBackendPort, reserveBackendPort } from "./supervisor/random-port";
 import {
   bundledDashboardDir,
   classifyRuntime,
@@ -763,11 +763,12 @@ function errorDetail(detail?: string): string | undefined {
   return text || undefined;
 }
 
-/** Spawn the Python sidecar on a fresh port and check health over loopback. */
+/** Spawn our Python sidecar and check health over loopback. */
 async function startBackend(): Promise<boolean> {
   if (!backend) return false;
   const bindHost = "0.0.0.0";
-  const port = await reserveRandomPort(bindHost);
+  const portHint = join(backend.octopHome, "desktop-companion.port");
+  const port = await reserveBackendPort(bindHost, portHint);
   const env = buildSidecarEnv(process.env, {
     octopHome: backend.octopHome,
     portableDir: backend.portableDir,
@@ -797,7 +798,11 @@ async function startBackend(): Promise<boolean> {
   desktopLog().info(`starting sidecar on ${bindHost}:${port}`);
   sidecar.start();
   const ready = await sidecar.waitUntilReady();
-  if (!ready) {
+  if (ready) {
+    await rememberBackendPort(portHint, port).catch(() => {
+      desktopLog().info("Could not remember the phone connection port for the next launch");
+    });
+  } else {
     desktopLog().error(`sidecar was not ready on 127.0.0.1:${port}`);
     // The exit handler already kept the tail when the process died. A timeout
     // leaves it running, so that tail still has to be written from here.

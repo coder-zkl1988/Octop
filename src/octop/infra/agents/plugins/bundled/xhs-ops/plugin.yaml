@@ -1,5 +1,5 @@
 id: xhs-ops
-version: 0.10.1
+version: 0.10.5
 name: 小红薯运营
 description: 选题、写笔记、定时发布、回复评论，账号数据一屏看全。
 icon: icon.svg
@@ -15,7 +15,7 @@ app:
   entry: domain.py
   tool_feature: [xhs.content, xhs.ops, xhs.publish, xhs.comment, xhs.takeover, xhs.analytics]
   scheduler: true
-  scheduler_features: [xhs.ops, xhs.comment, xhs.analytics]
+  scheduler_features: [xhs.ops, xhs.comment, xhs.analytics, xhs.publish]
   commands:
     project.save: [xhs.content, xhs.ops]
     project.delete: [xhs.ops]
@@ -124,6 +124,7 @@ app:
     plan.generate: [xhs.content]
     plan.update: [xhs.content, xhs.publish]
     publish.confirm_scheduled: [xhs.publish]
+    publish.recheck: [xhs.publish]
     content.meta: [xhs.content]
     content.precheck: [xhs.content, xhs.publish]
     compliance.record: [xhs.content]
@@ -200,6 +201,7 @@ app:
     alerts: [xhs.content, xhs.publish, xhs.ops, xhs.comment, xhs.takeover]
     account_health: [xhs.ops, xhs.takeover, xhs.publish]
     cold_start_status: [xhs.ops]
+    cold_start_by_project: [xhs.ops]
     catalog_cache: [xhs.content, xhs.analytics]
     custom_templates: [xhs.content]
     last_template_match: [xhs.content]
@@ -219,6 +221,7 @@ app:
     runs:
       kinds:
         publish: [xhs.publish]
+        publish_check: [xhs.publish]
         browse: [xhs.ops]
         nurture: [xhs.ops]
         audit: [xhs.takeover]

@@ -741,6 +741,26 @@ function newPublicAccount() {
 }
 
 describe("XHS new-account public profile through the registered page", () => {
+  it.each([
+    ["unavailable", "", "未读到小红薯号，请重新核对"],
+    ["visible", "observed", "已读取，待确认绑定"],
+  ])(
+    "never presents an unbound %s identity as locked",
+    async (status, account_id, hint) => {
+      const { snapshot } = fixture(["xhs.ops"]);
+      snapshot.data.accounts = [
+        {
+          ...newPublicAccount(),
+          platform_account_id: "",
+          profile_identity: { status, account_id },
+        },
+      ];
+      await openXhsTab("新号资料");
+      expect(await screen.findByText(hint)).toBeInTheDocument();
+      expect(screen.queryByText("小红薯号已锁定")).toBeNull();
+    },
+  );
+
   it("requires an explicit human review and sends the frozen account version", async () => {
     const { snapshot, request } = fixture(["xhs.ops"]);
     snapshot.data.accounts = [newPublicAccount()];

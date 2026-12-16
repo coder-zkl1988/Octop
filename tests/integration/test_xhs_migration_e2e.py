@@ -291,6 +291,7 @@ async def test_xhs_migration_paid_app_flow(paid_app: Any, monkeypatch: Any) -> N
     fake_device = {
         "device_id": "device-migration",
         "policy_mode": "enforce",
+        "vlm_ready": True,
         "skill_bundle_version": 66,
         "skill_sync_status": "current",
         "supported_actions": [

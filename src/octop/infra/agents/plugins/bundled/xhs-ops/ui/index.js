@@ -144,7 +144,11 @@ const STATUS_TEXT = {
   interrupted: "已中断",
   stopped_unverified: "已停止 · 待对账",
   operator_verified: "已人工核验",
-  awaiting_verification: "已发 · 待人工核验",
+  auto_verified: "已自动核验",
+  awaiting_verification: "待人工核验",
+  platform_reviewing: "平台审核中",
+  platform_rejected: "平台未通过",
+  blocked: "已阻止",
   awaiting_confirmation: "到点待你确认",
   pending: "待处理",
   waiting: "等待中",
@@ -167,6 +171,12 @@ const STATUS_TEXT = {
 };
 function statusLabel(value) {
   return STATUS_TEXT[value] || text(value).replaceAll("_", " ");
+}
+
+function runStatus(run) {
+  return run?.status === "operator_verified" && run.auto_verified
+    ? "auto_verified"
+    : run?.status;
 }
 
 function operationError(error, locale) {
@@ -257,6 +267,13 @@ function operationError(error, locale) {
       "手机当前账号与绑定的小红薯号不符，请本人处理后重新核对。",
     account_paused: "账号已暂停，请先处理暂停原因并重新核对后恢复。",
     device_busy: "手机仍被任务占用，请等任务结束或完成停止对账。",
+    phone_model_not_ready:
+      "手机视觉模型未就绪。请检查「设置 → 模型 → 手机模型」及手机连接。",
+    publish_check_inconclusive:
+      "未能确认作品状态，可在「发布与历史」重新查询。",
+    publish_check_stale: "作品或账号信息已变化，请刷新后核对。",
+    draft_submitted: "已提交平台，请先在「发布与历史」核对，避免重复发布。",
+    platform_rejected: "平台审核未通过，请检查笔记并修改后重新送审。",
     asset_invalid: "素材文件校验失败，请重新上传原图。",
     operation_interest_pool_insufficient:
       "兴趣词不足以覆盖当前浏览目标，请补充兴趣池或降低目标。",
@@ -332,7 +349,9 @@ function operationError(error, locale) {
     task_not_open: "这个内容任务已在制作或已忽略。",
     plan_empty: "AI 没有拆出可用的内容任务，请把要求写得更具体一些。",
     plan_invalid: "AI 返回的计划不完整，请重试。",
-    project_required: "请先建立项目并绑定账号。",
+    project_required: "请先选择归属项目。",
+    project_mismatch: "资料所属项目已变化，请刷新后核对。",
+    account_project_mismatch: "账号与当前项目不匹配，请重新选择。",
     structure_required: "请填写这篇内容的结构。",
     negative_not_drafted: "负面与投诉不自动起草，请手写回复或忽略。",
     negative_needs_handwritten_reply: "负面与投诉需要你手写回复。",
@@ -2196,9 +2215,20 @@ function PrivateImage({ host, image, alt, className, style }) {
 // The seven steps of setting up a new account, read from what is already recorded.
 function OnboardingFlow({ account, host, readOnly, refresh }) {
   const draft = account.profile_draft || {};
-  const identity = Boolean(
-    account.profile_identity || account.platform_account_id,
-  );
+  const observation = account.profile_identity;
+  const bound = account.platform_account_id?.trim();
+  const readId =
+    observation?.status === "visible" && observation.account_id?.trim();
+  const identity = Boolean(bound && (!observation || readId === bound));
+  const identityHint = identity
+    ? "小红薯号已锁定"
+    : readId
+    ? bound
+      ? "核对结果与绑定账号不一致"
+      : "已读取，待确认绑定"
+    : observation
+    ? "未读到小红薯号，请重新核对"
+    : "待只读核对";
   const texts = ["nickname", "bio", "gender", "birthday"].filter(
     (k) => draft[k],
   );
@@ -2214,7 +2244,7 @@ function OnboardingFlow({ account, host, readOnly, refresh }) {
       Boolean(account.device_id),
       account.device_id ? "本人在手机完成" : "还没有绑定手机",
     ],
-    ["身份核对", identity, identity ? "小红薯号已锁定" : "待只读核对"],
+    ["身份核对", identity, identityHint],
     [
       "兴趣标签选择",
       Boolean(account.interest_tags_selected_at),
@@ -2686,7 +2716,7 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
             h(
               "div",
               { className: "xhs-row", key: run.id },
-              h(Badge, { value: run.status }),
+              h(Badge, { value: runStatus(run) }),
               h(
                 Button,
                 {
@@ -3297,7 +3327,7 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
                   }`,
                 ),
               ),
-              h(Badge, { value: run?.status || item.status || "draft" }),
+              h(Badge, { value: runStatus(run) || item.status || "draft" }),
             );
           }),
           h(
@@ -4172,9 +4202,7 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                   h(
                     "span",
                     null,
-                    h(
-                      Lock,
-                    ),
+                    h(Lock),
                     " 立即停止，自动风控触发冷却 48 小时；平台违规或受限记录暂停至少 72 小时",
                   ),
                   "本人查看平台通知，人工确认后恢复；不重试、不换设备",
@@ -4361,7 +4389,7 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                 "分段 " +
                   (run.segment?.index || 1) +
                   " · " +
-                  operationLabel(run.status),
+                  operationLabel(runStatus(run)),
               ),
               run.error &&
                 h("p", { className: "xhs-danger" }, statusLabel(run.error)),
@@ -4549,9 +4577,7 @@ function performanceNotes(data, days) {
     .filter(
       (r) =>
         r.kind === "publish" &&
-        ["awaiting_verification", "operator_verified", "success"].includes(
-          r.status,
-        ) &&
+        ["operator_verified", "success"].includes(r.status) &&
         r.created_at &&
         Date.parse(r.created_at) >= since,
     )
@@ -5226,7 +5252,7 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
           return h(
             "div",
             { className: "xhs-card", key: runId },
-            h("strong", null, runId + " · " + operationLabel(run.status)),
+            h("strong", null, runId + " · " + operationLabel(runStatus(run))),
             chunks.map((chunk, index) =>
               h(
                 "div",
@@ -5529,9 +5555,9 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
   const accountOptions = accounts.map((a) =>
     h("option", { key: a.id, value: a.id }, a.name),
   );
-  const draftOptions = drafts.map((d) =>
-    h("option", { key: d.id, value: d.id }, d.title),
-  );
+  const draftOptions = drafts
+    .filter((d) => !lockedForPublish(draftStatus(snapshot, d)))
+    .map((d) => h("option", { key: d.id, value: d.id }, d.title));
   return h(
     "div",
     { className: "xhs-grid" },
@@ -5660,37 +5686,80 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
               h(
                 "div",
                 null,
-                h("strong", null, text(r.kind)),
                 h(
-                  "div",
-                  { className: "xhs-meta" },
-                  text(r.created_at),
-                  r.error ? ` · ${r.error}` : "",
+                  "strong",
+                  null,
+                  RUN_LABELS[r.kind] || text(r.kind),
+                  r.draft_snapshot?.title ? " · " + r.draft_snapshot.title : "",
                 ),
-                r.evidence_url &&
+                r.kind === "publish" &&
+                  r.status === "platform_reviewing" &&
                   h(
                     "div",
                     { className: "xhs-meta" },
+                    r.next_review_at &&
+                      snapshot.data.effective_policy?.automation_level ===
+                        "full"
+                      ? "下一次检查 " + fmt(r.next_review_at, tz(snapshot))
+                      : r.review_manual_required
+                      ? "自动复查已结束，请手动复查平台状态。"
+                      : "已提交，等待平台审核结果。",
+                  ),
+                h(
+                  "div",
+                  { className: "xhs-meta" },
+                  fmt(r.created_at, tz(snapshot)),
+                  r.error ? " · " + operationError(r.error, "zh") : "",
+                ),
+                [r.evidence_url, r.review_evidence_url].map(
+                  (path, index) =>
+                    path &&
                     h(
                       Button,
                       {
+                        key: path,
                         onClick: async () => {
                           const blob = await host.requestBlob(
-                            r.evidence_url.replace(/^\/api/, ""),
+                            path.replace(/^\/api/, ""),
                           );
                           const url = URL.createObjectURL(blob);
                           window.open(url, "_blank", "noopener");
                           setTimeout(() => URL.revokeObjectURL(url), 60000);
                         },
                       },
-                      "查看截图证据",
+                      index === 1 ? "查看复查截图" : "查看截图证据",
                     ),
-                  ),
+                ),
               ),
               h(
                 "div",
                 { className: "xhs-actions" },
-                h(Badge, { value: r.status }),
+                h(Badge, { value: runStatus(r) }),
+                r.kind === "publish" &&
+                  r.status === "platform_reviewing" &&
+                  h(
+                    Button,
+                    {
+                      disabled:
+                        readOnly ||
+                        !hasFeature(license, "xhs.publish") ||
+                        runs.some(
+                          (t) =>
+                            t.id === r.review_check_id &&
+                            ["queued", "preparing", "running"].includes(
+                              t.status,
+                            ),
+                        ),
+                      onClick: async () => {
+                        await send(host, "publish.recheck", {
+                          run_id: r.id,
+                          confirmed: true,
+                        });
+                        await refresh();
+                      },
+                    },
+                    "复查平台状态",
+                  ),
                 ["queued", "preparing", "running", "cancelling"].includes(
                   r.status,
                 ) &&
@@ -5718,8 +5787,11 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
                     Button,
                     {
                       onClick: async () => {
-                        const reference =
-                          window.prompt("请输入回读链接或人工核验记录");
+                        const reference = window.prompt(
+                          r.kind === "publish"
+                            ? "请确认笔记分析页显示状态正常，再输入作品链接或核验记录。审核中请取消。"
+                            : "请输入回读链接或人工核验记录",
+                        );
                         if (!reference) return;
                         await host.request("/plugin-apps/xhs-ops/commands", {
                           method: "POST",
@@ -8249,6 +8321,9 @@ const REVIEW_LABELS = {
   approved: "待发布",
   scheduled: "待发布",
   published: "已发布",
+  awaiting_verification: "待人工核验",
+  platform_reviewing: "平台审核中",
+  platform_rejected: "平台未通过",
   failed: "发布失败",
   paused: "已暂停",
 };
@@ -8261,6 +8336,12 @@ const KIND_LABELS = {
 };
 const RUN_LABELS = {
   publish: "发布",
+  publish_check: "复查平台状态",
+  account_identity: "核对账号",
+  account_profile_read: "读取资料",
+  account_profile_apply: "更新资料",
+  account_profile_verify: "核验资料",
+  stats: "读取作品数据",
   nurture: "养号",
   browse: "养号",
   reply: "回复",
@@ -8315,6 +8396,14 @@ function checkPills(checks, short) {
     ),
   );
 }
+function lockedForPublish(status) {
+  return [
+    "published",
+    "platform_reviewing",
+    "platform_rejected",
+    "awaiting_verification",
+  ].includes(status);
+}
 function draftStatus(snapshot, d) {
   if (d.review_status === "published") return "published";
   const latest = rows(snapshot.data.runs)
@@ -8325,6 +8414,8 @@ function draftStatus(snapshot, d) {
       ),
     )
     .slice(-1)[0];
+  if (["platform_reviewing", "awaiting_verification"].includes(latest?.status))
+    return latest.status;
   return latest && ["error", "failed"].includes(latest.status)
     ? "failed"
     : d.review_status || "pending_review";
@@ -8607,7 +8698,9 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
   );
   const queue = rows(data.queue);
   const nurture = queue.filter((q) => ["nurture", "browse"].includes(q.kind));
-  const publish = queue.filter((q) => q.kind === "publish");
+  const publish = queue.filter(
+    (q) => q.kind === "publish" && q.source === "schedule",
+  );
   const alerts = rows(data.alerts).filter((a) => a.level === "action");
   const health = rows(data.account_health);
   const eff = data.effective_policy || {};
@@ -8923,8 +9016,11 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             {
               title: "发布",
               sub: `${publish.length} 篇已排期 · ${
-                publish.filter((q) => q.status === "awaiting_confirmation")
-                  .length
+                publish.filter(
+                  (q) =>
+                    q.status === "awaiting_confirmation" &&
+                    Date.parse(q.at) <= Date.now(),
+                ).length
               } 篇到点待你确认 · ${
                 publish.filter((q) => q.status === "paused").length
               } 篇已暂停`,
@@ -9038,6 +9134,38 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
 }
 
 // ---- 执行队列 ----
+const QUEUE_DONE = ["completed", "success", "operator_verified"];
+const QUEUE_ATTENTION = [
+  "unknown",
+  "interrupted",
+  "stopped_unverified",
+  "blocked",
+  "failed",
+  "error",
+  "platform_rejected",
+];
+function queueDeviceStatus(items) {
+  const states = new Set(items.map((i) => i.status));
+  if (states.has("running") || states.has("preparing")) return ["执行中", "ok"];
+  if (states.has("cancelling")) return ["停止中", "warn"];
+  if (
+    ["unknown", "interrupted", "stopped_unverified"].some((s) => states.has(s))
+  )
+    return ["待对账", "warn"];
+  if (states.has("blocked")) return ["已阻止", "bad"];
+  if (states.has("paused")) return ["队列已暂停", "bad"];
+  if (states.has("awaiting_verification")) return ["待人工核验", "warn"];
+  if (states.has("platform_rejected")) return ["平台未通过", "bad"];
+  if (states.has("failed") || states.has("error")) return ["执行失败", "bad"];
+  if (states.has("platform_reviewing")) return ["平台审核中", "warn"];
+  if (states.has("awaiting_confirmation")) return ["待确认", "warn"];
+  if (["waiting", "queued", "planned"].some((s) => states.has(s)))
+    return ["排队", ""];
+  if (items.every((i) => QUEUE_DONE.includes(i.status)))
+    return ["今日已完成", "ok"];
+  if (states.has("cancelled")) return ["已取消", ""];
+  return ["待处理", "warn"];
+}
 function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
   const zone = tz(snapshot);
   const queue = rows(snapshot.data.queue);
@@ -9050,22 +9178,21 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
     return Number(a) + Number(b) / 60;
   };
   const pos = (v) => `${Math.max(0, Math.min(93, ((v - 8) / 15) * 100))}%`;
-  const done = queue.filter((q) =>
-    ["completed", "success", "operator_verified"].includes(q.status),
-  ).length;
+  const done = queue.filter((q) => QUEUE_DONE.includes(q.status)).length;
   const waiting = queue.filter((q) =>
-    ["queued", "planned", "awaiting_confirmation"].includes(q.status),
+    ["queued", "waiting", "planned", "awaiting_confirmation"].includes(
+      q.status,
+    ),
   );
-  const paused = queue.filter((q) => q.status === "paused");
+  const paused = queue.filter(
+    (q) =>
+      q.status === "paused" ||
+      QUEUE_ATTENTION.includes(q.status) ||
+      q.status === "awaiting_verification",
+  );
   const deviceCard = (deviceId) => {
     const items = queue.filter((q) => q.device_id === deviceId);
-    const state = items.some((i) => i.status === "running")
-      ? ["执行中", "ok"]
-      : items.some((i) => i.status === "paused")
-      ? ["队列已暂停", "bad"]
-      : items.every((i) => ["completed", "success"].includes(i.status))
-      ? ["今日已完成", "ok"]
-      : ["排队", ""];
+    const state = queueDeviceStatus(items);
     return h(
       Card,
       {
@@ -9111,25 +9238,23 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
               i.title ? `「${i.title}」` : ""
             }`,
             sub:
-              i.error ||
+              (i.error && operationError(i.error, "zh")) ||
               (i.status === "awaiting_confirmation"
                 ? "已审核 · 到点后需要你确认才执行"
                 : ""),
           },
           pill(
-            i.status === "awaiting_confirmation"
-              ? "到点待你确认"
-              : i.status === "awaiting_verification"
-              ? "已发 · 待人工核验"
-              : i.status === "planned" || i.status === "queued"
-              ? "排队"
-              : statusLabel(i.status),
-            i.status === "running"
-              ? "ok"
-              : ["paused", "awaiting_verification", "unknown"].includes(
-                  i.status,
-                )
+            statusLabel(runStatus(i)),
+            QUEUE_ATTENTION.includes(i.status)
+              ? "bad"
+              : [
+                  "paused",
+                  "awaiting_verification",
+                  "platform_reviewing",
+                ].includes(i.status)
               ? "warn"
+              : i.status === "running" || QUEUE_DONE.includes(i.status)
+              ? "ok"
               : "",
             i.status !== "planned",
           ),
@@ -9149,8 +9274,18 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
               },
               "停止此分段",
             ),
-          i.status === "awaiting_verification" &&
-            h(Button, { onClick: () => go("publish", "runs") }, "查看截图证据"),
+          [
+            "awaiting_verification",
+            "platform_reviewing",
+            "platform_rejected",
+          ].includes(i.status) &&
+            h(
+              Button,
+              { onClick: () => go("content", "runs") },
+              i.status === "platform_reviewing"
+                ? "查看审核状态"
+                : "查看截图证据",
+            ),
           i.source === "schedule" &&
             i.status === "awaiting_confirmation" &&
             h(
@@ -9178,7 +9313,12 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
               },
               i.status === "paused" ? "改期" : "改时间",
             ),
-          ["login_required", "phone_interaction_required"].includes(i.error) &&
+          ([
+            "login_required",
+            "phone_interaction_required",
+            "phone_model_not_ready",
+          ].includes(i.error) ||
+            ["unknown", "interrupted", "blocked"].includes(i.status)) &&
             h(
               Button,
               { danger: true, onClick: () => go("home", "alerts") },
@@ -9204,10 +9344,13 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
           value: queue.filter((q) =>
             ["running", "preparing"].includes(q.status),
           ).length,
-          sub: deviceName(
-            snapshot,
-            queue.find((q) => q.status === "running")?.device_id,
-          ),
+          sub: queue.some((q) => ["running", "preparing"].includes(q.status))
+            ? deviceName(
+                snapshot,
+                queue.find((q) => ["running", "preparing"].includes(q.status))
+                  ?.device_id,
+              )
+            : "",
         },
         {
           label: "排队",
@@ -9215,7 +9358,7 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
           sub: waiting[0] ? `下一项 ${hm(waiting[0].at, zone)}` : "",
         },
         {
-          label: "已暂停",
+          label: "待处理",
           value: paused.length,
           sub: paused[0] ? `${deviceName(snapshot, paused[0].device_id)}` : "",
         },
@@ -9628,7 +9771,15 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
             x.nurture_rate == null ? "—" : `${x.nurture_rate}%`,
             x.publish_total
               ? `${x.publish_ok} / ${x.publish_total}${
-                  x.publish_unknown ? ` · ${x.publish_unknown} 篇结果不明` : ""
+                  (x.publish_pending
+                    ? " · " + x.publish_pending + " 篇待核验"
+                    : "") +
+                  (x.publish_rejected
+                    ? " · " + x.publish_rejected + " 篇未通过"
+                    : "") +
+                  (x.publish_unknown
+                    ? ` · ${x.publish_unknown} 篇结果不明`
+                    : "")
                 }`
               : "—",
             rows(x.notices).length
@@ -9753,23 +9904,60 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
 }
 
 // ---- 冷启动方案 ----
-function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
-  const settings = snapshot.data.member_settings || {};
-  const [stages, setStages] = useState(rows(settings.cold_start));
-  useEffect(
-    () => setStages(rows((snapshot.data.member_settings || {}).cold_start)),
-    [JSON.stringify((snapshot.data.member_settings || {}).cold_start)],
+function ColdStartPanel(props) {
+  const projects = rows(props.snapshot.data.projects);
+  const [projectId, setProjectId] = useState(
+    projects.length === 1 ? projects[0].id : "",
   );
-  const allAccounts = rows(snapshot.data.accounts);
+  const project = projects.find((p) => p.id === projectId);
+  return h(
+    "div",
+    { className: "xhs-stack" },
+    h(Select, {
+      label: "冷启动所属项目",
+      value: project?.id || "",
+      onChange: setProjectId,
+      options: [["", "选择项目"], ...projects.map((p) => [p.id, p.name])],
+    }),
+    project
+      ? h(ProjectColdStart, { ...props, projectId, key: projectId })
+      : h(
+          "div",
+          { className: "xhs-empty" },
+          projects.length ? "选择项目后，勾选要启动的新号。" : "请先创建项目。",
+        ),
+  );
+}
+function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
+  const settings = snapshot.data.member_settings || {};
+  const saved = rows(
+    snapshot.data.cold_start_by_project?.[projectId] ?? settings.cold_start,
+  );
+  const [stages, setStages] = useState(saved);
+  const [selected, setSelected] = useState([]);
+  useEffect(() => setStages(saved), [JSON.stringify(saved)]);
+  const unsaved = JSON.stringify(stages) !== JSON.stringify(saved);
+  const allAccounts = rows(snapshot.data.accounts).filter(
+    (a) => a.project_id === projectId,
+  );
   const fresh = allAccounts.filter((a) => a.entry_mode === "new");
   const status = snapshot.data.cold_start_status || {};
+  const eligible = fresh.filter((a) => a.device_id && !status[a.id]?.graduated);
+  const targets = eligible.filter((a) => selected.includes(a.id));
   const last = snapshot.data.coldstart_observation || {};
   const byAccount = snapshot.data.coldstart_observations_by_account || {};
   const [obsAccountId, setObsAccountId] = useState(
     fresh[0]?.id || allAccounts[0]?.id || "",
   );
-  const activeObs = (obsAccountId && byAccount[obsAccountId]) || last;
-  const [obs, setObs] = useState({ drift: activeObs.drift || "closer", note: "" });
+  const activeObs =
+    (obsAccountId && byAccount[obsAccountId]) ||
+    (!last.account_id && (!last.project_id || last.project_id === projectId)
+      ? last
+      : {});
+  const [obs, setObs] = useState({
+    drift: activeObs.drift || "closer",
+    note: "",
+  });
   const set = (i, key, value) =>
     setStages(stages.map((s, j) => (j === i ? { ...s, [key]: value } : s)));
   const rate = (t) => (t && t[0] ? `${t[2]}% · 上限 ${t[1]}` : "关闭");
@@ -9855,27 +10043,69 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
           Button,
           {
             primary: true,
-            disabled: readOnly,
+            disabled: readOnly || !stages.length,
             onClick: async () => {
-              await send(host, "coldstart.save", { stages });
+              await send(host, "coldstart.save", {
+                project_id: projectId,
+                stages,
+              });
               toast("已保存");
               await refresh();
             },
           },
           "保存为项目默认方案",
         ),
+      ),
+      eligible.length > 0 &&
+        h(
+          "div",
+          { className: "xhs-actions" },
+          ...eligible.map((a) =>
+            h(Check, {
+              key: a.id,
+              label:
+                (a.name || a.id) + (status[a.id] ? "（更新当前阶段）" : ""),
+              disabled: readOnly,
+              checked: selected.includes(a.id),
+              onChange: (checked) =>
+                setSelected((prev) =>
+                  checked ? [...prev, a.id] : prev.filter((id) => id !== a.id),
+                ),
+            }),
+          ),
+        ),
+      h(
+        "div",
+        { className: "xhs-actions" },
         h(
           Button,
           {
-            disabled:
-              readOnly || !fresh.some((a) => !status[a.id] && a.device_id),
+            disabled: readOnly || unsaved || !targets.length,
             onClick: async () => {
-              for (const a of fresh.filter((x) => !status[x.id] && x.device_id))
-                await send(host, "coldstart.apply", { account_id: a.id });
-              await refresh();
+              try {
+                for (const a of targets) {
+                  await send(host, "coldstart.apply", {
+                    project_id: projectId,
+                    account_id: a.id,
+                  });
+                  setSelected((prev) => prev.filter((id) => id !== a.id));
+                }
+                toast("已应用冷启动方案");
+              } finally {
+                await refresh();
+              }
             },
           },
           "应用到所选新号",
+        ),
+        h(
+          "span",
+          { className: "xhs-meta" },
+          unsaved
+            ? "请先保存方案再应用。"
+            : eligible.length
+            ? "已选 " + targets.length + " 个新号"
+            : "当前项目没有可启动的已绑定新号。",
         ),
       ),
     ),
@@ -9897,7 +10127,10 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
                 title: a.name,
                 sub: s
                   ? s.graduated
-                    ? `第 ${s.day} 天 · 已转日常`
+                    ? "第 " +
+                      s.day +
+                      " 天 · 已转日常" +
+                      (a.cold_start_paused ? " · 已暂停" : "")
                     : `第 ${s.day} 天 · ${s.name}${
                         a.cold_start_paused ? " · 已暂停" : ""
                       }`
@@ -9908,13 +10141,14 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
               !s && pill("未受理", "warn", true),
               s && !s.graduated && pill(next(s)),
               s &&
-                !s.graduated &&
+                (!s.graduated || a.cold_start_paused) &&
                 h(
                   Button,
                   {
                     disabled: readOnly,
                     onClick: async () => {
                       await send(host, "coldstart.pause", {
+                        project_id: projectId,
                         account_id: a.id,
                         paused: !a.cold_start_paused,
                       });
@@ -9932,6 +10166,7 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
                     onClick: async () => {
                       await send(host, "coldstart.apply", {
                         account_id: a.id,
+                        project_id: projectId,
                         graduate: true,
                       });
                       await refresh();
@@ -9950,9 +10185,12 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
             h(Select, {
               label: "观察账号",
               value: obsAccountId,
-              onChange: setObsAccountId,
+              onChange: (id) => {
+                setObsAccountId(id);
+                setObs({ drift: byAccount[id]?.drift || "closer", note: "" });
+              },
               options: [
-                ["", "全部/通用"],
+                ["", "本项目通用"],
                 ...allAccounts.map((a) => [a.id, a.name || a.id]),
               ],
             }),
@@ -9985,6 +10223,7 @@ function ColdStartPanel({ snapshot, host, readOnly, refresh }) {
                 onClick: async () => {
                   await send(host, "coldstart.observe", {
                     ...obs,
+                    project_id: projectId,
                     ...(obsAccountId ? { account_id: obsAccountId } : {}),
                   });
                   setObs({ ...obs, note: "" });
@@ -10055,6 +10294,10 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
   const bucket = (i) =>
     ["pending_review", "returned"].includes(i.state)
       ? "pending_review"
+      : ["platform_reviewing", "awaiting_verification"].includes(i.state)
+      ? "submitted"
+      : i.state === "platform_rejected"
+      ? "failed"
       : ["approved", "scheduled", "paused"].includes(i.state)
       ? "approved"
       : i.state;
@@ -10070,7 +10313,9 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
     i.state === "to_make" ||
     i.state === "pending_review" ||
     i.state === "returned" ||
-    i.state === "failed" ||
+    ["failed", "platform_rejected", "awaiting_verification"].includes(
+      i.state,
+    ) ||
     i.checks?.blocking;
   const shown = items.filter(
     (i) => (filter === "all" || bucket(i) === filter) && (!mine || needsMe(i)),
@@ -10117,9 +10362,14 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           ? "制作中"
           : "待制作"
         : REVIEW_LABELS[i.state],
-      i.state === "failed"
+      ["failed", "platform_rejected"].includes(i.state)
         ? "bad"
-        : ["pending_review", "returned"].includes(i.state)
+        : [
+            "pending_review",
+            "returned",
+            "awaiting_verification",
+            "platform_reviewing",
+          ].includes(i.state)
         ? "warn"
         : "",
       ["pending_review", "failed"].includes(i.state),
@@ -10180,6 +10430,9 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           ["to_make", "待制作", count("to_make")],
           ["pending_review", "待审核", count("pending_review")],
           ["approved", "待发布", count("approved")],
+          ...(count("submitted")
+            ? [["submitted", "已提交", count("submitted")]]
+            : []),
           ["published", "已发布", count("published")],
           ["failed", "发布失败", count("failed")],
         ].map(([k, l, n]) =>
@@ -10307,6 +10560,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           h("input", {
             type: "checkbox",
             "aria-label": `选择 ${i.title}`,
+            disabled: readOnly || lockedForPublish(i.state),
             checked: selected.includes(i.id),
             onChange: (e) => toggle(i.id, e.target.checked),
           }),
@@ -10316,14 +10570,19 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                 {
                   className: "xhs-link",
                   style: { fontWeight: 700 },
-                  onClick: () => go("content", "editor", i.id),
+                  onClick: () =>
+                    ["platform_reviewing", "awaiting_verification"].includes(
+                      i.state,
+                    )
+                      ? go("content", "runs")
+                      : go("content", "editor", i.id),
                 },
                 i.title,
               )
             : h("b", null, i.title),
           srcPill(i.source),
           templateName(snapshot, i.template_id),
-          i.type === "draft" && i.state !== "published"
+          i.type === "draft" && !lockedForPublish(i.state)
             ? h(Select, {
                 label: "",
                 style: { marginTop: 0, minWidth: 130 },
@@ -10346,7 +10605,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                 ],
               })
             : accountName(snapshot, i.account_id),
-          i.type === "draft" && i.state !== "published"
+          i.type === "draft" && !lockedForPublish(i.state)
             ? h("input", {
                 className: "xhs-input",
                 type: "datetime-local",
@@ -10737,12 +10996,29 @@ function EditorPanel({
     : draft;
   const account = accounts.find((a) => a.id === form.account_id);
   const set = (patch) => setForm({ ...form, ...patch });
-  const save = async (meta = true) => {
+  // The server forks protected drafts atomically, even if submission started after opening.
+  const writeDraft = async (command, fields) => {
     const id = draft.id || crypto.randomUUID();
-    const projectId = account?.project_id || form.project_id;
-    let result = await send(host, "draft.save", {
+    const revisionId = draft.id
+      ? crypto.randomUUID().replaceAll("-", "")
+      : undefined;
+    const result = await send(host, command, {
       id,
       version: draft.version,
+      revision_id: revisionId,
+      ...fields,
+    });
+    const returned = rows(result.data?.drafts);
+    const saved =
+      returned.find(
+        (d) => revisionId && d.id === revisionId && d.revision_of === id,
+      ) || returned.find((d) => d.id === id);
+    if (!saved) throw new Error("草稿保存结果不完整，请刷新后检查。");
+    return saved;
+  };
+  const save = async (meta = true) => {
+    const projectId = account?.project_id || form.project_id;
+    let saved = await writeDraft("draft.save", {
       project_id: projectId,
       account_id: form.account_id,
       title: form.title,
@@ -10750,16 +11026,19 @@ function EditorPanel({
       hashtags: form.hashtags.split(/[\s,，#]+/).filter(Boolean),
       images,
     });
-    let saved = rows(result.data?.drafts).find((d) => d.id === id);
-    if (!saved) throw new Error("草稿保存结果不完整，请刷新后检查。");
+    const id = saved.id;
+    if (draft.id && draft.id !== id) open(saved);
     if (
       meta &&
       (form.nature !== (saved.nature || "") ||
         form.template_id !== (saved.template_id || ""))
     ) {
-      result = await send(host, "content.meta", {
+      const result = await send(host, "content.meta", {
         id,
-        meta: { nature: form.nature, template_id: form.template_id },
+        meta: {
+          ...(form.nature ? { nature: form.nature } : {}),
+          template_id: form.template_id,
+        },
       });
       saved = rows(result.data?.drafts).find((d) => d.id === id) || saved;
     }
@@ -10768,17 +11047,14 @@ function EditorPanel({
     return saved;
   };
   const generate = async () => {
-    const id = draft.id || crypto.randomUUID();
-    const result = await send(host, "content.generate", {
-      id,
-      ...(draft.version ? { version: draft.version } : {}),
+    const generated = await writeDraft("content.generate", {
       project_id: account?.project_id || form.project_id,
       account_id: form.account_id,
       theme: theme.trim() || form.title.trim(),
       ...(modelRef ? { model_ref: modelRef } : {}),
     });
-    const generated = rows(result.data?.drafts).find((d) => d.id === id);
-    if (!generated) throw new Error("文案生成结果不完整，请刷新后检查。");
+    if (draft.id && generated.id !== draft.id)
+      toast("已另存为待审核修订稿，原稿保持不变。");
     const kept = images;
     open(generated);
     setImages(kept);
@@ -10841,7 +11117,9 @@ function EditorPanel({
         ? `人物：${["age", "gender", "region", "occupation"]
             .map((k) => account.persona?.[k])
             .filter(Boolean)
-            .join("、")}${roleKind === "authorized" ? "的实景形象。" : "的虚拟形象。"}`
+            .join("、")}${
+            roleKind === "authorized" ? "的实景形象。" : "的虚拟形象。"
+          }`
         : "";
     const prompt = [
       ai.prompt.trim(),
@@ -10926,6 +11204,17 @@ function EditorPanel({
         h(
           Card,
           { title: "编辑内容" },
+          [
+            "platform_reviewing",
+            "platform_rejected",
+            "awaiting_verification",
+            "published",
+          ].includes(current?.review_status) &&
+            h(
+              "p",
+              { className: "xhs-meta" },
+              "保存或生成将创建待审核修订稿，保留原稿和发布记录。",
+            ),
           h(
             "div",
             { className: "xhs-2" },
@@ -11407,8 +11696,12 @@ function EditorPanel({
               {
                 disabled: readOnly || !form.title || !form.content,
                 onClick: async () => {
-                  await save();
-                  toast("已保存");
+                  const saved = await save();
+                  toast(
+                    draft.id && draft.id !== saved.id
+                      ? "已另存为待审核修订稿，原稿保持不变。"
+                      : "已保存",
+                  );
                 },
               },
               "保存草稿",
@@ -11684,9 +11977,52 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
   const [filters, setFilters] = useState({ kind: "", owner: "", origin: "" });
   const [consentId, setConsentId] = useState("");
   const current = materials.find((m) => m.id === currentId);
+  const [failure, setFailure] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const original = current?.attachment;
+  const organizeError =
+    failure?.id === currentId
+      ? failure.message
+      : current?.organize_error && operationError(current.organize_error, "zh");
+  const organize = async (id) => {
+    try {
+      await send(host, "material.organize", { id });
+      setFailure(null);
+      return true;
+    } catch (error) {
+      const message = operationError(
+        error?.apiError?.details?.reason || error,
+        "zh",
+      );
+      setFailure({ id, message });
+      toast("素材已保存，AI 整理失败。" + message);
+      return false;
+    }
+  };
+  const downloadOriginal = async () => {
+    const blob = await host.requestBlob(
+      "/plugin-apps/xhs-ops/assets/" + encodeURIComponent(original.asset_id),
+    );
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = current.file_name || "attachment.bin";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  const readOriginal = (f) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("原件读取失败，请重新选择。"));
+      reader.onload = () => resolve(String(reader.result).split(",")[1]);
+      reader.readAsDataURL(f);
+    });
   const saveNew = async (thenGenerate) => {
+    if (Array.from(textValue).length > 4000)
+      throw new Error(
+        "正文超过 4000 字，请缩短正文或将全文保存为 TXT 文件上传。",
+      );
     const id = crypto.randomUUID();
-    await send(host, "material.save", {
+    const saved = await send(host, "material.save", {
       id,
       version: null,
       kind:
@@ -11704,13 +12040,17 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
       images,
       file_name: file?.name || "",
       file_size: file?.size || 0,
+      file_base64: file ? await readOriginal(file) : undefined,
     });
     setTextValue("");
     setImages([]);
     setFile(null);
     setCurrentId(id);
-    if (textValue.trim())
-      await send(host, "material.organize", { id }).catch(() => undefined);
+    const item = rows(saved?.data?.materials).find((m) => m.id === id);
+    if ((item?.text || textValue).trim() && !(await organize(id))) {
+      await refresh();
+      return;
+    }
     if (thenGenerate) {
       await send(host, "task.add", {
         title: (textValue || file?.name || "素材选题").slice(0, 40),
@@ -11723,19 +12063,38 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
       go("content", "plan");
       return;
     }
-    toast("已保存");
+    toast(
+      item?.attachment?.truncated
+        ? "已保存完整原件，正文仅提取前 4000 字。"
+        : "素材已保存",
+    );
     await refresh();
   };
-  const pickFile = (accept, onFile) =>
+  const submit = async (thenGenerate) => {
+    setBusy(true);
+    try {
+      await saveNew(thenGenerate);
+    } catch (error) {
+      if (error?.apiError?.details?.reason === "invalid_attachment")
+        throw new Error("原件无效，请检查文件名、文件格式和内容后重新上传。");
+      throw error;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pickFile = (accept) =>
     h("input", {
       type: "file",
       accept,
       style: { display: "none" },
-      disabled: readOnly,
-      onChange: async (e) => {
+      disabled: readOnly || busy,
+      onChange: (e) => {
         const f = e.target.files[0];
         e.target.value = "";
-        if (f) await onFile(f);
+        if (!f) return;
+        if (!f.size || f.size > 10 * 1024 * 1024)
+          return toast("请选择非空且不超过 10 MiB 的文件。");
+        setFile(f);
       },
     });
   const update = async (m, patch) => {
@@ -11752,6 +12111,7 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
       images: rows(m.images),
       file_name: m.file_name || "",
       file_size: m.file_size || 0,
+      project_id: m.project_id || "",
       confirmed: !!m.confirmed,
       ...patch,
     });
@@ -11794,12 +12154,12 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
           Card,
           {
             title: "添加素材",
-            tip: "文字、图片、语音、文件都可以。不用马上做成笔记，系统会先整理保存，之后做内容计划时自动匹配。",
+            tip: "文件和语音限 10 MiB，完整保存原件。AI 只整理正文，未解析的文件可手动填写说明。",
           },
           h("textarea", {
             className: "xhs-textarea",
             value: textValue,
-            disabled: readOnly,
+            disabled: readOnly || busy,
             "aria-label": "素材内容",
             placeholder:
               "例如：小王周末去了天坛，下午阳光很好，想分享一下秋天的景色，但是没有拍照。",
@@ -11812,9 +12172,20 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
               [
                 images.length ? `图片 ${images.length} 张` : "",
                 file ? `文件 ${file.name}` : "",
+                file && /\.(txt|md|csv)$/i.test(file.name)
+                  ? "完整保存原件。正文留空时自动提取 UTF-8 文本，最多 4000 字。"
+                  : file
+                  ? "仅保存原件，未解析内容。"
+                  : "",
               ]
                 .filter(Boolean)
                 .join(" · "),
+              file &&
+                h(
+                  Button,
+                  { disabled: busy, onClick: () => setFile(null) },
+                  "移除文件",
+                ),
             ),
           h(
             "div",
@@ -11829,7 +12200,7 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
                 accept: "image/png,image/jpeg,image/webp",
                 multiple: true,
                 style: { display: "none" },
-                disabled: readOnly,
+                disabled: readOnly || busy,
                 onChange: async (e) => {
                   const added = await readImageFiles([...e.target.files]);
                   e.target.value = "";
@@ -11842,28 +12213,24 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
               { className: "xhs-btn" },
               ic("上传语音"),
               "上传语音",
-              pickFile("audio/*", async (f) =>
-                setFile({ name: f.name, size: f.size }),
-              ),
+              pickFile(".wav,.mp3,.m4a,.aac,.ogg,.opus,.flac,.webm"),
             ),
             h(
               "label",
               { className: "xhs-btn" },
               ic("上传文件"),
               "上传文件",
-              pickFile(".txt,.md,.csv,.xlsx,.docx,.pdf", async (f) => {
-                setFile({ name: f.name, size: f.size });
-                if (/\.(txt|md|csv)$/i.test(f.name))
-                  setTextValue((await f.text()).slice(0, 4000));
-              }),
+              pickFile(".txt,.md,.csv,.xlsx,.docx,.pdf"),
             ),
             h(
               Button,
               {
                 primary: true,
                 disabled:
-                  readOnly || (!textValue.trim() && !images.length && !file),
-                onClick: () => saveNew(false),
+                  readOnly ||
+                  busy ||
+                  (!textValue.trim() && !images.length && !file),
+                onClick: () => submit(false),
               },
               "保存素材",
             ),
@@ -11871,8 +12238,10 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
               Button,
               {
                 disabled:
-                  readOnly || (!textValue.trim() && !images.length && !file),
-                onClick: () => saveNew(true),
+                  readOnly ||
+                  busy ||
+                  (!textValue.trim() && !images.length && !file),
+                onClick: () => submit(true),
               },
               "立即用它生成内容",
             ),
@@ -11940,6 +12309,29 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
         { title: "系统整理结果" },
         current
           ? [
+              organizeError &&
+                h(
+                  "div",
+                  { key: "error", role: "alert" },
+                  "素材已保存，AI 整理失败。" + organizeError,
+                ),
+              current.file_name &&
+                h(
+                  "div",
+                  { key: "original", className: "xhs-stack" },
+                  current.file_name + "（" + current.file_size + " 字节）",
+                  !original
+                    ? "历史记录仅有文件信息，无可下载原件。"
+                    : original.parse_status !== "parsed"
+                    ? "原件已保存，内容未解析。"
+                    : original.truncated
+                    ? "原文共 " +
+                      original.text_length +
+                      " 字，提取时已截断至 4000 字，完整内容请下载原件。"
+                    : "已解析文本，共 " + original.text_length + " 字。",
+                  original &&
+                    h(Button, { onClick: downloadOriginal }, "下载原件"),
+                ),
               h(Table, {
                 key: "t",
                 head: ["项目", "内容"],
@@ -12034,18 +12426,17 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
                   "AI 补图",
                 ),
                 !a &&
+                  current.text?.trim() &&
                   h(
                     Button,
                     {
-                      disabled: readOnly,
+                      disabled: readOnly || busy,
                       onClick: async () => {
-                        await send(host, "material.organize", {
-                          id: current.id,
-                        });
+                        if (await organize(current.id)) toast("AI 整理完成");
                         await refresh();
                       },
                     },
-                    "重新整理",
+                    organizeError ? "重试整理" : "重新整理",
                   ),
               ),
             ]
@@ -12693,10 +13084,114 @@ const BIZ_FIELDS = {
   project: ["核心卖点", "价格", "适用条件", "注意事项"],
   person: ["身份", "可公开信息", "资质", "授权"],
 };
+function parseBizCsv(text, filename) {
+  const input = text.replace(/^\uFEFF/, "");
+  const separator = input.split(/[\r\n]/, 1)[0].includes("\t") ? "\t" : ",";
+  const records = [];
+  let header,
+    row = [],
+    cell = "",
+    quoted = false,
+    closed = false;
+  const finishRow = () => {
+    const cells = row;
+    row = [];
+    if (cells.length === 1 && !cells[0].trim()) return;
+    if (!header) {
+      header = cells.map((s) => s.trim());
+      const allowed = ["项目", ...BIZ_FIELDS.project, "资料来源"];
+      if (
+        !header.includes("项目") ||
+        new Set(header).size !== header.length ||
+        header.some((key) => !allowed.includes(key))
+      )
+        throw new Error(
+          "表头需包含项目，列名不可重复，可用列为" + allowed.join("、"),
+        );
+      return;
+    }
+    const index = records.length + 2;
+    if (cells.length !== header.length)
+      throw new Error("第" + index + "行列数与表头不一致");
+    const record = Object.fromEntries(header.map((key, i) => [key, cells[i]]));
+    const name = record["项目"].trim();
+    const source = record["资料来源"] || filename;
+    if (
+      !name ||
+      [...name].length > 80 ||
+      [...source].length > 120 ||
+      cells.some((s) => [...s].length > 2000)
+    )
+      throw new Error("第" + index + "行项目名为空或字段过长");
+    if (records.length >= 50) throw new Error("一次最多导入 50 条资料");
+    records.push({
+      kind: "project",
+      name,
+      source,
+      fields: Object.fromEntries(
+        BIZ_FIELDS.project.map((f) => [f, record[f] || ""]),
+      ),
+    });
+  };
+  // Delimiters and line breaks are literal inside a quoted CSV field.
+  for (let i = 0; i <= input.length; i++) {
+    const ch = input[i] ?? "\n";
+    if (quoted) {
+      if (ch !== '"') cell += ch;
+      else if (input[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else {
+        quoted = false;
+        closed = true;
+      }
+    } else if (ch === separator || ch === "\r" || ch === "\n") {
+      row.push(closed ? cell : cell.trim());
+      cell = "";
+      closed = false;
+      if (ch !== separator) {
+        finishRow();
+        if (ch === "\r" && input[i + 1] === "\n") i++;
+      }
+    } else if (ch === '"' && !cell && !closed) quoted = true;
+    else if (closed || ch === '"') throw new Error("CSV 引号格式错误");
+    else cell += ch;
+  }
+  if (quoted) throw new Error("CSV 引号未闭合");
+  if (!records.length) throw new Error("没有可导入的项目资料");
+  return records;
+}
 function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
   const docs = rows(snapshot.data.biz_docs);
+  const projects = rows(snapshot.data.projects);
+  const defaultScope = projects.length === 1 ? projects[0].id : "";
+  const scopeOf = (d) =>
+    d.project_id || (d.shared === true ? "__shared__" : "");
+  const scopeOptions = [
+    ["", "请选择归属项目"],
+    ...projects.map((p) => [p.id, p.name || p.id]),
+    ["__shared__", "公共资料（所有项目可用）"],
+  ];
+  const scopeLabel = (d) =>
+    scopeOf(d)
+      ? scopeOptions.find(([id]) => id === scopeOf(d))?.[1] || d.project_id
+      : "未指定项目";
+  const scopeSelect = (value, onChange, disabled = false) =>
+    h(Select, {
+      label: "归属项目",
+      options: scopeOptions,
+      value,
+      onChange,
+      disabled: readOnly || disabled,
+    });
+  const scopePayload = (scope) => ({
+    project_id: scope === "__shared__" ? "" : scope,
+    shared: scope === "__shared__",
+  });
   const [kind, setKind] = useState("org");
   const blank = (k, from) => ({
+    scope: (from && scopeOf(from)) || defaultScope,
+    locked: !!from?.project_id,
     id: from?.id || "",
     version: from?.version ?? null,
     kind: k,
@@ -12707,14 +13202,19 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
     },
     source: from?.source || "",
   });
-  const org = docs.find((d) => d.kind === "org");
+  const orgs = docs.filter((d) => d.kind === "org");
+  const [orgId, setOrgId] = useState(orgs.length === 1 ? orgs[0].id : "");
+  const org = orgs.find((d) => d.id === orgId);
   const [orgForm, setOrgForm] = useState(blank("org", org));
-  useEffect(() => setOrgForm(blank("org", org)), [org?.version]);
+  useEffect(() => {
+    setOrgForm(blank("org", org));
+  }, [org?.id, org?.version]);
   const [form, setForm] = useState(null);
   const save = async (f) => {
     await send(host, "bizdoc.save", {
       id: f.id || "",
       version: f.version ?? null,
+      ...scopePayload(f.scope),
       kind: f.kind,
       name: f.name,
       fields: f.fields,
@@ -12723,30 +13223,43 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
     toast("已保存");
     await refresh();
   };
+  const [preview, setPreview] = useState(null);
+  const [importing, setImporting] = useState(false);
   const importFile = async (file) => {
-    const lines = (await file.text()).split(/\r?\n/).filter((l) => l.trim());
-    const head = lines[0]
-      .split(/[,\t]/)
-      .map((c) => c.trim().replace(/^"|"$/g, ""));
-    for (const line of lines.slice(1, 51)) {
-      const cells = line
-        .split(/[,\t]/)
-        .map((c) => c.trim().replace(/^"|"$/g, ""));
-      const record = Object.fromEntries(
-        head.map((k, i) => [k, cells[i] || ""]),
+    const records = parseBizCsv(await file.text(), file.name);
+    setPreview({ records, scope: defaultScope });
+  };
+  const confirmImport = async () => {
+    setImporting(true);
+    let saved = 0;
+    try {
+      for (const record of preview.records) {
+        await send(host, "bizdoc.save", {
+          ...record,
+          ...scopePayload(preview.scope),
+        });
+        saved++;
+      }
+      toast("已导入 " + saved + " 条项目资料");
+    } finally {
+      setImporting(false);
+      setPreview(
+        saved === preview.records.length
+          ? null
+          : {
+              ...preview,
+              records: preview.records.slice(saved),
+            },
       );
-      if (!record["项目"]) continue;
-      await send(host, "bizdoc.save", {
-        id: "",
-        version: null,
-        kind: "project",
-        name: record["项目"],
-        fields: Object.fromEntries(
-          BIZ_FIELDS.project.map((f) => [f, record[f] || ""]),
-        ),
-        source: record["资料来源"] || file.name,
-      });
+      if (saved) await refresh();
     }
+  };
+  const remove = async (d) => {
+    await send(host, "bizdoc.delete", {
+      id: d.id,
+      version: d.version,
+      ...scopePayload(scopeOf(d)),
+    });
     await refresh();
   };
   const orgField = (f, multiline) =>
@@ -12789,6 +13302,23 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
         ),
       ),
     ),
+    kind === "org" &&
+      orgs.length > 0 &&
+      h(Select, {
+        label: "机构资料",
+        value: orgId,
+        options: [
+          ["", "新建机构资料"],
+          ...orgs.map((d) => [d.id, d.name + " · " + scopeLabel(d)]),
+        ],
+        onChange: setOrgId,
+      }),
+    kind === "org" &&
+      scopeSelect(
+        orgForm.scope,
+        (scope) => setOrgForm({ ...orgForm, scope }),
+        orgForm.locked,
+      ),
     kind === "org" && [
       h(
         "div",
@@ -12855,8 +13385,12 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
           Button,
           {
             primary: true,
-            disabled: readOnly || !orgForm.name.trim(),
-            onClick: () => save(orgForm),
+            disabled: readOnly || !orgForm.scope || !orgForm.name.trim(),
+            onClick: async () => {
+              const id = orgForm.id || crypto.randomUUID();
+              await save({ ...orgForm, id });
+              setOrgId(id);
+            },
           },
           "保存",
         ),
@@ -12865,9 +13399,10 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
     kind === "project" && [
       h(Table, {
         key: "t",
-        head: ["项目", ...BIZ_FIELDS.project, "资料来源", ""],
+        head: ["项目", "归属项目", ...BIZ_FIELDS.project, "资料来源", ""],
         body: list.map((d) => [
           d.name,
+          scopeLabel(d),
           ...BIZ_FIELDS.project.map((f) => (d.fields || {})[f] || "—"),
           d.source || "—",
           h(
@@ -12886,10 +13421,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
               {
                 danger: true,
                 disabled: readOnly,
-                onClick: async () => {
-                  await send(host, "bizdoc.delete", { id: d.id });
-                  await refresh();
-                },
+                onClick: () => remove(d),
               },
               "删除",
             ),
@@ -12935,9 +13467,10 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
     kind === "person" && [
       h(Table, {
         key: "t",
-        head: ["姓名", "身份", "可公开信息", "资质", "授权", ""],
+        head: ["姓名", "归属项目", "身份", "可公开信息", "资质", "授权", ""],
         body: list.map((d) => [
           d.name,
+          scopeLabel(d),
           (d.fields || {})["身份"] || "—",
           (d.fields || {})["可公开信息"] || "—",
           (d.fields || {})["资质"] || "—",
@@ -12958,10 +13491,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
               {
                 danger: true,
                 disabled: readOnly,
-                onClick: async () => {
-                  await send(host, "bizdoc.delete", { id: d.id });
-                  await refresh();
-                },
+                onClick: () => remove(d),
               },
               "删除",
             ),
@@ -12988,6 +13518,53 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
         ),
       ),
     ],
+    preview &&
+      h(
+        Dialog,
+        {
+          title: "导入预览",
+          desc: "请核对全部字段，以下资料将导入同一归属项目。",
+          onClose: () => !importing && setPreview(null),
+          footer: [
+            h(
+              Button,
+              {
+                key: "cancel",
+                disabled: importing,
+                onClick: () => setPreview(null),
+              },
+              "取消",
+            ),
+            h(
+              Button,
+              {
+                key: "import",
+                primary: true,
+                disabled: readOnly || importing || !preview.scope,
+                onClick: confirmImport,
+              },
+              "确认导入",
+            ),
+          ],
+        },
+        scopeSelect(
+          preview.scope,
+          (scope) => setPreview({ ...preview, scope }),
+          importing,
+        ),
+        h(
+          "div",
+          { style: { overflowX: "auto" } },
+          h(Table, {
+            head: ["项目", ...BIZ_FIELDS.project, "资料来源"],
+            body: preview.records.map((r) => [
+              r.name,
+              ...BIZ_FIELDS.project.map((f) => r.fields[f]),
+              r.source,
+            ]),
+          }),
+        ),
+      ),
     form &&
       h(
         Dialog,
@@ -13005,7 +13582,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
               {
                 key: "ok",
                 primary: true,
-                disabled: !form.name.trim(),
+                disabled: readOnly || !form.scope || !form.name.trim(),
                 onClick: async () => {
                   await save(form);
                   setForm(null);
@@ -13015,6 +13592,11 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
             ),
           ],
         },
+        scopeSelect(
+          form.scope,
+          (scope) => setForm({ ...form, scope }),
+          form.locked,
+        ),
         h(Field, {
           label: form.kind === "project" ? "项目" : "姓名",
           value: form.name,
@@ -13239,7 +13821,8 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
                     {
                       key: d.id,
                       className: `xhs-chip nat-${d.nature || "none"}`,
-                      draggable: !readOnly && d.review_status !== "published",
+                      draggable:
+                        !readOnly && !lockedForPublish(d.review_status),
                       onDragStart: () => setDrag(d),
                       onClick: () => go("content", "editor", d.id),
                       title: d.title,
@@ -17379,7 +17962,7 @@ function AuditChatCard({ snapshot, account, host, readOnly, refresh }) {
     ? "需要你确认"
     : running
     ? "盘点中"
-    : operationLabel(run?.status || "pending");
+    : operationLabel(runStatus(run) || "pending");
   return h(
     ChatCard,
     {
@@ -17521,7 +18104,39 @@ function XhsChatCard({ host, data }) {
     await refresh();
   };
   let card = null;
-  if (kind === "profile") {
+  if (kind === "brief") {
+    const lines = rows(data.lines).filter((item) =>
+      hasFeature(snapshot.license, item.feature),
+    );
+    if (lines.length)
+      card = h(
+        ChatCard,
+        {
+          title: "小红书运营简报",
+          state: "只读",
+          tone: "ok",
+          tab: "overview",
+          note: "生成时的记录，缺失指标不计入均值",
+          foot: [
+            hasFeature(snapshot.license, "xhs.analytics") &&
+              h(
+                Button,
+                { key: "stats", onClick: () => openWorkbench("performance") },
+                "内容表现",
+              ),
+            h(
+              Button,
+              { key: "home", onClick: () => openWorkbench("overview") },
+              "查看最新待办",
+            ),
+          ],
+        },
+        kv([
+          ["统计范围", data.scope],
+          ...lines.map((item) => [item.label, item.value]),
+        ]),
+      );
+  } else if (kind === "profile") {
     const project = rows(d.projects).find((p) => p.id === data.project_id);
     const profile = project?.profile;
     if (project && profile && typeof profile === "object")
@@ -17720,9 +18335,12 @@ function XhsChatCard({ host, data }) {
               {
                 key: "n",
                 disabled:
-                  readOnly || !tasks.some((t) => t.status === "to_make"),
+                  readOnly ||
+                  !tasks.some((t) => t.status === "to_make" && !t.draft_id),
                 onClick: async () => {
-                  for (const t of tasks.filter((x) => x.status === "to_make"))
+                  for (const t of tasks.filter(
+                    (x) => x.status === "to_make" && !x.draft_id,
+                  ))
                     await send(host, "task.dismiss", { id: t.id });
                   await refresh();
                 },
@@ -18403,6 +19021,7 @@ export function setup(host) {
   host.registerRenderer({
     id: "xhs_card",
     tools: [
+      "xhs_operations_brief",
       "xhs_generate_profile",
       "xhs_generate_personas",
       "xhs_prepare_content",

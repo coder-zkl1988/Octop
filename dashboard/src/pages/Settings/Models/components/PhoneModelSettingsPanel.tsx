@@ -46,7 +46,11 @@ export function PhoneModelSettingsPanel() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+    if (isAdmin) return;
+    // A cloud grant can arrive after the panel first mounts.
+    const timer = window.setInterval(() => void load(), 15_000);
+    return () => window.clearInterval(timer);
+  }, [isAdmin, load]);
 
   const save = async () => {
     if (!choice) return;
@@ -70,26 +74,33 @@ export function PhoneModelSettingsPanel() {
     );
   }
 
-  const options = (settings?.candidates ?? []).map((c) => ({
-    value: candidateValue(c.provider, c.model),
-    label: (
-      <span className={styles.option}>
-        <span>
-          {c.provider} / {c.model}
+  const options = (settings?.candidates ?? [])
+    .filter((c) => c.vision)
+    .map((c) => ({
+      value: candidateValue(c.provider, c.model),
+      label: (
+        <span className={styles.option}>
+          <span>
+            {c.provider} / {c.model}
+          </span>
+          {c.vision ? (
+            <Tag color="blue" bordered={false}>
+              {t("companionPhone.vision", "视觉")}
+            </Tag>
+          ) : null}
         </span>
-        {c.vision ? (
-          <Tag color="blue" bordered={false}>
-            {t("companionPhone.vision", "视觉")}
-          </Tag>
-        ) : null}
-      </span>
-    ),
-  }));
+      ),
+    }));
 
   return (
     <section className={styles.card}>
       <div className={styles.title}>
         <span>{t("companionPhone.modelTitle", "手机端视觉模型")}</span>
+        {settings?.automatic && (
+          <Tag color="blue" bordered={false}>
+            {t("companionPhone.modelAutomatic")}
+          </Tag>
+        )}
         {settings?.ready ? (
           <Tag color="success" bordered={false}>
             {t("companionPhone.modelReady", "已就绪")}

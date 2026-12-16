@@ -471,7 +471,7 @@ def _model_row(raw: dict[str, Any], *, allowed: bool = True) -> dict[str, Any]:
 
 async def _snapshot(server: Any, user_id: int) -> dict[str, Any]:
     me, policy_raw, resources, device_key, usage = await _load_snapshot_inputs(server, user_id)
-    enterprise_gateway.schedule_sync(server, user_id)
+    enterprise_gateway.schedule_sync(server, user_id, policy=policy_raw)
     enterprise_permissions = enterprise_policy_permissions(policy_raw)
     record_memory_sharing_policy(server, user_id, policy_raw)
     local_user = server.user_manager.get_by_id(user_id) if server.user_manager is not None else None

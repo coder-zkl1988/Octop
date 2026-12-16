@@ -315,7 +315,7 @@ async def test_run_verify_marks_published_draft_and_batch_precheck_enforces_appr
         },
     )
     await ctx.drain()
-    assert ctx.doc["drafts"][0].get("review_status") == "approved"
+    assert ctx.doc["drafts"][0].get("review_status") == "awaiting_verification"
     await verify(ctx, 0)
     assert ctx.doc["drafts"][0]["review_status"] == "published"
     assert ctx.doc["drafts"][0]["post_id"] == "post1"

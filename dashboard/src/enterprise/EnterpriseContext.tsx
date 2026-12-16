@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocation } from "react-router-dom";
+import { getAuthToken } from "../api/request";
 import { enterpriseApi } from "./api/core";
 import {
   DEFAULT_SIMULATION,
@@ -256,7 +257,8 @@ export function EnterpriseProvider({ children }: { children: ReactNode }) {
   // desktop is open so an administrator's role or module change reaches the
   // sidebar and route guards without requiring a logout or app restart.
   useEffect(() => {
-    if (!snapshot) return;
+    // One failed snapshot must not permanently stop model and policy sync.
+    if (!hasSnapshot && !getAuthToken()) return;
     const timer = window.setInterval(() => void refresh(), 15_000);
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
@@ -264,7 +266,7 @@ export function EnterpriseProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [snapshot, refresh]);
+  }, [hasSnapshot, refresh]);
 
   const value = useMemo<EnterpriseContextValue>(() => {
     const syncState = snapshot?.sync.state ?? simulation.sync;

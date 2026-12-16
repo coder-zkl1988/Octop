@@ -9510,6 +9510,7 @@
     "emptyResult": "模型未返回结果"
   },
   "companionPhone": {
+    "modelAutomatic": "企业自动下发",
     "pairedNext": "{{model}} 已配对，可用下一台手机扫描新码。",
     "pairFailed": "生成配对二维码失败",
     "stopped": "已停止任务",

@@ -1011,7 +1011,7 @@ def test_build_harness_config_mounts_phone_tools_for_mobile_owners(
         username="phone-owner", role="user", permissions=permissions
     )
     manager.set_companion_hub(
-        CompanionHub(PairingStore(manager._repos.settings_repo), lambda _b, _k: None)
+        CompanionHub(PairingStore(manager._repos.settings_repo), lambda _b, _k, _user_id: None)
     )
     row = replace(_row(agent_id="AGT001"), user_id=owner_id)
 

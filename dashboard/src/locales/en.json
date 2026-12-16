@@ -9510,6 +9510,7 @@
     "emptyResult": "The model returned an empty result"
   },
   "companionPhone": {
+    "modelAutomatic": "Managed by your organization",
     "pairedNext": "{{model}} is paired. Scan the new code with the next phone.",
     "pairFailed": "Could not create a pairing code",
     "stopped": "Task stopped",

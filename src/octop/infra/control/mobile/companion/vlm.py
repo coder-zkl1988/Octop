@@ -20,6 +20,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from octop.infra import enterprise_gateway
 from octop.infra.agents.providers import KIND_TO_PROTOCOL
 from octop.infra.agents.providers.model_flags import is_chat_eligible_model, is_vision_model
 
@@ -57,6 +58,7 @@ class VlmSettings:
     provider: str = ""
     model: str = ""
     max_tokens: int | None = None
+    automatic: bool = False
 
     @property
     def configured(self) -> bool:
@@ -115,46 +117,73 @@ def _openai_compatible(row: Any) -> bool:
     )
 
 
-def list_candidates(providers: ProviderLookup) -> list[VlmCandidate]:
-    """Models the phone can use: enabled OpenAI-protocol providers, vision first."""
-    out: list[VlmCandidate] = []
-    for row in providers.list_all():
-        if not _openai_compatible(row):
-            continue
-        for model in row.get_models():
-            if not is_chat_eligible_model(
-                model,
-                provider_name=getattr(row, "name", None),
-                provider_api_key=getattr(row, "api_key", None),
-            ):
-                continue
-            model_id = str(model.get("id") or "").strip()
-            if model_id:
-                out.append(VlmCandidate(row.name, model_id, is_vision_model(model)))
+def _candidates(row: Any, user_id: int | None) -> list[VlmCandidate]:
+    if not _openai_compatible(row) or not enterprise_gateway.phone_allowed(row, user_id):
+        return []
+    return [
+        VlmCandidate(row.name, str(model["id"]).strip(), is_vision_model(model))
+        for model in row.get_models()
+        if is_chat_eligible_model(
+            model,
+            provider_name=row.name,
+            provider_api_key=row.api_key,
+        )
+    ]
+
+
+def list_candidates(
+    providers: ProviderLookup,
+    *,
+    user_id: int | None = None,
+) -> list[VlmCandidate]:
+    """Only the managed provider's owner may see its cloud aliases."""
+    out = [candidate for row in providers.list_all() for candidate in _candidates(row, user_id)]
     out.sort(key=lambda c: (not c.vision, c.provider, c.model))
     return out
 
 
-def resolve_target(settings: SettingsStore, providers: ProviderLookup) -> VlmTarget | None:
+def resolve_selection(
+    settings: SettingsStore,
+    providers: ProviderLookup,
+    *,
+    user_id: int | None = None,
+) -> tuple[VlmSettings, VlmTarget | None]:
+    """Respect the administrator choice and derive the cloud default without saving it."""
     chosen = load_settings(settings)
-    if not chosen.configured:
-        return None
-    row = providers.get_by_name(chosen.provider)
-    if not _openai_compatible(row):
-        return None
-    if not any(
-        candidate.provider == chosen.provider
-        and candidate.model == chosen.model
-        and candidate.vision
-        for candidate in list_candidates(providers)
-    ):
-        return None
-    return VlmTarget(
+    row = (
+        providers.get_by_name(chosen.provider)
+        if chosen.configured
+        else enterprise_gateway.managed_row(providers)
+    )
+    if row is None:
+        return chosen, None
+    if not enterprise_gateway.phone_allowed(row, user_id):
+        return VlmSettings(), None
+    vision = [c.model for c in _candidates(row, user_id) if c.vision]
+    if chosen.model not in vision:
+        if (
+            not vision
+            or row.name != enterprise_gateway.PROVIDER_NAME
+            or enterprise_gateway.managed_row(providers) is None
+        ):
+            return chosen, None
+        # Grant order puts the tenant default before other chat models.
+        chosen = VlmSettings(provider=row.name, model=vision[0], automatic=True)
+    return chosen, VlmTarget(
         base_url=str(row.base_url).rstrip("/"),
         api_key=str(row.api_key),
         model=chosen.model,
         max_tokens=chosen.max_tokens,
     )
+
+
+def resolve_target(
+    settings: SettingsStore,
+    providers: ProviderLookup,
+    *,
+    user_id: int | None = None,
+) -> VlmTarget | None:
+    return resolve_selection(settings, providers, user_id=user_id)[1]
 
 
 def phone_vlm_payload(

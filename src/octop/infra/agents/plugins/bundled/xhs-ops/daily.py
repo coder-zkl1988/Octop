@@ -275,7 +275,8 @@ async def command(ctx: Any, domain: Any, name: str, payload: dict[str, Any]) -> 
                 (
                     o
                     for o in reversed(state.get("coldstart_observations") or [])
-                    if not o.get("account_id") or o.get("account_id") == account["id"]
+                    if (not o.get("account_id") or o["account_id"] == account["id"])
+                    and (not o.get("project_id") or o["project_id"] == account["project_id"])
                 ),
                 None,
             )

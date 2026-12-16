@@ -647,6 +647,41 @@ describe("小红薯运营 workbench", () => {
     });
   });
 
+  it("shows the read-only operations brief within current entitlements", async () => {
+    const { Card, host, posts } = fixture(["xhs.content"]);
+    render(
+      <Card
+        pluginId="xhs-ops"
+        toolName="xhs_operations_brief"
+        status="done"
+        args={{}}
+        data={{
+          kind: "brief",
+          scope: "指定账号",
+          lines: [
+            {
+              feature: "xhs.content",
+              label: "内容",
+              value: "待出稿 5，待审核 3",
+            },
+            {
+              feature: "xhs.analytics",
+              label: "24 小时",
+              value: "篇均互动率 9%",
+            },
+          ],
+        }}
+        host={host}
+        isStreaming={false}
+      />,
+    );
+    expect(await screen.findByText("小红书运营简报")).toBeInTheDocument();
+    expect(screen.getByText("待出稿 5，待审核 3")).toBeInTheDocument();
+    expect(screen.queryByText(/篇均互动率/)).not.toBeInTheDocument();
+    expect(screen.queryByText("内容表现")).not.toBeInTheDocument();
+    expect(posts).toEqual([]);
+  });
+
   it("shows a generated audience profile in chat and confirms it only on a click", async () => {
     const { Card, host, posts, snapshot } = fixture();
     snapshot.data.projects[0].profile = {
@@ -844,6 +879,146 @@ describe("小红薯运营 workbench", () => {
         command: "task.generate_batch",
         payload: { task_ids: ["t-pending"] },
       }),
+    );
+  });
+
+  it("distinguishes platform review, automatic verification and a read-only recheck", async () => {
+    const { snapshot, host, Page, posts } = fixture();
+    const created = "2026-12-16T00:30:00+00:00";
+    snapshot.data.operation_clock = { timezone: "Asia/Shanghai" };
+    snapshot.data.runs = [
+      {
+        id: "review",
+        kind: "publish",
+        draft_id: "d1",
+        status: "platform_reviewing",
+        created_at: created,
+        draft_snapshot: { title: "秋天的天坛" },
+      },
+      {
+        id: "auto",
+        kind: "publish",
+        draft_id: "d2",
+        status: "operator_verified",
+        auto_verified: true,
+        created_at: created,
+        draft_snapshot: { title: "通勤大衣怎么选" },
+      },
+    ];
+    snapshot.data.drafts[0].review_status = "platform_reviewing";
+    snapshot.data.drafts[1].review_status = "published";
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("发布与历史");
+    expect(screen.getByText("已自动核验")).toBeInTheDocument();
+    expect(screen.queryByText("已人工核验")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/08:30/)).toHaveLength(2);
+    expect(screen.getByText("平台审核中")).toBeInTheDocument();
+    expect(screen.queryByText("我已核验")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "复查平台状态" }));
+    await waitFor(() =>
+      expect(posts).toContainEqual({
+        command: "publish.recheck",
+        payload: { run_id: "review", confirmed: true },
+      }),
+    );
+    expect(posts.some((p) => p.command === "run.start")).toBe(false);
+    await openXhsTab("内容计划");
+    fireEvent.click(await screen.findByRole("tab", { name: "已提交 1" }));
+    expect(screen.getByLabelText("选择 秋天的天坛")).toBeDisabled();
+    expect(screen.queryByLabelText("秋天的天坛 排期")).not.toBeInTheDocument();
+    await openXhsTab("内容表现");
+    expect(screen.queryByText("秋天的天坛")).not.toBeInTheDocument();
+  });
+
+  it("shows the actual per-device state for blocked, unknown, reviewed and auto-verified tasks", async () => {
+    const { snapshot, host, Page } = fixture();
+    snapshot.data.queue = [
+      "unknown",
+      "blocked",
+      "operator_verified",
+      "platform_reviewing",
+      "platform_rejected",
+    ].map((status, n) => ({
+      id: "queue" + n,
+      source: "run",
+      kind: "publish",
+      device_id: "device" + n,
+      account_id: "a1",
+      at: "2026-12-15T19:10:00Z",
+      status,
+      auto_verified: n === 2,
+    }));
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("执行队列");
+    expect(screen.getByText("待对账")).toBeInTheDocument();
+    expect(screen.getAllByText("已阻止")).toHaveLength(2);
+    expect(screen.getByText("今日已完成")).toBeInTheDocument();
+    expect(screen.getByText("已自动核验")).toBeInTheDocument();
+    expect(screen.getAllByText("平台审核中")).toHaveLength(2);
+    expect(screen.getAllByText("平台未通过")).toHaveLength(2);
+    expect(screen.getAllByText("排队")).toHaveLength(1);
+  });
+});
+
+describe("XHS project and queue boundaries", () => {
+  it("counts only today's schedules and separates future and due items", async () => {
+    const { snapshot, host, Page } = fixture();
+    const slot = snapshot.data.queue[0];
+    snapshot.data.queue = [
+      { ...slot, at: new Date(Date.now() - 60000).toISOString() },
+      { ...slot, id: "future", at: new Date(Date.now() + 60000).toISOString() },
+      { ...slot, id: "done", source: "run", status: "operator_verified" },
+      { ...slot, id: "checking", source: "run", status: "platform_reviewing" },
+    ];
+    render(<Page host={host} license={snapshot.license} />);
+    expect(
+      await screen.findByText(/2 篇已排期 · 1 篇到点待你确认/),
+    ).toBeInTheDocument();
+  });
+  it("requires explicit project and account, clears stale checks, and posts only selected targets", async () => {
+    const { snapshot, host, Page, posts } = fixture();
+    snapshot.data.projects.push({ id: "p2", name: "第二项目" });
+    snapshot.data.cold_start_status = {};
+    snapshot.data.accounts.push({
+      ...snapshot.data.accounts[0],
+      id: "a3",
+      project_id: "p2",
+      name: "小猫",
+    });
+    snapshot.data.cold_start_by_project = {
+      p2: [
+        {
+          ...snapshot.data.member_settings.cold_start[0],
+          daily_target_posts: 35,
+        },
+      ],
+    };
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("冷启动方案");
+    const project = screen.getByLabelText("冷启动所属项目");
+    const action = () => screen.getByRole("button", { name: "应用到所选新号" });
+    const select = (id: string) =>
+      fireEvent.change(project, { target: { value: id } });
+    expect(project).toHaveValue("");
+    select("p1");
+    expect(action()).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "小鹿" }));
+    expect(action()).toBeEnabled();
+    select("p2");
+    expect(action()).toBeDisabled();
+    expect(screen.getByLabelText("起步 daily_target_posts")).toHaveValue(35);
+    expect(
+      screen.queryByRole("checkbox", { name: "小鹿" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "小猫" }));
+    fireEvent.click(action());
+    await waitFor(() =>
+      expect(posts.filter((p) => p.command === "coldstart.apply")).toEqual([
+        {
+          command: "coldstart.apply",
+          payload: { account_id: "a3", project_id: "p2" },
+        },
+      ]),
     );
   });
 });

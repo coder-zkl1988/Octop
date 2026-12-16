@@ -107,6 +107,7 @@ class FakeContext:
         return {
             "device_id": device_id,
             "online": True,
+            "vlm_ready": True,
             "policy_mode": "enforce",
             "skill_bundle_version": 66,
             "skill_sync_status": "current",

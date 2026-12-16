@@ -27,6 +27,7 @@ from octop.api.deps import (
     resolve_user_from_token,
 )
 from octop.i18n import tr
+from octop.infra import enterprise_gateway
 from octop.infra.control.mobile.companion import vlm
 from octop.infra.control.mobile.companion.enterprise_presence import verify_same_account_ticket
 from octop.infra.control.mobile.companion.hub import CompanionError, CompanionHub, DeviceView
@@ -134,13 +135,16 @@ async def companion_phone_ws(
         return
     url = websocket.url
     try:
-        await hub.attach(
+        record = await hub.attach(
             token, hello, conn, public_base_url=public_base_url(url.scheme, url.netloc)
         )
     except PairingError as exc:
         await _reject(conn, exc.code, str(exc), 4003)
         return
     try:
+        await enterprise_gateway.refresh_managed_owner(
+            websocket.app.state.octop_server, record.user_id
+        )
         while True:
             message = await websocket.receive()
             if message["type"] == "websocket.disconnect":
@@ -238,11 +242,12 @@ async def companion_vlm_proxy(
 ) -> Response:
     hub = _hub(server)
     key = extract_raw_token(authorization=authorization)
-    if not key or await asyncio.to_thread(hub.pairing.by_key, key) is None:
+    record = await asyncio.to_thread(hub.pairing.by_key, key) if key else None
+    if record is None:
         return _openai_error(401, "invalid device key")
     services = server.services
     target = await asyncio.to_thread(
-        vlm.resolve_target, services.settings_repo, services.provider_repo
+        vlm.resolve_target, services.settings_repo, services.provider_repo, user_id=record.user_id
     )
     if target is None:
         return _openai_error(503, "no phone model is configured in Octop")
@@ -278,6 +283,7 @@ class CompanionDeviceItem(BaseModel):
     paired_at: int | None = Field(default=None, description="Unix seconds.")
     last_seen: float | None = Field(default=None, description="Unix seconds of last frame.")
     has_snapshot: bool = Field(description="Whether a recent screen frame is available.")
+    vlm_ready: bool = Field(description="A vision model was sent to this connected phone.")
     running_task_id: str | None = None
     running_task: str | None = None
     running_step: int | None = None
@@ -359,6 +365,9 @@ class CompanionSettingsResponse(BaseModel):
     model: str
     max_tokens: int | None = None
     ready: bool = Field(description="Whether phones currently receive a usable model.")
+    automatic: bool = Field(
+        description="The signed-in member’s enterprise policy supplies this model."
+    )
     candidates: list[CompanionVlmCandidate]
 
 
@@ -525,17 +534,20 @@ async def get_companion_snapshot(
     return CompanionSnapshotResponse(jpeg_base64=base64.b64encode(frame).decode("ascii"))
 
 
-def _settings_response(server: Any) -> CompanionSettingsResponse:
+def _settings_response(server: Any, user_id: int) -> CompanionSettingsResponse:
     services = server.services
-    chosen = vlm.load_settings(services.settings_repo)
+    chosen, target = vlm.resolve_selection(
+        services.settings_repo, services.provider_repo, user_id=user_id
+    )
     return CompanionSettingsResponse(
         provider=chosen.provider,
         model=chosen.model,
         max_tokens=chosen.max_tokens,
-        ready=vlm.resolve_target(services.settings_repo, services.provider_repo) is not None,
+        ready=target is not None,
+        automatic=chosen.automatic,
         candidates=[
             CompanionVlmCandidate(provider=c.provider, model=c.model, vision=c.vision)
-            for c in vlm.list_candidates(services.provider_repo)
+            for c in vlm.list_candidates(services.provider_repo, user_id=user_id)
         ],
     )
 
@@ -547,10 +559,10 @@ def _settings_response(server: Any) -> CompanionSettingsResponse:
 )
 async def get_companion_settings(
     server: Any = Depends(get_server),
-    _user: User = Depends(require_permission("mobile")),
+    user: User = Depends(require_permission("mobile")),
 ) -> CompanionSettingsResponse:
     _hub(server)
-    return await asyncio.to_thread(_settings_response, server)
+    return await asyncio.to_thread(_settings_response, server, user.id)
 
 
 @router.put(
@@ -569,7 +581,9 @@ async def put_companion_settings(
     if not user.is_admin:
         raise OctopError(ErrorCode.FORBIDDEN, "admin required")
     services = server.services
-    candidates = await asyncio.to_thread(vlm.list_candidates, services.provider_repo)
+    candidates = await asyncio.to_thread(
+        vlm.list_candidates, services.provider_repo, user_id=user.id
+    )
     if not any(
         c.provider == body.provider and c.model == body.model and c.vision for c in candidates
     ):
@@ -583,7 +597,7 @@ async def put_companion_settings(
         vlm.VlmSettings(provider=body.provider, model=body.model, max_tokens=body.max_tokens),
     )
     await hub.refresh_credentials()
-    return await asyncio.to_thread(_settings_response, server)
+    return await asyncio.to_thread(_settings_response, server, user.id)
 
 
 # ----- iTabby LAN pairing (docs: TabbyApp lan-pairing-protocol.md) -----

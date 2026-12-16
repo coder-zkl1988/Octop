@@ -39,7 +39,7 @@ async def test_openapi_has_bearer_security_and_descriptions(tmp_octop_home: Path
         }
         images = spec["paths"]["/api/plugin-apps/{plugin_id}/assets/{asset_id}"]["get"]
         content = images["responses"]["200"]["content"]
-        assert set(content) == {"image/png", "image/jpeg", "image/webp"}
+        assert set(content) == {"image/png", "image/jpeg", "image/webp", "application/octet-stream"}
         assert all(
             item["schema"] == {"type": "string", "format": "binary"} for item in content.values()
         )

@@ -70,6 +70,8 @@ export default function CompanionPhonesPanel({
   useEffect(() => {
     if (!isVisible) return;
     void loadSettings();
+    const timer = window.setInterval(() => void loadSettings(), 15_000);
+    return () => window.clearInterval(timer);
   }, [isVisible, loadSettings]);
 
   useEffect(() => {
@@ -131,7 +133,7 @@ export default function CompanionPhonesPanel({
 
   const refresh = () => {
     setRefreshing(true);
-    void loadDevices().finally(() =>
+    void Promise.all([loadDevices(), loadSettings()]).finally(() =>
       window.setTimeout(() => setRefreshing(false), 300),
     );
   };

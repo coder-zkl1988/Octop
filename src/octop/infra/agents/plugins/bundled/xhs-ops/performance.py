@@ -23,7 +23,7 @@ CHECKPOINTS: dict[str, timedelta] = {
 # A reading that could not be taken within this window after it fell due is skipped, not chased.
 CATCH_UP = timedelta(days=2)
 METRICS = ("views", "likes", "collects", "comments", "new_followers")
-PUBLISHED = {"awaiting_verification", "operator_verified", "success"}
+PUBLISHED = {"operator_verified", "success"}
 GOOD_RATE = 5.0  # interaction rate (%) shown as "建议多用"; a reference, not a verdict
 
 INSTRUCTION = (

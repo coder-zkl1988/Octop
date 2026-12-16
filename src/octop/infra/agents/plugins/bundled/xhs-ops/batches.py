@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from octop.infra.plugin_apps.contracts import PluginAppError
 
+from . import publishing
+
 HOLD = {
     "queued",
     "preparing",
@@ -92,7 +94,15 @@ def _preview(
         operation_key = domain.operation_key("publish", account, draft, {})
         if any(
             domain.matches_operation(run, operation_key)
-            and run["status"] in HOLD | {"waiting", "operator_verified", "stopped_unverified"}
+            and run["status"]
+            in HOLD
+            | {
+                "waiting",
+                "operator_verified",
+                "stopped_unverified",
+                publishing.PENDING,
+                publishing.REJECTED,
+            }
             for run in domain.rows(doc, "runs")
         ):
             raise PluginAppError("duplicate_operation", status=409)
@@ -280,6 +290,7 @@ async def advance(ctx: Any, domain: Any, batch_id: str) -> None:
             for run in runs:
                 if (
                     run["status"] == "error"
+                    and run.get("error") != "phone_model_not_ready"
                     and int(run.get("retries") or 0) < 1
                     and (
                         not run.get("phone_started")
@@ -304,18 +315,33 @@ async def advance(ctx: Any, domain: Any, batch_id: str) -> None:
                 run.update(status="queued", updated_at=domain.now())
                 busy.add(run["device_id"])
                 claimed.append(run["id"])
-        if any(r["status"] in domain.ACTIVE for r in runs):
-            batch["status"] = "running"
-        elif any(r["status"] == "awaiting_verification" for r in runs):
-            batch["status"] = "awaiting_verification"
-        elif any(r["status"] in HOLD | {"waiting"} for r in runs):
-            batch["status"] = "paused"
-        else:
-            batch["status"] = "error" if any(r["status"] == "error" for r in runs) else "completed"
+        _set_status(batch, runs)
 
     await ctx.update(claim)
     for run_id in claimed:
         ctx.spawn(run_id, _execute(ctx, domain, batch_id, run_id))
+
+
+def _set_status(batch: dict[str, Any], runs: list[dict[str, Any]]) -> None:
+    states = {r["status"] for r in runs}
+    if states & {"queued", "preparing", "running", "cancelling"}:
+        batch["status"] = "running"
+    elif "awaiting_verification" in states:
+        batch["status"] = "awaiting_verification"
+    elif states & {"unknown", "interrupted", "blocked", "waiting"}:
+        batch["status"] = "paused"
+    elif publishing.PENDING in states:
+        batch["status"] = publishing.PENDING
+    elif states & {"error", "failed", publishing.REJECTED}:
+        batch["status"] = "error"
+    else:
+        batch["status"] = "completed"
+
+
+def refresh_review_status(state: dict[str, Any], batch_id: str) -> None:
+    batch = next((b for b in state.get("batches", []) if b["id"] == batch_id), None)
+    if batch and batch.get("status") not in {"cancelled", "interrupted"}:
+        _set_status(batch, [r for r in state["runs"] if r.get("batch_id") == batch_id])
 
 
 async def _execute(ctx: Any, domain: Any, batch_id: str, run_id: str) -> None:
@@ -332,7 +358,8 @@ def recover(ctx: Any, domain: Any, state: dict[str, Any]) -> None:
         if (
             batch.get("runtime_id")
             and batch["runtime_id"] != ctx.host.instance_id
-            and batch.get("status") not in {"completed", "cancelled", "error", "interrupted"}
+            and batch.get("status")
+            not in {"completed", "cancelled", "error", "interrupted", publishing.PENDING}
         ):
             batch.update(status="interrupted", updated_at=domain.now())
             for run in domain.rows(state, "runs"):

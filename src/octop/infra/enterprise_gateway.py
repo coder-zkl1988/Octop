@@ -27,6 +27,7 @@ from typing import Any
 import httpx
 
 from octop.infra import enterprise_client
+from octop.infra.enterprise_policy import enterprise_policy_permissions
 from octop.infra.errors import OctopError
 
 logger = logging.getLogger(__name__)
@@ -188,6 +189,17 @@ def owner_user_id(row: Any) -> int | None:
         return None
 
 
+def phone_allowed(row: Any, user_id: int | None) -> bool:
+    """A managed provider may only serve phones paired by its authorized member."""
+    if getattr(row, "name", None) != PROVIDER_NAME or _extra(row).get("integration") != INTEGRATION:
+        return True
+    return (
+        user_id is not None
+        and owner_user_id(row) == user_id
+        and _extra(row).get("phone_enabled") is True
+    )
+
+
 def _models_json(models: tuple[dict[str, Any], ...]) -> str:
     # Default chat model first so Auto prefers the tenant's choice; keep non-chat
     # models explicitly tagged by ``task`` so chat pickers exclude them while
@@ -328,7 +340,12 @@ def refresh_voice_address(voice_repo: Any, config: Any) -> bool:
 
 
 def upsert_provider(
-    provider_repo: Any, config: Any, user_id: int, models: tuple[dict[str, Any], ...]
+    provider_repo: Any,
+    config: Any,
+    user_id: int,
+    models: tuple[dict[str, Any], ...],
+    *,
+    phone_enabled: bool = False,
 ) -> bool:
     """Create, update or remove the managed row. True when anything changed."""
     existing = provider_repo.get_by_name(PROVIDER_NAME)
@@ -345,7 +362,9 @@ def upsert_provider(
         return True
     base_url = local_base_url(config)
     models_json = _models_json(models)
-    extra_json = json.dumps({"integration": INTEGRATION, "user_id": int(user_id)})
+    extra_json = json.dumps(
+        {"integration": INTEGRATION, "user_id": int(user_id), "phone_enabled": phone_enabled}
+    )
     if existing is None:
         provider_repo.create(
             name=PROVIDER_NAME,
@@ -390,29 +409,49 @@ def refresh_address(provider_repo: Any, config: Any) -> bool:
 
 async def _notify(server: Any) -> None:
     runtime = getattr(server, "app_runtime", None)
+    hub = getattr(runtime, "companion_hub", None)
+    if hub is not None:
+        await hub.refresh_credentials()
     registry = getattr(runtime, "agent_registry", None)
     if registry is not None:
         await registry.on_provider_changed(provider_name=PROVIDER_NAME)
 
 
-async def sync_provider(server: Any, user_id: int) -> None:
+async def sync_provider(
+    server: Any,
+    user_id: int,
+    *,
+    policy: dict[str, Any] | None = None,
+) -> None:
     """Bring the managed provider in line with the member's cloud models.
 
     Failures are logged, never raised: an unreachable control plane must not
     break the enterprise snapshot, and the existing row keeps working once the
     session is back.
     """
+    services = server.services
     try:
+        # A reconnect or a cold start can precede the first dashboard snapshot.
+        if policy is None and getattr(services.config, "enterprise_backend_url", None):
+            policy = await enterprise_client.request(server, user_id, "GET", "/desktop/v1/policy")
         grant = await grant_for(server, user_id, force=True)
     except OctopError as exc:
+        if exc.status in (401, 403):
+            forget(server, user_id)
+            await _remove_managed_rows(server, user_id)
         logger.info("enterprise cloud models not refreshed: %s", exc)
         return
     except (ValueError, httpx.HTTPError) as exc:
         logger.warning("enterprise cloud models not refreshed: %s", exc)
         return
-    services = server.services
+    permissions = enterprise_policy_permissions(policy or {})
     changed = await asyncio.to_thread(
-        upsert_provider, services.provider_repo, services.config, user_id, grant.models
+        upsert_provider,
+        services.provider_repo,
+        services.config,
+        user_id,
+        grant.models,
+        phone_enabled="mobile" in permissions and "model_phone" in permissions,
     )
     voice_repo = getattr(services, "voice_provider_repo", None)
     if voice_repo is not None:
@@ -441,7 +480,12 @@ def _sync_tasks(server: Any) -> dict[int, asyncio.Task[None]]:
     return tasks
 
 
-def schedule_sync(server: Any, user_id: int) -> None:
+def schedule_sync(
+    server: Any,
+    user_id: int,
+    *,
+    policy: dict[str, Any] | None = None,
+) -> None:
     """Run :func:`sync_provider` in the background, one at a time per member.
 
     The enterprise snapshot is loaded often; it must not wait on this.
@@ -450,7 +494,20 @@ def schedule_sync(server: Any, user_id: int) -> None:
     task = tasks.get(user_id)
     if task is not None and not task.done():
         return
-    tasks[user_id] = asyncio.create_task(sync_provider(server, user_id))
+    tasks[user_id] = asyncio.create_task(sync_provider(server, user_id, policy=policy))
+
+
+async def refresh_managed_owner(server: Any, user_id: int | None = None) -> None:
+    """Refresh the signed-in desktop owner's catalog, never switch owners on a phone reconnect."""
+    services = server.services
+    if not getattr(services.config, "enterprise_backend_url", None):
+        return
+    row = await asyncio.to_thread(managed_row, services.provider_repo)
+    if row is None:
+        return
+    owner = owner_user_id(row)
+    if owner is not None and (user_id is None or owner == user_id):
+        schedule_sync(server, owner)
 
 
 async def remove_provider(server: Any, user_id: int | None = None) -> None:
@@ -466,6 +523,10 @@ async def remove_provider(server: Any, user_id: int | None = None) -> None:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
     forget(server, user_id)
+    await _remove_managed_rows(server, user_id)
+
+
+async def _remove_managed_rows(server: Any, user_id: int | None) -> None:
     repo = server.services.provider_repo
     row = await asyncio.to_thread(managed_row, repo)
     voice_repo = getattr(server.services, "voice_provider_repo", None)
