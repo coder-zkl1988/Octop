@@ -77,7 +77,8 @@
 
   :global(.octop-tabs-nav .octop-tabs-tab),
   :global(.ant-tabs-nav .ant-tabs-tab) {
-    padding-top: 6px;
+    padding-top: 8px;
+    padding-bottom: 10px;
   }
 
   :global(.octop-tabs-content-holder),
@@ -165,13 +166,13 @@
 
 .providerCards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  row-gap: 16px;
-  column-gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
   margin-bottom: 16px;
 
   @media (max-width: 767px) {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
 }
 
@@ -339,8 +340,8 @@
 
 .statusPendingPill {
   margin: 0 !important;
-  font-size: 11px !important;
-  line-height: 18px !important;
+  font-size: 12px !important;
+  line-height: 20px !important;
   border-radius: 4px !important;
   color: var(--fn-text-secondary) !important;
   background: var(--fn-bg-secondary) !important;
@@ -349,10 +350,10 @@
 
 .laneTag {
   margin: 0 0 0 6px !important;
-  font-size: 10px !important;
-  line-height: 16px !important;
-  padding: 0 5px !important;
-  border-radius: 3px !important;
+  font-size: 11.5px !important;
+  line-height: 18px !important;
+  padding: 0 6px !important;
+  border-radius: 4px !important;
   font-weight: 500;
   vertical-align: middle;
 }
@@ -532,15 +533,10 @@
 
 .infoRowModels {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
   color: var(--fn-text-secondary);
-
-  .infoLabel {
-    min-width: 0;
-  }
 }
 
 .infoLabel {
@@ -626,7 +622,7 @@
   flex: 1 1 auto;
   min-width: 0;
   flex-wrap: nowrap;
-  gap: 2px;
+  gap: 6px;
   margin-left: auto;
 }
 
@@ -635,9 +631,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0 !important;
+  border-radius: 6px !important;
 }
 
 /* "Get API Key" docs link */
@@ -1247,7 +1244,7 @@
 }
 
 .poolModelProvider {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--fn-text-tertiary);
   text-transform: uppercase;
@@ -1267,7 +1264,7 @@
 .preferredBadge {
   flex: none;
   margin-inline-end: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
 }
 
@@ -1286,7 +1283,7 @@
 }
 
 .poolModelId {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fn-text-tertiary);
   font-family: "SF Mono", "Menlo", "Consolas", monospace;
   overflow: hidden;
@@ -1314,10 +1311,10 @@
 }
 
 .capabilityTag {
-  font-size: 11px !important;
-  line-height: 18px !important;
+  font-size: 12px !important;
+  line-height: 20px !important;
   margin: 0 !important;
-  padding: 0 6px !important;
+  padding: 0 7px !important;
   border-radius: 4px !important;
 }
 
@@ -1525,22 +1522,22 @@
 }
 
 .presetModelId {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fn-text-tertiary);
   font-family: "SF Mono", "Menlo", "Consolas", monospace;
-  line-height: 1.3;
+  line-height: 1.35;
   word-break: break-all;
 }
 
 .presetModelDesc {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fn-text-secondary);
-  line-height: 1.4;
+  line-height: 1.45;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 2.8em;
+  min-height: 2.9em;
 }
 
 .presetModelEmpty {

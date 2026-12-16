@@ -119,6 +119,7 @@ function ThemedApp() {
       prefixCls="octop"
       locale={antdLocale}
       empty={EMPTY_CONFIG}
+      button={{ autoInsertSpace: false }}
       getPopupContainer={popupLayer}
       spin={{ indicator: <OctopSpinner /> }}
     >

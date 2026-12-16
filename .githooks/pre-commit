@@ -39,6 +39,8 @@ while IFS= read -r line; do
 done < <(git diff --cached --name-only --diff-filter=ACMR || true)
 
 echo "[pre-commit] make precommit  (format-all + lint + typecheck + testmon-scoped test)"
+# Git exports GIT_DIR (and sometimes GIT_WORK_TREE) into hooks. Pytest's git
+# fixtures would then run against this repository; clear every local git var.
 (
   # Git fixtures create independent repositories with their own index and author.
   while IFS= read -r var; do

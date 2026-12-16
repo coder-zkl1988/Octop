@@ -2262,6 +2262,14 @@ def _ensure_projects_schema(db: DatabasePool) -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_threads_project ON threads(project_id)")
 
 
+def _ensure_invite_expert_template_schema(db: DatabasePool) -> None:
+    """Ensure user_invites has default-expert template columns (v29)."""
+    if not _table_exists(db, "user_invites"):
+        return
+    _ensure_column(db, "user_invites", "create_default_expert", "INTEGER NOT NULL DEFAULT 1")
+    _ensure_column(db, "user_invites", "expert_template_id", "TEXT")
+
+
 def _ensure_invite_redemptions_schema(db: DatabasePool) -> None:
     """Repair v26, backfill the cumulative count, and remove legacy fields."""
     columns = _table_columns(db, "user_invites")
@@ -2493,6 +2501,13 @@ def _ensure_knowledge_base_icon_url_schema(db: DatabasePool) -> None:
     _ensure_column(db, "knowledge_bases", "icon_url", "TEXT NOT NULL DEFAULT ''")
 
 
+def _ensure_knowledge_document_source_url_schema(db: DatabasePool) -> None:
+    """Web page a knowledge document was fetched from (v30). Idempotent."""
+    if not _table_exists(db, "knowledge_documents"):
+        return
+    _ensure_column(db, "knowledge_documents", "source_url", "TEXT NOT NULL DEFAULT ''")
+
+
 def _ensure_bridge_icon_url_schema(db: DatabasePool) -> None:
     """Optional portrait URL on bridge connections. Idempotent."""
     if not _table_exists(db, "bridge_connections"):
@@ -2666,6 +2681,8 @@ def _reconcile_pre_squash_schema_version(db: DatabasePool) -> None:
                 _ensure_instance_lease_schema(db)
             if max_version >= 26:
                 _ensure_invite_redemptions_schema(db)
+            if max_version >= 29:
+                _ensure_invite_expert_template_schema(db)
             with db.connect() as conn:
                 conn.execute("UPDATE _schema_version SET version = %s", (max_version,))
             return
@@ -2719,6 +2736,7 @@ def _reconcile_pre_squash_schema_version(db: DatabasePool) -> None:
         _ensure_instance_lease_schema(db)
     if max_version >= 26:
         _ensure_invite_redemptions_schema(db)
+    _ensure_invite_expert_template_schema(db)
     with db.connect() as conn:
         conn.execute("UPDATE _schema_version SET version = ?", (max_version,))
 
@@ -2902,6 +2920,16 @@ def _apply_sqlite_migration(db: DatabasePool, version: int, path: Path) -> None:
         _ensure_instance_lease_schema(db)
         _ensure_thread_contributed_schema(db)
         _ensure_thread_shares_schema(db)
+        with db.connect() as conn:
+            conn.execute("UPDATE _schema_version SET version = ?", (version,))
+        return
+    if version == 29:
+        _ensure_invite_expert_template_schema(db)
+        with db.connect() as conn:
+            conn.execute("UPDATE _schema_version SET version = ?", (version,))
+        return
+    if version == 30:
+        _ensure_knowledge_document_source_url_schema(db)
         with db.connect() as conn:
             conn.execute("UPDATE _schema_version SET version = ?", (version,))
         return
@@ -3176,6 +3204,7 @@ def run_migrations(db: DatabasePool) -> None:
     _ensure_skill_package_shared_schema(db)
     _ensure_user_group_profile_schema(db)
     _ensure_knowledge_base_icon_url_schema(db)
+    _ensure_knowledge_document_source_url_schema(db)
     _ensure_bridge_icon_url_schema(db)
     _ensure_bridge_shared_schema(db)
     # Always repair: version may already be 25 while MFA tables, lease
@@ -3192,6 +3221,7 @@ def run_migrations(db: DatabasePool) -> None:
     _ensure_care_push_reply_schema(db)
     _ensure_care_generation_schema(db)
     _ensure_invite_redemptions_schema(db)
+    _ensure_invite_expert_template_schema(db)
     _ensure_usage_log_preserve_history_schema(db)
     _ensure_projects_schema(db)
     _grant_default_nav_permissions(db)

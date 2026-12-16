@@ -1,6 +1,6 @@
 // dashboard/src/pages/Agent/Skills/components/SkillHubTab.tsx
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { Button, Input, Spin, Tag, Segmented, Tooltip } from "antd";
+import { Button, Input, Spin, Tag, Tooltip } from "antd";
 import { message } from "@/utils/antdMessage";
 
 import {
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { isEnterpriseDesktopShell } from "../../../../utils/enterpriseShell";
 import { useTranslation } from "react-i18next";
+import PillScroller from "../../../../components/PillScroller";
 import { request } from "../../../../api/request";
 import { apiErrorMessage } from "../../../../utils/apiError";
 import {
@@ -394,49 +395,50 @@ export default function SkillHubTab({
 
   return (
     <div className={styles.skillHubContainer}>
-      <div className={styles.skillHubToolbar}>
-        <Input
-          className={styles.skillHubSearch}
-          placeholder={t("skills.searchSkillHub")}
-          value={searchKeyword}
-          onChange={(e) => setSearchKeyword(e.target.value)}
-          allowClear
-          suffix={searching ? <Spin size="small" /> : undefined}
-        />
-        <Button
-          icon={<Link size={14} />}
-          href="https://skillhub.tencent.com/"
-          target="_blank"
-          type="text"
-          size="small"
-          style={{ color: "var(--fn-text-tertiary)" }}
-        >
-          {t("skills.skillHub")}
-        </Button>
-        <Button
-          icon={<RefreshCw size={14} />}
-          type="text"
-          size="small"
-          style={{ color: "var(--fn-text-tertiary)" }}
-          onClick={() => void fetchRankings(true)}
-        >
-          {t("common.refresh")}
-        </Button>
+      <div className={styles.skillHubTopRow}>
+        {!searchKeyword ? (
+          <PillScroller
+            className={styles.rankingTabs}
+            options={RANKING_TABS.map(({ key, labelKey }) => ({
+              value: key,
+              label: t(labelKey),
+            }))}
+            active={activeRanking}
+            onSelect={(v) => setActiveRanking(v as RankingType)}
+            prevLabel={t("experts.marketScenePrev")}
+            nextLabel={t("experts.marketSceneNext")}
+          />
+        ) : null}
+        <div className={styles.skillHubToolbar}>
+          <Input
+            className={styles.skillHubSearch}
+            placeholder={t("skills.searchSkillHub")}
+            value={searchKeyword}
+            onChange={(e) => setSearchKeyword(e.target.value)}
+            allowClear
+            suffix={searching ? <Spin size="small" /> : undefined}
+          />
+          <Button
+            icon={<Link size={14} />}
+            href="https://skillhub.tencent.com/"
+            target="_blank"
+            type="text"
+            size="small"
+            style={{ color: "var(--fn-text-tertiary)" }}
+          >
+            {t("skills.skillHub")}
+          </Button>
+          <Button
+            icon={<RefreshCw size={14} />}
+            type="text"
+            size="small"
+            style={{ color: "var(--fn-text-tertiary)" }}
+            onClick={() => void fetchRankings(true)}
+          >
+            {t("common.refresh")}
+          </Button>
+        </div>
       </div>
-
-      {!searchKeyword && (
-        <Segmented
-          block
-          size="large"
-          value={activeRanking}
-          onChange={(v) => setActiveRanking(v as RankingType)}
-          options={RANKING_TABS.map(({ key, labelKey }) => ({
-            value: key,
-            label: t(labelKey),
-          }))}
-          className={styles.rankingTabs}
-        />
-      )}
 
       {displaySkills.length === 0 ? (
         <div

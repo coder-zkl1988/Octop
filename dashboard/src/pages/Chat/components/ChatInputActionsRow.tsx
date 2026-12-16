@@ -174,6 +174,7 @@ interface ChatInputActionsRowProps {
   contextUsedTokens?: number | null;
   contextMaxTokens?: number;
   decisionSaved?: number;
+  onCompact?: () => void;
   availableModels?: ResolvedModel[];
   selectedModel?: string | null;
   defaultModel?: string | null;
@@ -252,6 +253,7 @@ export default function ChatInputActionsRow({
   contextUsedTokens = null,
   decisionSaved = 0,
   contextMaxTokens = 128_000,
+  onCompact,
   availableModels,
   selectedModel,
   defaultModel = null,
@@ -1903,6 +1905,8 @@ export default function ChatInputActionsRow({
             selectedConnectors={selectedConnectors}
             isMobile={isMobile}
             decisionSaved={decisionSaved}
+            onCompact={onCompact}
+            compactDisabled={isStreaming || disabled}
           />
         )}
         {(enterpriseShell || designChips) && showModelPicker ? (
@@ -1954,7 +1958,7 @@ export default function ChatInputActionsRow({
               onClick={onNewChat}
               type="button"
             >
-              <MessageSquarePlus size={18} strokeWidth={1.5} />
+              <MessageSquarePlus size={15} strokeWidth={1.6} />
             </button>
           </Tooltip>
         ) : null}
@@ -2017,9 +2021,9 @@ export default function ChatInputActionsRow({
                 }
               >
                 {browserRecording ? (
-                  <Square size={15} />
+                  <Square size={14} strokeWidth={1.6} />
                 ) : (
-                  <CircleDot size={16} />
+                  <CircleDot size={17} strokeWidth={1.5} />
                 )}
               </button>
             </Tooltip>

@@ -44,6 +44,8 @@ import SidebarCollapsedIconNav from "./SidebarCollapsedIconNav";
 const MinimalRecordsHost = lazy(() => import("./MinimalRecordsHost"));
 import SidebarMinimalPaneToggle from "./SidebarMinimalPaneToggle";
 import { preferencesApi } from "../api/modules/preferences";
+import { pluginsApi, type PluginAppItem } from "../api/modules/plugins";
+import { PLUGINS_CHANGED_EVENT } from "../pages/Admin/Plugins/pluginsEvents";
 import { publicUrl } from "../utils/publicUrl";
 import {
   COLLAPSED_WIDTH,
@@ -51,6 +53,7 @@ import {
   EXPANDED_WIDTH,
   buildEnterpriseShellNavItems,
   buildNavSections,
+  navItemLabel,
   navSectionLabel,
   type NavItem,
   type NavSection,
@@ -239,7 +242,7 @@ function NavItemButton({
             minWidth: 0,
           }}
         >
-          {t(item.labelKey)}
+          {navItemLabel(item, t)}
           {item.key === "admin-advanced" && role === "admin" && hasUpdate ? (
             <span className={styles.navUpdateBadge}>
               {t("nav.newVersionBadge", "有新版本")}
@@ -428,7 +431,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isDark } = useTheme();
   const { activeAgentId } = useAgent();
   const { openSettings } = useEnterpriseSettingsModal();
@@ -445,13 +448,21 @@ export default function Sidebar({
     () => (enterpriseShell ? buildEnterpriseShellNavItems(user) : []),
     [enterpriseShell, user],
   );
+  const [chatSidebarOpen, setChatSidebarOpen] = useChatSidebarOpen();
+  // Classic only: keep the control beside Chat whether the history rail is open or closed.
+  const showChatRailToggle = !isMinimal;
+  const chatRailOpen = showChatRailToggle && onChatPath && chatSidebarOpen;
+  const [pluginApps, setPluginApps] = useState<PluginAppItem[]>([]);
+  const locale = i18n.resolvedLanguage || i18n.language;
   const catalog = useMemo(
     // The phone tabs share the remote-desktop entry: adb or companion app.
     () =>
       buildNavSections(user, {
         mobileEnabled: mobileEnabled || companionEnabled,
+        pluginApps,
+        locale,
       }),
-    [user, mobileEnabled, companionEnabled],
+    [user, mobileEnabled, companionEnabled, pluginApps, locale],
   );
   const [savedLayout, setSavedLayout] = useState<SidebarNavLayout | null>(null);
   const [customizerOpen, setCustomizerOpen] = useState(false);
@@ -463,6 +474,30 @@ export default function Sidebar({
     navSections,
     selectedKey,
   );
+
+  useEffect(() => {
+    if (!user) {
+      setPluginApps([]);
+      return;
+    }
+    let cancelled = false;
+    const loadPluginApps = () => {
+      void pluginsApi
+        .listApps()
+        .then((apps) => {
+          if (!cancelled) setPluginApps(apps);
+        })
+        .catch(() => {
+          /* plugin apps are optional */
+        });
+    };
+    loadPluginApps();
+    window.addEventListener(PLUGINS_CHANGED_EVENT, loadPluginApps);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(PLUGINS_CHANGED_EVENT, loadPluginApps);
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -479,10 +514,6 @@ export default function Sidebar({
       cancelled = true;
     };
   }, [user]);
-  const [chatSidebarOpen, setChatSidebarOpen] = useChatSidebarOpen();
-  // Classic only: keep the control beside Chat whether the history rail is open or closed.
-  const showChatRailToggle = !isMinimal;
-  const chatRailOpen = showChatRailToggle && onChatPath && chatSidebarOpen;
 
   const isRailCollapsed = collapsed && !isMobile;
   const wordmarkSrc = isDark

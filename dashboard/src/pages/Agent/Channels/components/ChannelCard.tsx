@@ -69,7 +69,7 @@ export function ChannelCard({
     if (testLoading) {
       return (
         <OctopCardState>
-          <Loader2 size={12} style={{ marginRight: 4 }} />
+          <Loader2 size={12} />
           {t("channels.checking")}
         </OctopCardState>
       );
@@ -85,7 +85,7 @@ export function ChannelCard({
       return (
         <Tooltip title={testResult.error ?? t("common.unknownError")}>
           <OctopCardState tone="danger">
-            <Plug size={12} style={{ marginRight: 4 }} />
+            <Plug size={12} />
             {t("channels.disconnected")}
           </OctopCardState>
         </Tooltip>
@@ -95,7 +95,7 @@ export function ChannelCard({
       return (
         <Tooltip title={runtime.error ?? t("channels.unknownReason")}>
           <OctopCardState tone="danger">
-            <Plug size={12} style={{ marginRight: 4 }} />
+            <Plug size={12} />
             {t("channels.disconnected")}
           </OctopCardState>
         </Tooltip>

@@ -40,6 +40,8 @@ const AppsLandingPage = lazy(() => import("../pages/PluginApps/AppsLanding"));
 const PluginAppPage = lazy(() => import("../pages/PluginApps"));
 
 // Misc
+// One app of a plugin, hosted in an iframe (upstream).
+const PluginAppHostPage = lazy(() => import("../pages/PluginAppPage"));
 const PwaDebugPage = lazy(() => import("../pages/PwaDebug"));
 const NotFoundPage = lazy(() => import("../components/NotFoundPage"));
 
@@ -126,6 +128,7 @@ export const pathToKey: Record<string, string> = {
  * Pages that should fill the entire content area without padding/scroll wrapper.
  */
 export const FULLSCREEN_PATHS = new Set([
+  "/apps",
   "/workbench",
   "/workbench/terminal",
   "/workbench/browser",
@@ -166,6 +169,14 @@ export function isPersonalizationPath(pathname: string): boolean {
 
 export function resolveSelectedKey(pathname: string): string {
   if (pathToKey[pathname]) return pathToKey[pathname];
+  if (pathname.startsWith("/apps/")) {
+    const parts = pathname.slice("/apps/".length).split("/").filter(Boolean);
+    if (parts.length >= 2) {
+      return `app:${decodeURIComponent(parts[0])}:${decodeURIComponent(
+        parts[1],
+      )}`;
+    }
+  }
   if (pathname.startsWith("/chat/")) return "chat";
   if (pathname.startsWith("/workbench/")) return "workbench";
   if (pathname.startsWith("/remote-desktop/")) return "remote-desktop";
@@ -355,6 +366,8 @@ export const routeConfigs: RouteConfig[] = [
   { path: "/environments", element: <Navigate to="/admin/advanced" replace /> },
   { path: "/agent-config", element: <AgentConfigPage /> },
   { path: "/local-settings", element: <LocalSettingsPage /> },
+  { path: "/apps/:pluginId/:appId", element: <PluginAppHostPage /> },
+  { path: "/apps/:pluginId/:appId/*", element: <PluginAppHostPage /> },
   {
     path: "/updates",
     element: <Navigate to="/admin/advanced?tab=updates" replace />,

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from octop.infra.db import migrate as migrate_module
 from octop.infra.db.migrate import run_migrations
 from octop.infra.db.pool import SqlitePool
 from octop.infra.db.repos.agents import AgentRepo
@@ -82,5 +83,10 @@ def test_schema_repair_is_idempotent_and_takes_no_version(tmp_path: Path) -> Non
     threads.set_project("t1", group.project_id)
     run_migrations(pool)
     assert threads.get("t1").project_id == group.project_id  # type: ignore[union-attr]
+    numbered = sorted(
+        int(path.name[:3])
+        for path in (Path(migrate_module.__file__).parent / "migrations").glob("[0-9]*.sql")
+    )
     with pool.connect() as conn:
-        assert conn.execute("SELECT version FROM _schema_version").fetchone()[0] == 28
+        # Groups add no numbered migration: the version is upstream's latest.
+        assert conn.execute("SELECT version FROM _schema_version").fetchone()[0] == numbered[-1]
