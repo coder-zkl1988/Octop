@@ -473,15 +473,15 @@
 :global(html[data-enterprise-shell="tabby"])
   .chatMainWelcomeCentered:has(.entWelcome) {
   .inputWrapper {
-    max-width: clamp(820px, 81cqi, 1050px);
+    max-width: clamp(720px, 76cqi, 860px);
     border: 1.5px solid transparent;
     background:
       linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
       var(--tabby-frame-gradient) border-box;
-    border-radius: clamp(18px, 2.2cqi, 29px);
+    border-radius: clamp(18px, 2cqi, 22px);
     box-shadow: 0 13px 24px -12px rgba(145, 60, 238, 0.23);
-    padding: clamp(12px, 1.65cqi, 22px) clamp(14px, 1.9cqi, 24px)
-      clamp(10px, 1.4cqi, 18px);
+    padding: clamp(12px, 1.45cqi, 16px) clamp(14px, 1.6cqi, 18px)
+      clamp(10px, 1.2cqi, 14px);
 
     &:focus-within {
       border-color: var(--prompt-border);
@@ -492,21 +492,21 @@
   }
 
   .textarea {
-    font-size: clamp(14px, 1.5cqi, 19px);
-    min-height: clamp(52px, 6.9cqi, 90px);
+    font-size: clamp(14px, 1.35cqi, 16px);
+    min-height: clamp(52px, 5.7cqi, 66px);
   }
 
   .aiDisclaimer {
-    margin-top: clamp(8px, 1.35cqi, 18px);
+    margin-top: clamp(8px, 1cqi, 12px);
     color: var(--text-tertiary);
-    font-size: clamp(11px, 1.15cqi, 15px);
+    font-size: clamp(11px, 1cqi, 12px);
   }
 
   @container composer-tools (min-width: 730px) {
     .composerChip {
-      font-size: clamp(14px, 1.8cqi, 18px);
+      font-size: 14px;
       gap: 0.5em;
-      height: clamp(34px, 4.8cqi, 49px);
+      height: 36px;
       svg:not(.contextRingSvg) {
         width: 1.22em;
         height: 1.22em;
@@ -515,18 +515,18 @@
     .secondaryBtn.composerPlusBtn,
     .inputActions .secondaryBtn,
     .inputActions .sendBtn:not(.queueSend) {
-      width: clamp(34px, 4.8cqi, 49px);
-      height: clamp(34px, 4.8cqi, 49px);
+      width: 36px;
+      height: 36px;
     }
 
     .contextRingBtn,
     .contextRingSvg {
-      width: clamp(30px, 4cqi, 40px);
-      height: clamp(30px, 4cqi, 40px);
+      width: 32px;
+      height: 32px;
     }
 
     .contextRingBtn .contextRingLabel {
-      font-size: clamp(10px, 1.2cqi, 12px);
+      font-size: 10px;
     }
   }
 }

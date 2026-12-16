@@ -66,7 +66,7 @@
   width: 100%;
   display: flex;
   justify-content: center;
-  padding: 0 24px clamp(56px, 7.1cqi, 94px);
+  padding: 0 24px 68px;
   position: relative;
   z-index: 2;
 }
@@ -81,11 +81,11 @@
 }
 
 .entWelcomeInner {
-  gap: clamp(18px, 2.1cqi, 28px);
+  gap: clamp(18px, 1.6cqi, 20px);
 }
 
 .entWelcomeHeading {
-  gap: clamp(10px, 1.2cqi, 16px);
+  gap: clamp(10px, 1cqi, 12px);
   text-align: center;
 }
 
@@ -94,7 +94,7 @@
   margin: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: clamp(32px, 4.85cqi, 64px);
+  font-size: clamp(32px, 3.7cqi, 42px);
   font-weight: 800;
   line-height: 1.16;
   letter-spacing: -0.02em;
@@ -144,13 +144,13 @@
   align-items: center;
   gap: 6px;
   max-width: min(100%, 340px);
-  height: clamp(28px, 3cqi, 38px);
+  height: clamp(28px, 2.6cqi, 32px);
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: var(--accent-subtle);
   color: var(--text-heading);
-  font-size: clamp(13px, 1.3cqi, 17px);
+  font-size: clamp(13px, 1.2cqi, 14px);
   font-weight: 550;
   transition:
     background 0.15s ease,
@@ -199,26 +199,27 @@ button.entWelcomeExpertPill {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: clamp(10px, 2cqi, 28px);
+  gap: clamp(10px, 1.3cqi, 16px);
   width: 100%;
-  max-width: 810px;
+  /* Keep long actions clear of the mascot above the right corner. */
+  max-width: 620px;
 }
 
 .entScenarioPill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(7px, 1cqi, 14px);
-  height: clamp(38px, 4.55cqi, 58px);
+  gap: clamp(7px, 1cqi, 8px);
+  height: clamp(38px, 3.6cqi, 42px);
   max-width: min(100%, 294px);
   min-width: 0;
-  padding: 0 clamp(14px, 1.8cqi, 24px);
+  padding: 0 16px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
   box-shadow: 0 5px 15px rgba(104, 46, 196, 0.055);
   color: var(--text-heading);
-  font-size: clamp(13px, 1.53cqi, 20px);
+  font-size: 14px;
   font-weight: 550;
   cursor: pointer;
   white-space: nowrap;
@@ -259,10 +260,10 @@ button.entWelcomeExpertPill:focus-visible {
    the paw crosses the frame at any rendered size. */
 .composerPeekingMascot {
   position: absolute;
-  right: -0.65cqi;
+  right: -0.8%;
   bottom: calc(100% + 0.5px);
   transform: translateY(11%);
-  width: min(16.5cqi, 216px);
+  width: min(17.5%, 150px);
   height: auto;
   pointer-events: none;
   user-select: none;
@@ -279,9 +280,6 @@ button.entWelcomeExpertPill:focus-visible {
   }
   .composerPeekingMascot {
     width: 108px;
-  }
-  .entWelcome {
-    padding-bottom: 68px;
   }
 }
 
