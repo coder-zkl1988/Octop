@@ -59,7 +59,11 @@ type WindowPreset = (typeof WINDOW_PRESETS)[number];
 
 const DEFAULT_LEDGER_PAGE_SIZE = 10;
 
-export default function TokenUsagePage() {
+export default function TokenUsagePage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || "zh";
   const isMobile = useIsMobile();
@@ -337,25 +341,29 @@ export default function TokenUsagePage() {
     all: t("tokenUsage.allTime"),
   };
 
+  const exportButton = (
+    <Button
+      icon={<Download size={15} />}
+      loading={exporting}
+      onClick={handleExport}
+    >
+      {t("tokenUsage.exportExcel")}
+    </Button>
+  );
+
   return (
     <PageShell
       title={t("tokenUsage.title")}
       subtitle={t("tokenUsage.studio.pageSubtitle")}
       fill
       bottomGap={0}
-      actions={
-        <Button
-          icon={<Download size={15} />}
-          loading={exporting}
-          onClick={handleExport}
-        >
-          {t("tokenUsage.exportExcel")}
-        </Button>
-      }
+      actions={embedded ? undefined : exportButton}
     >
       <div className={styles.studioRoot}>
         {/* Sticky Studio Command Bar: 4-view pill nav + Time window + Scope filters */}
-        <div className={styles.commandBar}>
+        <div
+          className={embedded ? styles.embeddedCommandBar : styles.commandBar}
+        >
           <nav className={styles.viewNav} aria-label="Token usage views">
             {navItems.map((item) => (
               <button
@@ -371,6 +379,7 @@ export default function TokenUsagePage() {
               </button>
             ))}
           </nav>
+          {embedded && exportButton}
 
           <div className={styles.filterCluster}>
             <div

@@ -59,6 +59,43 @@
   border-radius: 0;
 }
 
+.embeddedCommandBar {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+
+  .viewNav {
+    justify-self: start;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .filterCluster {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  @container (max-width: 430px) {
+    > button[type="button"] {
+      padding-inline: 8px;
+    }
+
+    .viewNavBtn {
+      flex: 1 0 auto;
+      justify-content: center;
+      padding-inline: 4px;
+      font-size: 12px;
+
+      svg {
+        display: none;
+      }
+    }
+  }
+}
+
 .viewNav {
   display: inline-flex;
   align-items: center;
