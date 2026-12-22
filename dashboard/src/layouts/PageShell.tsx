@@ -245,7 +245,10 @@ function PageShell({
           )}
         </div>
         {titleActions && (
-          <div data-page-shell="actions" className={styles.titleActions}>
+          <div
+            data-page-shell="actions"
+            className={`${styles.titleActions} ${DESKTOP_NO_DRAG_CLASS}`}
+          >
             {titleActions}
           </div>
         )}

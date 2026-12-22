@@ -34,6 +34,7 @@ import { readNavCollapsed, writeNavCollapsed } from "../navCollapsed";
 import RequirePermission from "../../components/RequirePermission";
 import { routeNeedsPermission } from "../../utils/permissions";
 import { useLayoutMode } from "../../context/LayoutModeContext";
+import { useGitHubStarInvite } from "../../hooks/useGitHubStarInvite";
 import { useDashboardPushToast } from "../../hooks/useDashboardPushToast";
 import { useRailShortcuts } from "../../hooks/useRailShortcuts";
 import { DESKTOP_CHROME_HEIGHT } from "../../utils/desktopChrome";
@@ -263,6 +264,13 @@ export default function MainLayout() {
   );
 
   const isChatRoute = isChatPath(currentPath);
+  const [guideReadyFor, setGuideReadyFor] = useState<number | null>(null);
+  useGitHubStarInvite(
+    currentPath,
+    guideReadyFor,
+    isChatRoute &&
+      !(isMobile && (!collapsed || (!isMinimalLayout && chatSidebarOpen))),
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle("octop-chat-open", isChatRoute);
@@ -334,6 +342,7 @@ export default function MainLayout() {
               }}
             >
               <Sidebar
+                onGuideReady={setGuideReadyFor}
                 selectedKey={selectedKey}
                 collapsed={collapsed}
                 onToggle={toggleCollapsed}

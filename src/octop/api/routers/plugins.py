@@ -497,6 +497,8 @@ async def patch_plugin(
             else removal_blocked_reason(policy, plugin_id),
         )
         item = mgr.set_enabled(plugin_id, body.enabled)
+        if plugin_id == "tailscale" and server.tailscale_manager is not None:
+            await server.tailscale_manager.on_plugin_enabled_changed(body.enabled)
         if server.app_runtime is not None:
             await server.refresh_plugin_channels()
             await server.app_runtime.agent_registry.reload_all()
@@ -529,6 +531,9 @@ async def uninstall_plugin(
     from octop.infra.users.groups import RESOURCE_PLUGIN
 
     _enterprise_gate(server, removal_blocked_reason(_enterprise_policy(server), plugin_id))
+    if plugin_id == "tailscale" and server.tailscale_manager is not None:
+        # Removing the plugin must not leave the node on the tailnet.
+        await server.tailscale_manager.disconnect()
     _plugin_manager(server).uninstall(plugin_id)
     _plugin_group_access(server).clear(RESOURCE_PLUGIN, plugin_id)
     if server.app_runtime is not None:

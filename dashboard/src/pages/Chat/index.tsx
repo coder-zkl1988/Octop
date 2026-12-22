@@ -453,6 +453,7 @@ function ChatPageInner() {
     contextUsage,
     pendingPlanPath,
     liveSpeakers,
+    lastTurn,
     activeTurnId,
     sendMessage,
     editAndResend,
@@ -1342,7 +1343,7 @@ function ChatPageInner() {
   /** Close an ask pause without answering: ``respond`` is the only decision
    *  the agent allows for ``ask_user_question``, so tell it to wrap up. */
   const handleAskDismiss = useCallback(
-    (actions: unknown[]) => {
+    (actions: unknown[], pendingId?: string) => {
       resumeHitl(
         actions.map(() => ({
           type: "respond",
@@ -1350,6 +1351,8 @@ function ChatPageInner() {
         })),
         activeThreadId ?? undefined,
         true,
+        undefined,
+        pendingId,
       );
     },
     [resumeHitl, activeThreadId, t],
@@ -2180,11 +2183,87 @@ function ChatPageInner() {
                 </div>
               )}
 
+            {lastTurn &&
+              !isTeamChat &&
+              lastTurn.status !== "done" &&
+              (lastTurn.status !== "running" ||
+                ["waiting", "resuming", "unconfirmed"].includes(
+                  lastTurn.phase,
+                )) && (
+                <Alert
+                  showIcon
+                  type={
+                    lastTurn.status === "running"
+                      ? "info"
+                      : lastTurn.status === "failed"
+                      ? "error"
+                      : "warning"
+                  }
+                  message={
+                    lastTurn.status === "running"
+                      ? t(
+                          lastTurn.phase === "unconfirmed"
+                            ? "chat.turn.unconfirmed"
+                            : lastTurn.phase === "waiting"
+                            ? "chat.turn.waiting"
+                            : "chat.turn.resuming",
+                          {
+                            current:
+                              lastTurn.resume_count +
+                              (lastTurn.phase === "waiting" ? 1 : 0),
+                            max: lastTurn.max_attempts,
+                            seconds: Math.ceil(lastTurn.retry_after || 0),
+                          },
+                        )
+                      : t("chat.turn." + lastTurn.status) +
+                        (lastTurn.provider_status
+                          ? " (HTTP " + lastTurn.provider_status + ")"
+                          : lastTurn.recursion_limit
+                          ? " (" + lastTurn.recursion_limit + ")"
+                          : "")
+                  }
+                  description={
+                    lastTurn.status === "limit_reached" && !lastTurn.can_resume
+                      ? t("chat.turn.limitHint")
+                      : undefined
+                  }
+                  action={
+                    lastTurn.can_resume &&
+                    composerSession?.owned !== false &&
+                    activeThreadId &&
+                    resolvedAgentId &&
+                    !hasPendingHitlPause ? (
+                      <Button
+                        size="small"
+                        disabled={isStreaming}
+                        onClick={() =>
+                          void chatStore.sendTurn(
+                            activeThreadId,
+                            { resumeTurnId: lastTurn.id },
+                            resolvedAgentId,
+                            "",
+                            undefined,
+                            () => void refreshHistory(),
+                            null,
+                            activeThreadId,
+                          )
+                        }
+                      >
+                        {t(
+                          lastTurn.status === "limit_reached"
+                            ? "chat.turn.newBudget"
+                            : "chat.turn.resume",
+                        )}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              )}
             {pendingAsk ? (
               <div className={styles.askQuestionDock}>
                 <div className={styles.askQuestionDockInner}>
                   <AskQuestionCard
-                    key={pendingAsk.messageId}
+                    key={pendingAsk.pendingId || pendingAsk.messageId}
                     questions={pendingAsk.questions}
                     status="pending"
                     docked
@@ -2194,9 +2273,13 @@ function ChatPageInner() {
                           type: "respond",
                           message: answer,
                         })),
+                        undefined,
+                        pendingAsk.pendingId,
                       )
                     }
-                    onDismiss={() => handleAskDismiss(pendingAsk.actions)}
+                    onDismiss={() =>
+                      handleAskDismiss(pendingAsk.actions, pendingAsk.pendingId)
+                    }
                   />
                 </div>
               </div>
@@ -2265,6 +2348,17 @@ function ChatPageInner() {
               showCard={!hasPendingHitlPause}
               onDecision={handleHitlDecision}
             />
+            {todoPlan ? (
+              <div className={styles.taskDock}>
+                <div className={styles.composerTaskDock}>
+                  <TodoListView
+                    key={activeThreadId ?? ""}
+                    items={todoPlan.items}
+                    isStreaming={todoPlanLive}
+                  />
+                </div>
+              </div>
+            ) : null}
             <ChatInput
               ref={chatInputRef}
               workspaceChip={
@@ -2294,15 +2388,6 @@ function ChatPageInner() {
                         : undefined
                     }
                     hitlDisabled={composerSession?.owned === false}
-                  />
-                ) : null
-              }
-              taskDock={
-                todoPlan ? (
-                  <TodoListView
-                    key={activeThreadId ?? ""}
-                    items={todoPlan.items}
-                    isStreaming={todoPlanLive}
                   />
                 ) : null
               }

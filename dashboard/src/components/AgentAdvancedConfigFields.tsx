@@ -313,6 +313,21 @@ export function AgentAdvancedConfigFields({
           </Form.Item>
         </RuntimeGroup>
       )}
+      {advanced && (
+        <Form.Item
+          name="turn_resume_max_attempts"
+          label={t("agentConfig.turnResumeAttempts")}
+          tooltip={t("agentConfig.turnResumeHelp")}
+        >
+          <InputNumber
+            min={0}
+            max={10}
+            precision={0}
+            placeholder="0"
+            style={{ width: "100%" }}
+          />
+        </Form.Item>
+      )}
       {advanced && <RetryBudgetFields grouped={grouped} group="modelRetry" />}
       {advanced && <RetryBudgetFields grouped={grouped} group="toolRetry" />}
 

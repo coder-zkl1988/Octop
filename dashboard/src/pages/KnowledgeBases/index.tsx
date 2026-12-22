@@ -68,6 +68,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import cx from "classnames";
 
+import SegmentPreview from "./SegmentPreview";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { userCan } from "../../utils/permissions";
 import type { OctopUser } from "../../api/modules/auth";
@@ -79,6 +80,7 @@ import {
   type KnowledgeCapability,
   type KnowledgeRerankOptions,
   type KnowledgeDocument,
+  type KnowledgeDocumentChunks,
   type KnowledgeGraphOptions,
   type KnowledgeOnnxModel,
 } from "../../api/modules/knowledgeBases";
@@ -178,6 +180,12 @@ import TextDocumentEditorModal, {
   type TextDocumentFormat,
 } from "./TextDocumentEditorModal";
 import { KnowledgeAdvancedSettingsForm } from "./KnowledgeAdvancedSettingsForm";
+import {
+  defaultKnowledgeBaseConfig,
+  KnowledgeBaseConfigFields,
+  normalizeKnowledgeBaseConfig,
+  validateKnowledgeBaseConfigClient,
+} from "./KnowledgeBaseConfigFields";
 import { KnowledgeBaseCard } from "./KnowledgeBaseCard";
 import KnowledgeGraphModal from "./KnowledgeGraphModal";
 import { KnowledgeSettingsDrawer } from "./KnowledgeSettingsDrawer";
@@ -587,9 +595,9 @@ function ClassicKnowledgeBasesPage({
   const [previewAsMarkdown, setPreviewAsMarkdown] = useState(false);
   const [previewMode, setPreviewMode] = useState<"file" | "chunks">("file");
   const [previewFileAvailable, setPreviewFileAvailable] = useState(true);
-  const [chunkItems, setChunkItems] = useState<
-    { ordinal: number; text: string }[]
-  >([]);
+  const [chunkData, setChunkData] = useState<KnowledgeDocumentChunks | null>(
+    null,
+  );
   const [chunkLoading, setChunkLoading] = useState(false);
   const [chunkError, setChunkError] = useState<string | null>(null);
   const [previewMaximized, setPreviewMaximized] = useState(false);
@@ -803,7 +811,7 @@ function ClassicKnowledgeBasesPage({
     setPreviewMode("file");
     setPreviewFileAvailable(true);
     chunkRequestRef.current += 1;
-    setChunkItems([]);
+    setChunkData(null);
     setChunkLoading(false);
     setChunkError(null);
     setPreviewMaximized(false);
@@ -901,6 +909,7 @@ function ClassicKnowledgeBasesPage({
   const [baseVisibility, setBaseVisibility] =
     useState<ResourceVisibilityMode>("owner");
   const [baseGroupIds, setBaseGroupIds] = useState<string[]>([]);
+  const [baseConfig, setBaseConfig] = useState(defaultKnowledgeBaseConfig);
   const [uploadState, setUploadState] = useState<{
     baseId: string;
     filename: string;
@@ -1392,6 +1401,7 @@ function ClassicKnowledgeBasesPage({
     setDefaultOpenChecked(false);
     setBaseVisibility("owner");
     setBaseGroupIds([]);
+    setBaseConfig(defaultKnowledgeBaseConfig());
     setEditingBaseId(null);
     setBaseDrawerOpen(true);
   };
@@ -1408,6 +1418,18 @@ function ClassicKnowledgeBasesPage({
     setDefaultOpenChecked(base.default_open);
     setBaseVisibility(base.visibility ?? (base.shared ? "all" : "owner"));
     setBaseGroupIds(base.group_ids ?? []);
+    setBaseConfig({
+      ...defaultKnowledgeBaseConfig(),
+      ...base.config,
+      index: {
+        ...defaultKnowledgeBaseConfig().index,
+        ...base.config?.index,
+      },
+      query: {
+        ...defaultKnowledgeBaseConfig().query,
+        ...base.config?.query,
+      },
+    });
     setEditingBaseId(base.id);
     setBaseDrawerOpen(true);
   };
@@ -1424,6 +1446,18 @@ function ClassicKnowledgeBasesPage({
       message.error(t("resourceVisibility.needGroup"));
       return;
     }
+    const configError = validateKnowledgeBaseConfigClient(
+      baseConfig,
+      capability ?? undefined,
+    );
+    if (configError === "overlap") {
+      message.error(t("knowledgeBases.chunkOverlapLimit"));
+      return;
+    }
+    if (configError === "candidateK") {
+      message.error(t("knowledgeBases.rerankCandidateKLimit"));
+      return;
+    }
     const avatarFile = pendingAvatarFile;
     const payload = {
       ...values,
@@ -1437,6 +1471,7 @@ function ClassicKnowledgeBasesPage({
       shared: baseVisibility !== "owner",
       visibility: baseVisibility,
       group_ids: baseGroupIds,
+      config: normalizeKnowledgeBaseConfig(baseConfig),
     };
     try {
       let next = editingId
@@ -2126,10 +2161,10 @@ function ClassicKnowledgeBasesPage({
     try {
       const body = await knowledgeBasesApi.listDocumentChunks(kbId, documentId);
       if (chunkRequestRef.current !== request) return;
-      setChunkItems(body.chunks);
+      setChunkData(body);
     } catch (error) {
       if (chunkRequestRef.current !== request) return;
-      setChunkItems([]);
+      setChunkData(null);
       setChunkError(
         apiErrorMessage(error, t("knowledgeBases.chunksFailed"), t),
       );
@@ -2168,7 +2203,7 @@ function ClassicKnowledgeBasesPage({
     setMdFindHitCount(0);
     setPreviewFileAvailable(filePreview);
     setPreviewMode(filePreview ? mode : "chunks");
-    setChunkItems([]);
+    setChunkData(null);
     setChunkError(null);
     if (mode === "chunks" || !filePreview) {
       void loadDocumentChunks(selected.id, document.id);
@@ -3813,7 +3848,7 @@ function ClassicKnowledgeBasesPage({
                   next === "chunks" &&
                   selected &&
                   previewDocId &&
-                  chunkItems.length === 0
+                  !chunkData?.chunks.length
                 ) {
                   void loadDocumentChunks(selected.id, previewDocId);
                 }
@@ -3933,6 +3968,8 @@ function ClassicKnowledgeBasesPage({
             : styles.previewModalContent,
         }}
         styles={{
+          // Mobile modal margins otherwise size the header to its long filename.
+          header: { width: "100%", minWidth: 0 },
           body: {
             // Desired height only — the content flex column + max-height
             // (see .previewModalContent) shrinks this when the viewport
@@ -3953,20 +3990,13 @@ function ClassicKnowledgeBasesPage({
               <Spin />
             ) : chunkError ? (
               <Alert type="error" showIcon message={chunkError} />
-            ) : chunkItems.length === 0 ? (
+            ) : !chunkData?.chunks.length ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description={t("knowledgeBases.chunksEmpty")}
               />
             ) : (
-              chunkItems.map((chunk) => (
-                <article key={chunk.ordinal} className={styles.chunkCard}>
-                  <div className={styles.chunkCardLabel}>
-                    {t("knowledgeBases.chunkLabel", { n: chunk.ordinal + 1 })}
-                  </div>
-                  <pre className={styles.chunkCardText}>{chunk.text}</pre>
-                </article>
-              ))
+              <SegmentPreview data={chunkData} />
             )}
           </div>
         ) : previewKind && previewDocId ? (
@@ -4537,6 +4567,15 @@ function ClassicKnowledgeBasesPage({
               </div>
             </ResourceVisibilityGate>
           </div>
+          <KnowledgeBaseConfigFields
+            key={`${editingBaseId ?? "create"}-${
+              baseDrawerOpen ? "open" : "closed"
+            }`}
+            value={baseConfig}
+            globalDefaults={capability ?? undefined}
+            isEditing={Boolean(editingBaseId)}
+            onChange={setBaseConfig}
+          />
         </Form>
       </Drawer>
 

@@ -150,6 +150,7 @@ function useNavGroupCollapse(navSections: NavSection[], selectedKey: string) {
 }
 
 interface SidebarProps {
+  onGuideReady?: (userId: number | null) => void;
   selectedKey: string;
   collapsed: boolean;
   onToggle: () => void;
@@ -423,6 +424,7 @@ function NavList({
 }
 
 export default function Sidebar({
+  onGuideReady,
   selectedKey,
   collapsed,
   onToggle,
@@ -466,6 +468,10 @@ export default function Sidebar({
   );
   const [savedLayout, setSavedLayout] = useState<SidebarNavLayout | null>(null);
   const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [guideDoneFor, setGuideDoneFor] = useState<number | null>(null);
+  useEffect(() => {
+    onGuideReady?.(guideDoneFor);
+  }, [guideDoneFor, onGuideReady]);
   const navSections = useMemo(
     () => sectionsFromLayout(catalog, savedLayout),
     [catalog, savedLayout],
@@ -505,7 +511,9 @@ export default function Sidebar({
     void preferencesApi
       .get()
       .then((prefs) => {
-        if (!cancelled) setSavedLayout(prefs.sidebar_nav ?? null);
+        if (cancelled) return;
+        setSavedLayout(prefs.sidebar_nav ?? null);
+        setGuideDoneFor(prefs.onboarding_completed ? user.id : null);
       })
       .catch(() => {
         /* keep the default nav */

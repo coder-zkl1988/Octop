@@ -325,6 +325,7 @@ def build_app(server: OctopServer) -> FastAPI:
         skills,
         slash,
         subagents,
+        tailscale,
         teams,
         terminal,
         text_assist,
@@ -448,6 +449,7 @@ def build_app(server: OctopServer) -> FastAPI:
             _RouterMount(plugin_apps.router, "/api", ["plugins"]),
             _RouterMount(xhs_ops.router, "/api", ["xhs-ops"]),
             _RouterMount(mobile.companion_router, "/api", ["mobile"]),
+            _RouterMount(tailscale.router, "/api", ["tailscale"]),
         ],
     )
 
