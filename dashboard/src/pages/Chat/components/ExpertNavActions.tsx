@@ -4,7 +4,9 @@ import type { MenuProps } from "antd";
 import {
   Eye,
   EyeOff,
+  History,
   MessageSquarePlus,
+  MinusCircle,
   MoreVertical,
   Pencil,
   Pin,
@@ -23,12 +25,14 @@ export function ExpertPinMark({ pinned }: { pinned: boolean }) {
   );
 }
 
-/** New-chat button plus a more menu for pin and hide on an expert nav row. */
+/** Shortcut rows use their whole label for new chat. */
 export default function ExpertNavActions({
   variant,
   pinned,
   onTogglePin,
   onNewChat,
+  onHistory,
+  onRemoveShortcut,
   onEdit,
   editingTeam = false,
   onHide,
@@ -37,7 +41,9 @@ export default function ExpertNavActions({
   variant: "classic" | "minimal";
   pinned: boolean;
   onTogglePin: () => void;
-  onNewChat: () => void;
+  onNewChat?: () => void;
+  onHistory?: () => void;
+  onRemoveShortcut?: () => void;
   onEdit?: () => void;
   /** Team hosts use the team editor; solo experts use the expert editor. */
   editingTeam?: boolean;
@@ -62,6 +68,14 @@ export default function ExpertNavActions({
       },
     },
   ];
+  if (onHistory) {
+    items.unshift({
+      key: "history",
+      icon: <History size={14} />,
+      label: t("enterpriseShell.sidebar.history", "历史会话"),
+      onClick: onHistory,
+    });
+  }
   if (onEdit) {
     items.push({
       key: "edit",
@@ -97,23 +111,33 @@ export default function ExpertNavActions({
       },
     });
   }
+  if (onRemoveShortcut) {
+    items.push({
+      key: "removeShortcut",
+      icon: <MinusCircle size={14} />,
+      label: t("enterpriseShell.sidebar.removeShortcut", "从常用移除"),
+      onClick: onRemoveShortcut,
+    });
+  }
   return (
     <span
       className={styles.expertNavActions}
       onClick={(e) => e.stopPropagation()}
     >
-      <button
-        type="button"
-        className={newChatClass}
-        aria-label={t("chatWelcome.newChat")}
-        title={t("chatWelcome.newChat")}
-        onClick={(e) => {
-          e.stopPropagation();
-          onNewChat();
-        }}
-      >
-        <MessageSquarePlus size={14} strokeWidth={1.75} aria-hidden />
-      </button>
+      {onNewChat && (
+        <button
+          type="button"
+          className={newChatClass}
+          aria-label={t("chatWelcome.newChat")}
+          title={t("chatWelcome.newChat")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onNewChat();
+          }}
+        >
+          <MessageSquarePlus size={14} strokeWidth={1.75} aria-hidden />
+        </button>
+      )}
       <Dropdown menu={{ items }} trigger={["click"]} placement="bottomRight">
         <button
           type="button"

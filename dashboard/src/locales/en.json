@@ -10218,7 +10218,15 @@
     "sidebar": {
       "recent": "Recent",
       "groups": "Groups",
-      "experts": "Experts",
+      "experts": "Favorite experts",
+      "manageShortcuts": "Manage favorite experts",
+      "removeShortcut": "Remove from favorites",
+      "findExpert": "Search experts or teams",
+      "noExperts": "No matching experts or teams",
+      "viewAll": "View all",
+      "history": "Chat history",
+      "filterExpert": "Filter by expert",
+      "allExperts": "All experts and teams",
       "noTasks": "No tasks yet",
       "waiting": "Action needed",
       "filterTasks": "Filter tasks"

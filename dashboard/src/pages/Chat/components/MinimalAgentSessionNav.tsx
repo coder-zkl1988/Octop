@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Dropdown } from "antd";
 import type { MenuProps } from "antd";
 import {
+  ArrowLeft,
   ChevronRight,
   GitFork,
   Link2,
@@ -43,6 +44,11 @@ import { sortSessions, toSession, type Session } from "../hooks/useSessions";
 import { openAgentUnread } from "../utils/openUnreadSession";
 import { saveSessionShared } from "../utils/shareSession";
 import { formatThreadTitle } from "../utils/threadTitle";
+import {
+  ExpertShortcutsHeader,
+  ShortcutAvatar,
+  useExpertShortcuts,
+} from "./ExpertShortcuts";
 import ProjectNavSection from "../projects/ProjectNavSection";
 import { onSessionEvent } from "../hooks/chatStore";
 import { useExpertSessionCatalog } from "../hooks/useExpertSessionCatalog";
@@ -89,6 +95,8 @@ import styles from "../index.module.less";
 
 /** Default preview size per expert in minimal nav (matches session page size). */
 export const MINIMAL_AGENT_SESSION_PREVIEW = 10;
+const RECENT_LIMIT = 5;
+const HISTORY_PAGE_SIZE = 100;
 
 function storedPreviewLimit(
   limits: Record<string, number>,
@@ -378,6 +386,7 @@ const PreviewSessionRow = memo(function PreviewSessionRow({
 });
 
 const EnterpriseRecentRow = memo(function EnterpriseRecentRow({
+  historyAgent,
   session,
   isActive,
   workStatus,
@@ -392,6 +401,7 @@ const EnterpriseRecentRow = memo(function EnterpriseRecentRow({
   forkDisabled,
   forkDisabledHint,
 }: {
+  historyAgent?: OctopAgent;
   session: Session;
   isActive: boolean;
   workStatus: SessionWorkStatus;
@@ -530,12 +540,20 @@ const EnterpriseRecentRow = memo(function EnterpriseRecentRow({
         menuOpen && styles.entRecentRowMenuOpen,
       )}
       role="button"
+      aria-current={isActive ? "page" : undefined}
       tabIndex={0}
       onClick={() => {
         if (!isEditing) onSelect();
       }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && !isEditing) onSelect();
+        if (
+          e.target === e.currentTarget &&
+          (e.key === "Enter" || e.key === " ") &&
+          !isEditing
+        ) {
+          e.preventDefault();
+          onSelect();
+        }
       }}
     >
       {isEditing ? (
@@ -557,7 +575,18 @@ const EnterpriseRecentRow = memo(function EnterpriseRecentRow({
         />
       ) : (
         <>
-          <span className={styles.entRecentTitle}>{session.name}</span>
+          {historyAgent && <ShortcutAvatar agent={historyAgent} />}
+          <span className={styles.entRecentTitle} title={session.name}>
+            {session.name}
+            {historyAgent && (
+              <small className={styles.entHistoryExpert}>
+                {historyAgent.name}
+              </small>
+            )}
+          </span>
+          {historyAgent && session.pinned && (
+            <Pin size={12} aria-label={t("chat.pin")} />
+          )}
           <span className={styles.entRecentMeta}>
             {workStatus === "waiting" ? (
               <span className={styles.entWaitingPill}>
@@ -629,31 +658,35 @@ export default function MinimalAgentSessionNav({
     () => new Set(roster.map((agent) => agent.agent_id)),
     [roster],
   );
-  const [searchOpen, setSearchOpen] = useState(false);
+  // null = normal rail, empty string = all experts, otherwise one expert.
+  const [historyAgentId, setHistoryAgentId] = useState<string | null>(null);
+  const historyOpen = enterpriseShell && historyAgentId !== null;
+  const [activeInGroup, setActiveInGroup] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
+  const openHistory = useCallback((agentId: string | null) => {
+    setHistoryAgentId(agentId);
+    setSearchQuery("");
+    if (agentId !== null) setFilterOpen(false);
+  }, []);
+  useEffect(() => {
+    if (historyOpen) searchInputRef.current?.focus();
+  }, [historyOpen]);
   useEffect(() => {
     if (!enterpriseShell) return;
-    const onToggleSearch = () => {
-      setSearchOpen((prev) => {
-        const next = !prev;
-        if (next) {
-          requestAnimationFrame(() => searchInputRef.current?.focus());
-        } else {
-          setSearchQuery("");
-        }
-        return next;
-      });
+    const onToggleSearch = () => openHistory(historyOpen ? null : "");
+    const onToggleFilter = () => {
+      openHistory(null);
+      setFilterOpen((prev) => !prev);
     };
-    const onToggleFilter = () => setFilterOpen((prev) => !prev);
     window.addEventListener(SIDEBAR_SEARCH_TOGGLE_EVENT, onToggleSearch);
     window.addEventListener(SIDEBAR_FILTER_TOGGLE_EVENT, onToggleFilter);
     return () => {
       window.removeEventListener(SIDEBAR_SEARCH_TOGGLE_EVENT, onToggleSearch);
       window.removeEventListener(SIDEBAR_FILTER_TOGGLE_EVENT, onToggleFilter);
     };
-  }, [enterpriseShell]);
+  }, [enterpriseShell, historyOpen, openHistory]);
   const [byAgent, setByAgent] = useState<Record<string, Session[]>>({});
   const [hasMoreByAgent, setHasMoreByAgent] = useState<Record<string, boolean>>(
     {},
@@ -671,11 +704,6 @@ export default function MinimalAgentSessionNav({
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(() =>
     loadCollapsedFolders(),
   );
-  // In enterprise desktop mode, expert folders under "分组" start collapsed so
-  // they do not duplicate the chronological "最近" task list right above them.
-  const [entExpandedFolders, setEntExpandedFolders] = useState<Set<string>>(
-    () => new Set(),
-  );
   const agentKey = useMemo(
     () =>
       [...agents]
@@ -685,7 +713,6 @@ export default function MinimalAgentSessionNav({
     [agents],
   );
 
-  const [searchQuery, setSearchQuery] = useState("");
   const [editAgent, setEditAgent] = useState<OctopAgent | null>(null);
   // The editor pulls PDF, JSZip, and the skill catalog. Load it on first edit
   // and keep it mounted so the drawer can animate closed.
@@ -712,21 +739,32 @@ export default function MinimalAgentSessionNav({
       ),
     [agents, pickHidden, pinnedIds, scope, sortMode],
   );
-  const sortedAgents = useMemo(() => {
-    const visible = filterVisible(agents);
-    return sortExpertsByPin(visible, pinnedIds, sortMode).filter(
-      (agent) => !scope || matchesChatNavScope(agent, scope),
-    );
-  }, [agents, filterVisible, pinnedIds, scope, sortMode]);
-  const searching = searchQuery.trim().length > 0;
-  const catalog = useExpertSessionCatalog(sortedAgents, searching);
+  const availableAgents = useMemo(
+    () => sortExpertsByPin(filterVisible(agents), pinnedIds, sortMode),
+    [agents, filterVisible, pinnedIds, sortMode],
+  );
+  const shortcuts = useExpertShortcuts(availableAgents, pinnedIds);
+  const sortedAgents = useMemo(
+    () =>
+      availableAgents.filter(
+        (agent) => !scope || matchesChatNavScope(agent, scope),
+      ),
+    [availableAgents, scope],
+  );
+  const searching = !enterpriseShell && searchQuery.trim().length > 0;
+  const {
+    byAgent: catalogByAgent,
+    loading: catalogLoading,
+    reload: reloadCatalog,
+    patch: patchCatalog,
+  } = useExpertSessionCatalog(sortedAgents, searching);
   const visibleAgents = useMemo(() => {
     if (!searching) return sortedAgents;
     return sortedAgents.filter((agent) => {
       const own =
         agent.agent_id === activeAgentId && activeSessions.length > 0
           ? activeSessions
-          : catalog.byAgent[agent.agent_id] ?? byAgent[agent.agent_id] ?? [];
+          : catalogByAgent[agent.agent_id] ?? byAgent[agent.agent_id] ?? [];
       return expertVisibleInNavSearch(
         agent.name,
         own.map((session) => session.name),
@@ -737,7 +775,7 @@ export default function MinimalAgentSessionNav({
     activeAgentId,
     activeSessions,
     byAgent,
-    catalog.byAgent,
+    catalogByAgent,
     searchQuery,
     searching,
     sortedAgents,
@@ -775,7 +813,6 @@ export default function MinimalAgentSessionNav({
   }, [hiddenAgents.length, listedHiddenAgents, showingHidden, visibleAgents]);
 
   // Ensure the active expert folder stays open in classic minimal mode.
-  // Enterprise shell keeps "分组" folded unless explicitly expanded by the user.
   useEffect(() => {
     if (!activeAgentId || enterpriseShell) return;
     setCollapsedFolders((prev) => {
@@ -787,42 +824,32 @@ export default function MinimalAgentSessionNav({
     });
   }, [activeAgentId, enterpriseShell]);
 
-  const toggleFolder = useCallback(
-    (agentId: string) => {
-      if (enterpriseShell) {
-        setEntExpandedFolders((prev) => {
-          const next = new Set(prev);
-          if (next.has(agentId)) next.delete(agentId);
-          else next.add(agentId);
-          return next;
-        });
-        return;
-      }
-      setCollapsedFolders((prev) => {
-        const next = new Set(prev);
-        if (next.has(agentId)) next.delete(agentId);
-        else next.add(agentId);
-        saveCollapsedFolders(next);
-        return next;
-      });
-    },
-    [enterpriseShell],
-  );
+  const toggleFolder = useCallback((agentId: string) => {
+    setCollapsedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(agentId)) next.delete(agentId);
+      else next.add(agentId);
+      saveCollapsedFolders(next);
+      return next;
+    });
+  }, []);
 
   const openFolderAndSelect = useCallback(
     (agentId: string) => {
-      if (!enterpriseShell) {
-        setCollapsedFolders((prev) => {
-          if (!prev.has(agentId)) return prev;
-          const next = new Set(prev);
-          next.delete(agentId);
-          saveCollapsedFolders(next);
-          return next;
-        });
+      if (enterpriseShell) {
+        onNewChat(agentId);
+        return;
       }
+      setCollapsedFolders((prev) => {
+        if (!prev.has(agentId)) return prev;
+        const next = new Set(prev);
+        next.delete(agentId);
+        saveCollapsedFolders(next);
+        return next;
+      });
       onAgentSelect(agentId);
     },
-    [enterpriseShell, onAgentSelect],
+    [enterpriseShell, onAgentSelect, onNewChat],
   );
 
   const applyPreview = useCallback(
@@ -841,22 +868,35 @@ export default function MinimalAgentSessionNav({
   const refreshAgentPreview = useCallback(
     async (agentId: string, limit?: number) => {
       if (!agentId) return;
-      const pageSize =
+      let pageSize =
         limit ??
         requestedLimitsRef.current[agentId] ??
         storedPreviewLimit(limitsRef.current, agentId);
       const requestId = (requestIdsRef.current[agentId] ?? 0) + 1;
       requestIdsRef.current[agentId] = requestId;
       try {
-        const page = await fetchAgentPreview(agentId, pageSize);
-        if (requestIdsRef.current[agentId] !== requestId) return;
-        if (!rosterRef.current.split(",").includes(agentId)) return;
-        applyPreview(agentId, page, pageSize);
+        while (requestIdsRef.current[agentId] === requestId) {
+          const page = await fetchAgentPreview(agentId, pageSize);
+          if (requestIdsRef.current[agentId] !== requestId) return;
+          if (!rosterRef.current.split(",").includes(agentId)) return;
+          // The API orders pins first. They may predate every unpinned chat.
+          if (
+            enterpriseShell &&
+            page.hasMore &&
+            page.sessions.filter((s) => !s.pinned && s.hasActivity).length <
+              RECENT_LIMIT
+          ) {
+            pageSize *= 2;
+            continue;
+          }
+          applyPreview(agentId, page, pageSize);
+          return;
+        }
       } catch {
         /* keep the previous page; the expand button stays clickable */
       }
     },
-    [applyPreview],
+    [applyPreview, enterpriseShell],
   );
 
   const [refreshingSessions, setRefreshingSessions] = useState(false);
@@ -867,20 +907,21 @@ export default function MinimalAgentSessionNav({
       await Promise.all([
         ...ids.map((id) => refreshAgentPreview(id)),
         onRefreshSessions?.(),
-        catalog.reload(),
+        reloadCatalog(),
       ]);
     } finally {
       setRefreshingSessions(false);
     }
-  }, [catalog.reload, onRefreshSessions, refreshAgentPreview]);
+  }, [reloadCatalog, onRefreshSessions, refreshAgentPreview]);
 
   const loadMore = useCallback(
     async (agentId: string) => {
       if (loadingMoreRef.current.has(agentId)) return;
       loadingMoreRef.current.add(agentId);
-      const limit =
-        storedPreviewLimit(limitsRef.current, agentId) +
-        MINIMAL_AGENT_SESSION_PREVIEW;
+      const current = storedPreviewLimit(limitsRef.current, agentId);
+      const limit = historyOpen
+        ? (Math.floor(current / HISTORY_PAGE_SIZE) + 1) * HISTORY_PAGE_SIZE
+        : current + MINIMAL_AGENT_SESSION_PREVIEW;
       requestedLimitsRef.current[agentId] = limit;
       setLoadingMoreByAgent((prev) => ({ ...prev, [agentId]: true }));
       try {
@@ -891,7 +932,7 @@ export default function MinimalAgentSessionNav({
         setLoadingMoreByAgent((prev) => ({ ...prev, [agentId]: false }));
       }
     },
-    [refreshAgentPreview],
+    [historyOpen, refreshAgentPreview],
   );
 
   // Fetch preview threads for every expert (independent of classic session store).
@@ -979,9 +1020,9 @@ export default function MinimalAgentSessionNav({
           storedPreviewLimit(limitsRef.current, agentId),
         ),
       }));
-      catalog.patch(agentId, updater);
+      patchCatalog(agentId, updater);
     },
-    [catalog.patch],
+    [patchCatalog],
   );
 
   const handleDelete = useCallback(
@@ -1051,33 +1092,76 @@ export default function MinimalAgentSessionNav({
     [patchLocal, t],
   );
 
-  const recentEnterpriseSessions = useMemo(() => {
+  const historyAgents = useMemo(
+    () =>
+      historyAgentId
+        ? sortedAgents.filter((agent) => agent.agent_id === historyAgentId)
+        : sortedAgents,
+    [historyAgentId, sortedAgents],
+  );
+  const moreAgents = historyAgents.filter(
+    (agent) => hasMoreByAgent[agent.agent_id],
+  );
+  const loadingHistory =
+    loading ||
+    historyAgents.some((agent) => loadingMoreByAgent[agent.agent_id]);
+
+  // Expand the same preview cache for history instead of maintaining another
+  // list that can go stale on rename, pin or delete.
+  useEffect(() => {
+    if (!historyOpen) return;
+    for (const agent of historyAgents) {
+      const id = agent.agent_id;
+      if (
+        hasMoreByAgent[id] &&
+        storedPreviewLimit(limitsRef.current, id) < HISTORY_PAGE_SIZE
+      ) {
+        void loadMore(id);
+      }
+    }
+  }, [historyOpen, historyAgents, hasMoreByAgent, loadMore]);
+
+  const enterpriseSessions = useMemo(() => {
     if (!enterpriseShell) return [];
-    const seen = new Set<string>();
     const combined: Array<{ agent: OctopAgent; session: Session; ts: number }> =
       [];
-    for (const agent of visibleAgents) {
-      const live =
-        agent.agent_id === activeAgentId && activeSessions.length > 0
-          ? activeSessions
-          : null;
-      const list = live ?? byAgent[agent.agent_id] ?? [];
-      for (const session of list) {
-        if (!session.hasActivity) continue;
-        const key = `${agent.agent_id}:${session.id}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const ts = session.updatedAt ? Date.parse(session.updatedAt) : 0;
+    for (const agent of historyAgents) {
+      const sessions = new Map(
+        (byAgent[agent.agent_id] ?? []).map((s) => [s.id, s]),
+      );
+      if (agent.agent_id === activeAgentId) {
+        for (const session of activeSessions) sessions.set(session.id, session);
+      }
+      for (const session of sessions.values()) {
+        if (!historyOpen && !session.hasActivity) continue;
+        if (
+          searchQuery &&
+          !matchesNavQuery(agent.name, searchQuery) &&
+          !matchesNavQuery(session.name, searchQuery)
+        )
+          continue;
         combined.push({
           agent,
           session,
-          ts: Number.isNaN(ts) ? 0 : ts,
+          ts: Date.parse(session.updatedAt ?? "") || 0,
         });
       }
     }
-    combined.sort((a, b) => b.ts - a.ts);
-    return combined.slice(0, 8);
-  }, [enterpriseShell, visibleAgents, activeAgentId, activeSessions, byAgent]);
+    combined.sort((a, b) => {
+      if (historyOpen && !!a.session.pinned !== !!b.session.pinned)
+        return a.session.pinned ? -1 : 1;
+      return b.ts - a.ts;
+    });
+    return historyOpen ? combined : combined.slice(0, RECENT_LIMIT);
+  }, [
+    enterpriseShell,
+    historyAgents,
+    historyOpen,
+    activeAgentId,
+    activeSessions,
+    byAgent,
+    searchQuery,
+  ]);
 
   return (
     <div
@@ -1095,7 +1179,20 @@ export default function MinimalAgentSessionNav({
           />
         </Suspense>
       ) : null}
-      {(!enterpriseShell || searchOpen || searching) && (
+      {historyOpen && (
+        <div className={styles.entHistoryHeader}>
+          <button
+            type="button"
+            className={styles.projectNavAdd}
+            aria-label={t("common.back")}
+            onClick={() => openHistory(null)}
+          >
+            <ArrowLeft size={15} aria-hidden />
+          </button>
+          <span>{t("enterpriseShell.sidebar.history", "历史会话")}</span>
+        </div>
+      )}
+      {(!enterpriseShell || historyOpen) && (
         <div className={styles.sessionSearchWrap}>
           <Search
             size={14}
@@ -1107,11 +1204,39 @@ export default function MinimalAgentSessionNav({
             type="search"
             className={styles.sessionSearchInput}
             value={searchQuery}
+            onKeyDown={(event) => {
+              if (
+                historyOpen &&
+                event.key === "Escape" &&
+                !isImeComposing(event)
+              ) {
+                event.preventDefault();
+                if (searchQuery) setSearchQuery("");
+                else openHistory(null);
+              }
+            }}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t("chat.searchSessions", "搜索会话")}
             aria-label={t("chat.searchSessions", "搜索会话")}
           />
         </div>
+      )}
+      {historyOpen && (
+        <select
+          className={styles.entHistoryFilter}
+          aria-label={t("enterpriseShell.sidebar.filterExpert", "按专家筛选")}
+          value={historyAgentId ?? ""}
+          onChange={(event) => setHistoryAgentId(event.target.value)}
+        >
+          <option value="">
+            {t("enterpriseShell.sidebar.allExperts", "全部专家和团队")}
+          </option>
+          {sortedAgents.map((agent) => (
+            <option key={agent.agent_id} value={agent.agent_id}>
+              {agent.name}
+            </option>
+          ))}
+        </select>
       )}
       {(!enterpriseShell || filterOpen) && (
         <>
@@ -1132,18 +1257,31 @@ export default function MinimalAgentSessionNav({
         </>
       )}
       <ChatNavDrawerHost scope={navCreate.scope} onClose={navCreate.close} />
-      {enterpriseShell && !searching && (
+      {enterpriseShell && (
         <div className={styles.entRecentSection}>
-          <div className={styles.entSectionLabel}>
-            {t("enterpriseShell.sidebar.recent", "最近")}
-          </div>
-          {recentEnterpriseSessions.length === 0 ? (
+          {!historyOpen && (
+            <div className={cx(styles.entSectionLabel, styles.projectNavLabel)}>
+              <span>{t("enterpriseShell.sidebar.recent", "最近")}</span>
+              <button
+                type="button"
+                className={styles.entViewAll}
+                onClick={() => openHistory("")}
+              >
+                {t("enterpriseShell.sidebar.viewAll", "查看全部")}
+              </button>
+            </div>
+          )}
+          {enterpriseSessions.length === 0 ? (
             <div className={styles.entRecentEmpty}>
-              {t("enterpriseShell.sidebar.noTasks", "暂无任务")}
+              {loadingHistory
+                ? t("common.loading")
+                : searchQuery.trim()
+                ? t("chat.noSearchResults", "没有匹配的会话")
+                : t("enterpriseShell.sidebar.noTasks", "暂无任务")}
             </div>
           ) : (
             <div className={styles.entRecentList}>
-              {recentEnterpriseSessions.map(({ agent, session }) => {
+              {enterpriseSessions.map(({ agent, session }) => {
                 const isActive =
                   session.id === activeId && agent.agent_id === activeAgentId;
                 const workStatus = resolveSessionWorkStatus(
@@ -1154,9 +1292,13 @@ export default function MinimalAgentSessionNav({
                   <EnterpriseRecentRow
                     key={`recent:${agent.agent_id}:${session.id}`}
                     session={session}
-                    isActive={isActive}
+                    historyAgent={historyOpen ? agent : undefined}
+                    isActive={isActive && (historyOpen || !activeInGroup)}
                     workStatus={workStatus}
-                    onSelect={() => onSelect(session.id, agent.agent_id)}
+                    onSelect={() => {
+                      if (historyOpen) openHistory(null);
+                      onSelect(session.id, agent.agent_id);
+                    }}
                     onDelete={(id, compact) =>
                       handleDelete(agent.agent_id, id, compact)
                     }
@@ -1174,23 +1316,35 @@ export default function MinimalAgentSessionNav({
                       onShare ? (id) => onShare(id, agent.agent_id) : undefined
                     }
                     onFork={(id) => onFork(id, agent.agent_id)}
-                    forkDisabled={
-                      session.id === activeId ? activeForkDisabled : undefined
-                    }
+                    forkDisabled={isActive ? activeForkDisabled : undefined}
                     forkDisabledHint={
-                      session.id === activeId
-                        ? activeForkDisabledHint
-                        : undefined
+                      isActive ? activeForkDisabledHint : undefined
                     }
                   />
                 );
               })}
             </div>
           )}
+          {historyOpen && moreAgents.length > 0 && (
+            <button
+              type="button"
+              className={styles.sessionLoadMore}
+              disabled={loadingHistory}
+              onClick={() =>
+                moreAgents.forEach((agent) => void loadMore(agent.agent_id))
+              }
+            >
+              {loadingHistory
+                ? t("common.loading")
+                : t("chat.expandMore", "展开更多")}
+            </button>
+          )}
         </div>
       )}
-      {enterpriseShell && !searching && (
+      {enterpriseShell && (
         <ProjectNavSection
+          hidden={historyOpen}
+          onActiveVisibleChange={setActiveInGroup}
           activeThreadId={activeId}
           activeAgentId={activeAgentId}
           visibleAgentIds={rosterIds}
@@ -1198,18 +1352,15 @@ export default function MinimalAgentSessionNav({
           onNewChat={onNewChat}
         />
       )}
-      {enterpriseShell && !searching && visibleAgents.length > 0 && (
-        <div className={styles.entRecentSection}>
-          <div className={styles.entSectionLabel}>
-            {t("enterpriseShell.sidebar.experts", "专家")}
-          </div>
-        </div>
+      {enterpriseShell && !historyOpen && visibleAgents.length > 0 && (
+        <ExpertShortcutsHeader agents={sortedAgents} {...shortcuts} />
       )}
-      {visibleAgents.length === 0 &&
+      {!historyOpen &&
+      visibleAgents.length === 0 &&
       (searching || loading || hiddenAgents.length === 0) ? (
         searching ? (
           <div className={styles.minimalAgentEmpty}>
-            {catalog.loading
+            {catalogLoading
               ? t("common.loading")
               : t("chat.noSearchResults", "没有匹配的会话")}
           </div>
@@ -1220,7 +1371,7 @@ export default function MinimalAgentSessionNav({
           />
         )
       ) : null}
-      {navBlocks.map((block) => {
+      {(historyOpen ? [] : navBlocks).map((block) => {
         if (block.kind === "toggle") {
           return (
             <HiddenExpertsToggle
@@ -1232,8 +1383,10 @@ export default function MinimalAgentSessionNav({
           );
         }
         const agent = block.agent;
+        const shortcut = enterpriseShell && !hiddenAgents.includes(agent);
+        if (shortcut && !shortcuts.selected.has(agent.agent_id)) return null;
         const preview = byAgent[agent.agent_id] ?? [];
-        const catalogList = catalog.byAgent[agent.agent_id] ?? [];
+        const catalogList = catalogByAgent[agent.agent_id] ?? [];
         const live =
           agent.agent_id === activeAgentId && activeSessions.length > 0
             ? activeSessions
@@ -1251,41 +1404,45 @@ export default function MinimalAgentSessionNav({
             )
           : source;
         const ready = isAgentChatReady(agent.state);
-        const expanded = searching
-          ? list.length > 0
-          : enterpriseShell
-          ? entExpandedFolders.has(agent.agent_id)
-          : !collapsedFolders.has(agent.agent_id);
+        const expanded =
+          !enterpriseShell &&
+          (searching ? list.length > 0 : !collapsedFolders.has(agent.agent_id));
 
         return (
           <section key={block.key} className={styles.minimalAgentSection}>
             <div className={styles.minimalAgentHeader}>
-              <span className={styles.minimalAgentIconSlot}>
-                <button
-                  type="button"
-                  className={styles.minimalAgentChevronBtn}
-                  aria-expanded={expanded}
-                  aria-label={
-                    expanded ? t("nav.collapseSidebar") : t("nav.expandSidebar")
-                  }
-                  onClick={() => toggleFolder(agent.agent_id)}
-                >
-                  <ChevronRight
-                    size={14}
-                    strokeWidth={2}
-                    className={cx(
-                      styles.minimalAgentChevron,
-                      expanded && styles.minimalAgentChevronOpen,
-                    )}
-                    aria-hidden
-                  />
-                </button>
-              </span>
+              {!enterpriseShell && (
+                <span className={styles.minimalAgentIconSlot}>
+                  <button
+                    type="button"
+                    className={styles.minimalAgentChevronBtn}
+                    aria-expanded={expanded}
+                    aria-label={
+                      expanded
+                        ? t("nav.collapseSidebar")
+                        : t("nav.expandSidebar")
+                    }
+                    onClick={() => toggleFolder(agent.agent_id)}
+                  >
+                    <ChevronRight
+                      size={14}
+                      strokeWidth={2}
+                      className={cx(
+                        styles.minimalAgentChevron,
+                        expanded && styles.minimalAgentChevronOpen,
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+                </span>
+              )}
               <button
                 type="button"
                 className={styles.minimalAgentFolderBtn}
+                title={enterpriseShell ? t("chatWelcome.newChat") : undefined}
                 onClick={() => openFolderAndSelect(agent.agent_id)}
               >
+                {enterpriseShell && <ShortcutAvatar agent={agent} />}
                 <span className={styles.agentNameCluster}>
                   <ExpertNameLabel
                     name={agent.name}
@@ -1307,7 +1464,15 @@ export default function MinimalAgentSessionNav({
                 variant="minimal"
                 pinned={isPinned(agent.agent_id)}
                 onTogglePin={() => togglePin(agent.agent_id)}
-                onNewChat={() => onNewChat(agent.agent_id)}
+                onNewChat={
+                  enterpriseShell ? undefined : () => onNewChat(agent.agent_id)
+                }
+                onHistory={
+                  shortcut ? () => openHistory(agent.agent_id) : undefined
+                }
+                onRemoveShortcut={
+                  shortcut ? () => shortcuts.toggle(agent.agent_id) : undefined
+                }
                 onEdit={
                   canEditExpertFromChat(agent)
                     ? () => setEditAgent(agent)
@@ -1315,6 +1480,7 @@ export default function MinimalAgentSessionNav({
                 }
                 editingTeam={isTeamAgent(agent)}
                 onHide={
+                  !enterpriseShell &&
                   canHide(agent) &&
                   !hiddenAgents.some((row) => row.agent_id === agent.agent_id)
                     ? () => hide(agent.agent_id)

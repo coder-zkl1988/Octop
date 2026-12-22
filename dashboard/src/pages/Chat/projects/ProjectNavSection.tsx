@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dropdown, Input, Modal, type MenuProps } from "antd";
 import cx from "classnames";
@@ -33,6 +33,8 @@ import styles from "../index.module.less";
 interface ProjectNavSectionProps {
   activeThreadId: string | null;
   activeAgentId: string | null;
+  hidden?: boolean;
+  onActiveVisibleChange?: (visible: boolean) => void;
   /** Experts this user can open; conversations on others are hidden. */
   visibleAgentIds: ReadonlySet<string>;
   onSelect: (threadId: string, agentId: string) => void;
@@ -42,11 +44,13 @@ interface ProjectNavSectionProps {
 
 /**
  * Tabby sidebar "分组": the user's groups, each listing its conversations
- * across experts. Conversations also stay under their expert.
+ * across experts. An open group takes selection priority over Recents.
  */
 export default function ProjectNavSection({
   activeThreadId,
   activeAgentId,
+  hidden,
+  onActiveVisibleChange,
   visibleAgentIds,
   onSelect,
   onNewChat,
@@ -58,6 +62,23 @@ export default function ProjectNavSection({
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<Project | null>(null);
   const [renameValue, setRenameValue] = useState("");
+
+  // Wait for the actual row before taking the highlight from Recents.
+  const activeGroup =
+    activeAgentId && visibleAgentIds.has(activeAgentId)
+      ? projects.find(
+          ({ project_id }) =>
+            expanded.has(project_id) &&
+            threads[project_id]?.some(
+              (row) =>
+                row.thread_id === activeThreadId &&
+                row.agent_id === activeAgentId,
+            ),
+        )?.project_id
+      : undefined;
+  useLayoutEffect(() => {
+    onActiveVisibleChange?.(Boolean(activeGroup));
+  }, [activeGroup, onActiveVisibleChange]);
 
   const loadThreads = useCallback((projectId: string) => {
     projectsApi
@@ -148,6 +169,7 @@ export default function ProjectNavSection({
     },
   ];
 
+  if (hidden) return null;
   return (
     <div className={styles.entRecentSection} data-testid="project-nav">
       <div className={cx(styles.entSectionLabel, styles.projectNavLabel)}>
@@ -235,6 +257,7 @@ export default function ProjectNavSection({
                 ) : (
                   rows.map((row) => {
                     const active =
+                      project.project_id === activeGroup &&
                       row.thread_id === activeThreadId &&
                       row.agent_id === activeAgentId;
                     const ts = row.last_active || row.created_at;
@@ -242,6 +265,7 @@ export default function ProjectNavSection({
                       <button
                         key={row.thread_id}
                         type="button"
+                        aria-current={active ? "page" : undefined}
                         className={cx(
                           styles.entRecentRow,
                           styles.projectNavNest,

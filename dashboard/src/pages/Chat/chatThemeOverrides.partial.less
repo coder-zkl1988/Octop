@@ -197,10 +197,14 @@
   margin-bottom: 2px;
 }
 
-/* ---- Tabby Enterprise Sidebar: 最近 + 分组 (WorkBuddy-inspired) ---- */
+/* ---- Tabby Enterprise Sidebar: 最近 / 分组 / 常用专家 ---- */
 
 .entSessionNav {
   padding-top: 2px;
+
+  .minimalAgentSection {
+    margin-inline: 10px;
+  }
 
   .minimalAgentHeader {
     min-height: calc(var(--tabby-rail-row) - 4px);
@@ -225,6 +229,75 @@
   color: var(--text-tertiary);
   padding: 6px 8px 4px;
   user-select: none;
+}
+
+.entViewAll {
+  padding: 0 2px;
+  min-height: 22px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--fn-text-brand);
+  }
+}
+
+.entHistoryHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 10px;
+  font-size: var(--tabby-rail-type);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.entHistoryFilter {
+  flex: none;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  margin: 0 4px 8px;
+  border: 1px solid var(--fn-border-secondary);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--fn-bg-elevated);
+}
+
+.entHistoryExpert {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+.shortcutPicker {
+  width: min(240px, 75vw);
+  .sessionSearchInput {
+    height: 30px;
+    padding-left: 10px;
+    margin-bottom: 6px;
+  }
+}
+
+.shortcutOptions {
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+
+  .entRecentTitle {
+    font-size: 13px;
+  }
+
+  [aria-pressed="true"] > svg {
+    color: var(--fn-text-brand);
+  }
 }
 
 .entRecentEmpty {
@@ -258,6 +331,7 @@
   transition: background var(--fn-transition-fast);
 
   &:hover,
+  &:focus-within,
   &.entRecentRowMenuOpen {
     background: var(--fn-sidebar-item-hover);
 

@@ -10218,7 +10218,15 @@
     "sidebar": {
       "recent": "最近",
       "groups": "分组",
-      "experts": "专家",
+      "experts": "常用专家",
+      "manageShortcuts": "管理常用专家",
+      "removeShortcut": "从常用移除",
+      "findExpert": "搜索专家或团队",
+      "noExperts": "没有匹配的专家或团队",
+      "viewAll": "查看全部",
+      "history": "历史会话",
+      "filterExpert": "按专家筛选",
+      "allExperts": "全部专家和团队",
       "noTasks": "暂无任务",
       "waiting": "待确认",
       "filterTasks": "筛选任务"
