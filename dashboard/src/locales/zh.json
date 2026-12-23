@@ -2369,6 +2369,7 @@
     "collapseHistorySidebar": "收起对话历史",
     "teamBadge": "团队",
     "teamHostHover": "[{{name}}] 主持人",
+    "teamHostRole": "主持人",
     "agentProfile": {
       "open": "查看专家详情",
       "title": "专家详情",
@@ -9928,6 +9929,12 @@
     "emptyResult": "模型未返回结果"
   },
   "companionPhone": {
+    "accessibilityOff": "无障碍已关闭",
+    "locked": "已锁屏",
+    "backgroundRestricted": "后台受限",
+    "powerSave": "省电模式",
+    "batteryOptimized": "电池优化中",
+    "deviceState": "手机状态",
     "modelAutomatic": "企业自动下发",
     "pairedNext": "{{model}} 已配对，可用下一台手机扫描新码。",
     "pairFailed": "生成配对二维码失败",
@@ -9967,6 +9974,7 @@
     "unpairConfirmDesc": "解绑后手机需要重新扫码才能连接。",
     "unpair": "解绑",
     "currentApp": "当前应用",
+    "currentTask": "当前任务",
     "battery": "电量",
     "emergencyStop": "紧急停止",
     "viewScreen": "查看屏幕",
@@ -9979,7 +9987,7 @@
       "closedHint": "画面连接已断开，请确认手机在线后重试",
       "retry": "重试",
       "waitingFrame": "等待手机画面…",
-      "awaitingAuthorization": "请在手机上允许屏幕录制，以获得流畅的实时画面",
+      "awaitingAuthorization": "正在等待手机确认高清录屏授权（已自动弹出；未授权前可先以标准画质预览和操作）",
       "textPlaceholder": "输入文字发送到手机…",
       "send": "发送"
     },
@@ -10094,12 +10102,15 @@
     "nav": {
       "newTask": "新建任务",
       "library": "资料库",
-      "capabilityHub": "专家·技能·连接器"
+      "capabilityHub": "专家·技能·连接器",
+      "appsAndDevices": "应用·设备"
     },
     "hub": {
       "experts": "专家",
       "skills": "技能",
       "connectors": "连接器",
+      "apps": "应用",
+      "devices": "设备",
       "summon": "召唤",
       "summonAgain": "再次召唤",
       "version": "版本",
@@ -10263,11 +10274,20 @@
     },
     "dock": {
       "newTab": "新标签页",
+      "launcherTitle": "扩展工作台",
+      "launcherSubtitle": "选择工具在右侧面板打开，边对话边操作",
       "openBrowser": "打开浏览器",
+      "openBrowserDesc": "预览网页、调试界面与标注元素",
       "openFolder": "查看文件夹",
+      "openFolderDesc": "浏览与预览当前工作区文件",
       "openTerminal": "打开终端",
+      "openTerminalDesc": "在工作区执行命令与查看输出",
       "openPhone": "连接手机",
-      "openDesktop": "远程桌面"
+      "openPhoneDesc": "扫码配对真机、投屏与辅助操作",
+      "openDesktop": "远程桌面",
+      "openDesktopDesc": "查看远程桌面画面并人工接管",
+      "openFilesDesc": "查看本轮对话生成与修改的文件",
+      "openGitDesc": "查看代码改动、差异与提交记录"
     },
     "browser": {
       "tabTitle": "浏览器",
@@ -10310,7 +10330,7 @@
       "channelsExpertTitle": "绑定远程通道的专家",
       "channelsExpertHint": "连接微信、飞书、钉钉、Slack 等消息通道，远程指挥所选专家执行任务",
       "connectChannel": "连接",
-      "devicesDockHint": "这里用于配对与管理外部设备；如需实时操作手机屏幕、远程桌面或浏览器，请直接在对话右侧扩展栏中打开。",
+      "devicesDockHint": "这里用于连接与管理云端 Tabby（Bridge 节点与云主机）；本地手机连接请前往左侧「应用·设备 → 设备」或在对话右侧扩展栏中打开。",
       "aboutProductTitle": "Tabby 企业桌面端",
       "aboutTenantLine": "当前企业空间：{{tenant}}",
       "aboutUpdateTitle": "版本更新",
@@ -10329,7 +10349,7 @@
         "agents": "智能体",
         "models": "模型",
         "channels": "远程通道",
-        "devices": "设备连接",
+        "devices": "云端 Tabby",
         "chatStream": "对话流",
         "data": "数据管理",
         "security": "安全中心",

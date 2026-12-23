@@ -2369,6 +2369,7 @@
     "collapseHistorySidebar": "Hide conversation history",
     "teamBadge": "Team",
     "teamHostHover": "[{{name}}] Host",
+    "teamHostRole": "Host",
     "agentProfile": {
       "open": "View expert details",
       "title": "Expert details",
@@ -9928,6 +9929,12 @@
     "emptyResult": "The model returned an empty result"
   },
   "companionPhone": {
+    "accessibilityOff": "Accessibility off",
+    "locked": "Locked",
+    "backgroundRestricted": "Background restricted",
+    "powerSave": "Power saver",
+    "batteryOptimized": "Battery optimization on",
+    "deviceState": "Phone status",
     "modelAutomatic": "Managed by your organization",
     "pairedNext": "{{model}} is paired. Scan the new code with the next phone.",
     "pairFailed": "Could not create a pairing code",
@@ -9967,6 +9974,7 @@
     "unpairConfirmDesc": "The phone must scan a new code to connect again.",
     "unpair": "Unpair",
     "currentApp": "Foreground app",
+    "currentTask": "Current task",
     "battery": "Battery",
     "emergencyStop": "Emergency stop",
     "viewScreen": "View screen",
@@ -9979,7 +9987,7 @@
       "closedHint": "The screen stream is disconnected. Make sure the phone is online and retry.",
       "retry": "Retry",
       "waitingFrame": "Waiting for the phone's screen…",
-      "awaitingAuthorization": "Allow screen recording on the phone for a smooth live view",
+      "awaitingAuthorization": "Waiting for HD screen-capture confirmation on the phone (prompted automatically; standard preview works meanwhile)",
       "textPlaceholder": "Type text to send to the phone…",
       "send": "Send"
     },
@@ -10094,12 +10102,15 @@
     "nav": {
       "newTask": "New task",
       "library": "Library",
-      "capabilityHub": "Experts · Skills · Connectors"
+      "capabilityHub": "Experts · Skills · Connectors",
+      "appsAndDevices": "Apps · Devices"
     },
     "hub": {
       "experts": "Experts",
       "skills": "Skills",
       "connectors": "Connectors",
+      "apps": "Apps",
+      "devices": "Devices",
       "summon": "Summon",
       "summonAgain": "Summon again",
       "version": "Version",
@@ -10263,11 +10274,20 @@
     },
     "dock": {
       "newTab": "New tab",
+      "launcherTitle": "Workspace tools",
+      "launcherSubtitle": "Open a tool in the right panel to work alongside chat",
       "openBrowser": "Open browser",
+      "openBrowserDesc": "Preview web pages, inspect layouts, and annotate elements",
       "openFolder": "Browse folder",
+      "openFolderDesc": "Browse and preview files in the active workspace",
       "openTerminal": "Open terminal",
+      "openTerminalDesc": "Run commands and inspect output in the workspace",
       "openPhone": "Connect phone",
-      "openDesktop": "Remote desktop"
+      "openPhoneDesc": "Pair phones via QR code, mirror screens, and run tasks",
+      "openDesktop": "Remote desktop",
+      "openDesktopDesc": "View and take over the remote desktop live",
+      "openFilesDesc": "Inspect files created or edited in this conversation",
+      "openGitDesc": "Review code changes, diffs, and commit history"
     },
     "browser": {
       "tabTitle": "Browser",
@@ -10310,7 +10330,7 @@
       "channelsExpertTitle": "Expert for remote channels",
       "channelsExpertHint": "Connect WeChat, Feishu, DingTalk, Slack, and more to command the selected expert remotely",
       "connectChannel": "Connect",
-      "devicesDockHint": "Manage device pairing and remote connections here. To interact with phone screens, remote desktop, or browser live, open them in the Chat right extension panel.",
+      "devicesDockHint": "Connect and manage Cloud Tabby (Bridge nodes and cloud hosts) here. For local phone pairing and control, open Apps · Devices → Devices in the sidebar or the Chat right extension panel.",
       "aboutProductTitle": "Tabby Enterprise Desktop",
       "aboutTenantLine": "Workspace: {{tenant}}",
       "aboutUpdateTitle": "Updates",
@@ -10329,7 +10349,7 @@
         "agents": "Agents",
         "models": "Models",
         "channels": "Remote channels",
-        "devices": "Devices",
+        "devices": "Cloud Tabby",
         "chatStream": "Chat stream",
         "data": "Data management",
         "security": "Security",

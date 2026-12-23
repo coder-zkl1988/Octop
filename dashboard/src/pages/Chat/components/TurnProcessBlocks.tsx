@@ -9,14 +9,13 @@ import AssistantProcessSummary from "./AssistantProcessSummary";
 import { ToolDetailsInline } from "./MessageBubble";
 import { managedRunnerId } from "../../Experts/components/ManagedAvatarMark";
 import { incomingShareProps } from "../../../components/SharedResourceBadge";
-import { ExpertMessageAvatar } from "./MessageSender";
+import { ExpertMessageAvatar, ExpertSpeakerName } from "./MessageSender";
 import { useAgent } from "../../../context/AgentContext";
 import {
   isTeamAgent,
   isTeamHostSpeaker,
   resolveSpeakerFace,
 } from "../../../utils/teamAgent";
-import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import { rewritePeerSpeakerId } from "../../../utils/remoteExpert";
 import { useTranslation } from "react-i18next";
 import styles from "../index.module.less";
@@ -93,13 +92,20 @@ export function TurnProcessBlocks({
 
   if (!showFold && pinned.length === 0) return null;
 
+  const speakerDisplayName = hostSpeaker
+    ? activeAgent?.name || faceName
+    : faceName;
+  const showSpeakerName =
+    isTeamRoom && showAvatar && Boolean(speakerDisplayName);
+
   return (
     <>
       {showFold ? (
         <div
           className={cx(
             styles.processSummaryRow,
-            isTeamRoom && isEnterpriseDesktopShell() && styles.teamRoomBubble,
+            isTeamRoom && styles.teamRoomBubble,
+            showSpeakerName && styles.processSummaryRowNamed,
           )}
         >
           {showAvatar && (expert || shareFace || avatarProfileId) ? (
@@ -116,15 +122,23 @@ export function TurnProcessBlocks({
               />
             </div>
           ) : null}
-          <AssistantProcessSummary
-            split={folded}
-            statsSplit={split}
-            isStreaming={isStreaming}
-            isTeam={isTeamRoom}
-            onAcpPermissionSelect={onAcpPermissionSelect}
-            hideToolMedia={hideToolMedia}
-            agentId={agentId}
-          />
+          <div className={styles.processSummaryCol}>
+            {showSpeakerName ? (
+              <ExpertSpeakerName
+                name={speakerDisplayName}
+                isHost={hostSpeaker}
+              />
+            ) : null}
+            <AssistantProcessSummary
+              split={folded}
+              statsSplit={split}
+              isStreaming={isStreaming}
+              isTeam={isTeamRoom}
+              onAcpPermissionSelect={onAcpPermissionSelect}
+              hideToolMedia={hideToolMedia}
+              agentId={agentId}
+            />
+          </div>
         </div>
       ) : null}
       {pinned.length > 0 ? (

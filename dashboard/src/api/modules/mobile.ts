@@ -153,6 +153,11 @@ export interface CompanionDevice {
   running_task_id: string | null;
   running_task: string | null;
   running_step: number | null;
+  xhs_policy_version?: number | null;
+  background_restricted?: boolean | null;
+  battery_optimized?: boolean | null;
+  power_save?: boolean | null;
+  not_ready_reason?: string | null;
 }
 
 export interface CompanionPairing {

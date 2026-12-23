@@ -6,8 +6,12 @@ import { TurnProcessBlocks } from "./TurnProcessBlocks";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: { name?: string }) =>
-      key === "chat.teamHostHover" ? `[${opts?.name ?? ""}] 主持人` : key,
+    t: (key: string, opts?: { name?: string; defaultValue?: string }) =>
+      key === "chat.teamHostHover"
+        ? `[${opts?.name ?? ""}] 主持人`
+        : key === "chat.teamHostRole"
+        ? opts?.defaultValue ?? "主持人"
+        : key,
     i18n: { exists: () => false },
   }),
 }));
@@ -59,7 +63,7 @@ function splitWithTool(speaker?: string) {
 }
 
 describe("TurnProcessBlocks team speaker chrome", () => {
-  it("labels the host process avatar as team host", () => {
+  it("labels the host process avatar as team host and shows host name + role", () => {
     render(
       <ChatAgentProfileProvider canOpen onOpen={vi.fn()} isTeam>
         <TurnProcessBlocks
@@ -74,9 +78,11 @@ describe("TurnProcessBlocks team speaker chrome", () => {
     expect(
       screen.getByRole("button", { name: "[主持团队] 主持人" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("主持团队")).toBeInTheDocument();
+    expect(screen.getByText("主持人")).toBeInTheDocument();
   });
 
-  it("opens the member profile from the process-row avatar", () => {
+  it("opens the member profile and displays the member name from the process row", () => {
     const onOpen = vi.fn();
     render(
       <ChatAgentProfileProvider canOpen onOpen={onOpen} isTeam>
@@ -91,5 +97,7 @@ describe("TurnProcessBlocks team speaker chrome", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "临床辅助专家" }));
     expect(onOpen).toHaveBeenCalledWith("doctor");
+    expect(screen.getByText("临床辅助专家")).toBeInTheDocument();
+    expect(screen.queryByText("主持人")).not.toBeInTheDocument();
   });
 });

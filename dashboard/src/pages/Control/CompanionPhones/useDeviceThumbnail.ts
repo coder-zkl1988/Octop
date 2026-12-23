@@ -22,8 +22,14 @@ export function useDeviceThumbnail(
   const canvas = useMemo(() => document.createElement("canvas"), []);
   const small = useMemo(() => document.createElement("canvas"), []);
   const [src, setSrc] = useState<string | null>(null);
+  // Do not negotiate a socket for every card flashed past during a long scroll.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 140);
+    return () => window.clearTimeout(timer);
+  }, []);
   const { status, frame, reconnect } = useCompanionMirror(
-    enabled ? deviceId : null,
+    enabled && ready ? deviceId : null,
     canvas,
     undefined,
     THUMBNAIL_FPS,
@@ -31,6 +37,12 @@ export function useDeviceThumbnail(
   const streaming = frame !== null;
 
   useEffect(() => {
+    if (!enabled) {
+      setSrc(null);
+      canvas.width = small.width = 0;
+      canvas.height = small.height = 0;
+      return;
+    }
     if (!streaming) return;
     const capture = () => {
       if (!canvas.width || !canvas.height) return;
@@ -46,14 +58,14 @@ export function useDeviceThumbnail(
     capture();
     const timer = window.setInterval(capture, CAPTURE_MS);
     return () => window.clearInterval(timer);
-  }, [streaming, canvas, small]);
+  }, [enabled, streaming, canvas, small]);
 
   // The phone drops viewers when it reconnects; come back on our own.
   useEffect(() => {
-    if (!enabled || status !== "closed") return;
-    const timer = window.setTimeout(reconnect, RETRY_MS);
+    if (!enabled || !ready || status !== "closed") return;
+    const timer = window.setTimeout(reconnect, RETRY_MS + Math.random() * 2000);
     return () => window.clearTimeout(timer);
-  }, [enabled, status, reconnect]);
+  }, [enabled, ready, status, reconnect]);
 
   return enabled ? src : null;
 }

@@ -39,6 +39,7 @@ import { useDashboardPushToast } from "../../hooks/useDashboardPushToast";
 import { useRailShortcuts } from "../../hooks/useRailShortcuts";
 import { DESKTOP_CHROME_HEIGHT } from "../../utils/desktopChrome";
 import {
+  isEnterpriseAppsDevicesHubPath,
   isEnterpriseCapabilityHubPath,
   isEnterpriseDesktopShell,
 } from "../../utils/enterpriseShell";
@@ -47,6 +48,7 @@ import {
   settingsSubTabForLegacyPath,
   useEnterpriseSettingsModal,
 } from "../../enterprise/SettingsModalContext";
+import EnterpriseAppsDevicesHubBar from "../../components/EnterpriseAppsDevicesHubBar";
 import EnterpriseCapabilityHubBar from "../../components/EnterpriseCapabilityHubBar";
 import EnterpriseSettingsModal from "../../components/EnterpriseSettingsModal";
 
@@ -443,6 +445,10 @@ export default function MainLayout() {
                     isEnterpriseCapabilityHubPath(currentPath) && (
                       <EnterpriseCapabilityHubBar />
                     )}
+                  {enterpriseShell &&
+                    isEnterpriseAppsDevicesHubPath(currentPath) && (
+                      <EnterpriseAppsDevicesHubBar />
+                    )}
 
                   {workbenchMounted && (
                     <div
@@ -475,6 +481,12 @@ export default function MainLayout() {
                   >
                     {isFullscreen ? (
                       <div
+                        className={
+                          enterpriseShell &&
+                          isEnterpriseAppsDevicesHubPath(currentPath)
+                            ? "ent-hub-host"
+                            : undefined
+                        }
                         style={{
                           flex: 1,
                           minHeight: 0,

@@ -152,6 +152,7 @@ export function useCompanionMirror(
       });
     };
 
+    let disposed = false;
     const onJpeg = (msg: Record<string, unknown>) => {
       const screenshot =
         typeof msg.screenshot === "string" ? msg.screenshot : "";
@@ -160,6 +161,7 @@ export function useCompanionMirror(
       if (!screenshot) return;
       const img = new Image();
       img.onload = () => {
+        if (disposed) return;
         const target = canvasRef.current;
         if (!target) return;
         if (target.width !== img.naturalWidth) target.width = img.naturalWidth;
@@ -205,6 +207,10 @@ export function useCompanionMirror(
     ws.onerror = () => setStatus("closed");
 
     return () => {
+      disposed = true;
+      ws.onclose = null;
+      ws.onerror = null;
+      ws.onmessage = null;
       if (raf !== null) cancelAnimationFrame(raf);
       try {
         decoder?.close();

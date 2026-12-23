@@ -292,6 +292,19 @@ class CompanionDeviceItem(BaseModel):
     skill_sync_status: str | None = None
     supported_actions: list[str] = Field(default_factory=list)
     supported_apps: list[str] = Field(default_factory=list)
+    xhs_policy_version: int | None = Field(
+        default=None, description="Supported version of task-scoped XHS grants."
+    )
+    xhs_read_version: int | None = Field(
+        default=None, description="Version of native read-only XHS account verification and audit."
+    )
+    background_restricted: bool | None = Field(
+        default=None, description="Background execution restricted by Android."
+    )
+    battery_optimized: bool | None = Field(
+        default=None, description="Subject to Android battery optimizations."
+    )
+    power_save: bool | None = Field(default=None, description="Battery saver is currently enabled.")
     not_ready_reason: str | None = Field(
         default=None,
         description="Why a task would be refused right now: `ACCESSIBILITY_OFF` or "

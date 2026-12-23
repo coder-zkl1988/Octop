@@ -475,7 +475,7 @@ export default function AvatarDropdown({
         >
           <Laptop size={16} strokeWidth={1.75} />
           <span>
-            {t("enterpriseShell.settings.sections.devices", "设备连接")}
+            {t("enterpriseShell.settings.sections.devices", "云端 Tabby")}
           </span>
           {enterprise ? (
             <span className={`num ${styles.wbMenuHint}`}>

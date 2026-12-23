@@ -15,8 +15,8 @@ import { Tooltip } from "antd";
 import {
   ArrowRightLeft,
   ChevronDown,
+  Cloud,
   ListFilter,
-  MonitorSmartphone,
   PanelLeft,
   Search,
   Settings,
@@ -59,6 +59,7 @@ import {
   type NavSection,
 } from "./sidebarNav";
 import {
+  ENTERPRISE_APPS_DEVICES_HUB_KEYS,
   ENTERPRISE_CAPABILITY_HUB_KEYS,
   SIDEBAR_FILTER_TOGGLE_EVENT,
   SIDEBAR_SEARCH_TOGGLE_EVENT,
@@ -584,6 +585,9 @@ export default function Sidebar({
     if (item.key === "capability-hub") {
       return ENTERPRISE_CAPABILITY_HUB_KEYS.has(selectedKey);
     }
+    if (item.key === "apps") {
+      return ENTERPRISE_APPS_DEVICES_HUB_KEYS.has(selectedKey);
+    }
     return selectedKey === item.key;
   };
 
@@ -811,6 +815,8 @@ export default function Sidebar({
             selectedKey={
               ENTERPRISE_CAPABILITY_HUB_KEYS.has(selectedKey)
                 ? "capability-hub"
+                : ENTERPRISE_APPS_DEVICES_HUB_KEYS.has(selectedKey)
+                ? "apps"
                 : selectedKey === "chat" &&
                   !/^\/chat\/[^/]+\/[^/]+/.test(location.pathname)
                 ? "new-task"
@@ -900,18 +906,18 @@ export default function Sidebar({
         <div className={styles.entFooterActions}>
           <SidebarSyncButton onNavigate={handleNavigate} />
           <Tooltip
-            title={t("enterpriseShell.settings.sections.devices", "设备连接")}
+            title={t("enterpriseShell.settings.sections.devices", "云端 Tabby")}
           >
             <button
               type="button"
               className={styles.entIconBtn}
               aria-label={t(
                 "enterpriseShell.settings.sections.devices",
-                "设备连接",
+                "云端 Tabby",
               )}
               onClick={() => openSettings("devices")}
             >
-              <MonitorSmartphone size={15} strokeWidth={1.8} />
+              <Cloud size={15} strokeWidth={1.8} />
             </button>
           </Tooltip>
           <Tooltip title={`${t("account.settings", "设置")} (⌘,)`}>

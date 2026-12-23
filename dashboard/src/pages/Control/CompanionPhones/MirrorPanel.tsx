@@ -336,7 +336,7 @@ export default function MirrorPanel({ device, onClose }: Props) {
             <div className={styles.banner}>
               {t(
                 "companionPhone.mirror.awaitingAuthorization",
-                "请在手机上允许屏幕录制，以获得流畅的实时画面",
+                "正在等待手机确认高清录屏授权（已自动弹出；未授权前可先以标准画质预览和操作）",
               )}
             </div>
           )}

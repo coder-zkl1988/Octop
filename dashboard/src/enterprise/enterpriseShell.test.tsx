@@ -14,9 +14,11 @@ import {
   settingsSubTabForLegacyPath,
 } from "./SettingsModalContext";
 import {
+  isEnterpriseAppsDevicesHubPath,
   isEnterpriseCapabilityHubPath,
   isEnterpriseDesktopShell,
 } from "../utils/enterpriseShell";
+import EnterpriseAppsDevicesHubBar from "../components/EnterpriseAppsDevicesHubBar";
 import ChatDockLauncherContent from "../pages/Chat/components/ChatDockLauncherContent";
 import WelcomeScreen from "../pages/Chat/components/WelcomeScreen";
 import { useChatDockPanel } from "../pages/Chat/hooks/useChatDockPanel";
@@ -61,6 +63,9 @@ describe("enterpriseShell helpers", () => {
       "capability-hub",
       "apps",
     ]);
+    expect(items.find((item) => item.key === "apps")?.labelKey).toBe(
+      "enterpriseShell.nav.appsAndDevices",
+    );
 
     const limitedUser = {
       ...adminUser,
@@ -80,6 +85,26 @@ describe("enterpriseShell helpers", () => {
     expect(isEnterpriseCapabilityHubPath("/skill-packages")).toBe(true);
     expect(isEnterpriseCapabilityHubPath("/connectors")).toBe(true);
     expect(isEnterpriseCapabilityHubPath("/tasks")).toBe(false);
+  });
+
+  it("identifies Apps · Devices hub paths and renders the top hub bar", async () => {
+    expect(isEnterpriseAppsDevicesHubPath("/apps")).toBe(true);
+    expect(isEnterpriseAppsDevicesHubPath("/phone")).toBe(true);
+    expect(isEnterpriseAppsDevicesHubPath("/phone/app")).toBe(true);
+    expect(isEnterpriseAppsDevicesHubPath("/phone/adb")).toBe(true);
+    expect(isEnterpriseAppsDevicesHubPath("/apps/xhs-ops")).toBe(false);
+    expect(isEnterpriseAppsDevicesHubPath("/tasks")).toBe(false);
+
+    render(
+      <MemoryRouter initialEntries={["/apps"]}>
+        <EnterpriseAppsDevicesHubBar />
+      </MemoryRouter>,
+    );
+
+    const appsTab = screen.getByRole("tab", { name: /应用|apps/i });
+    const devicesTab = screen.getByRole("tab", { name: /设备|devices/i });
+    expect(appsTab).toHaveAttribute("aria-selected", "true");
+    expect(devicesTab).toHaveAttribute("aria-selected", "false");
   });
 
   it("maps legacy settings paths onto unified settings modal sections", () => {

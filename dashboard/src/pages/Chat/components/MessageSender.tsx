@@ -115,3 +115,28 @@ export function ExpertMessageAvatar({
     </Tooltip>
   );
 }
+
+interface ExpertSpeakerNameProps {
+  name?: string | null;
+  isHost?: boolean;
+}
+
+/** Compact expert name header rendered beside the avatar in team conversation streams. */
+export function ExpertSpeakerName({
+  name,
+  isHost = false,
+}: ExpertSpeakerNameProps) {
+  const { t } = useTranslation();
+  const label = name?.trim();
+  if (!label) return null;
+  return (
+    <div className={styles.speakerNameRow}>
+      <span className={styles.speakerName}>{label}</span>
+      {isHost ? (
+        <span className={styles.speakerRoleTag}>
+          {t("chat.teamHostRole", { defaultValue: "主持人" })}
+        </span>
+      ) : null}
+    </div>
+  );
+}

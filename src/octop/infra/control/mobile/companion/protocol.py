@@ -43,6 +43,11 @@ class PhoneInfo:
     skill_sync_status: str | None = None
     supported_actions: tuple[str, ...] = ()
     supported_apps: tuple[str, ...] = ()
+    xhs_policy_version: int | None = None
+    xhs_read_version: int | None = None
+    background_restricted: bool | None = None
+    battery_optimized: bool | None = None
+    power_save: bool | None = None
     accessibility_enabled: bool | None = None
     screen_on: bool | None = None
     device_locked: bool | None = None
@@ -217,6 +222,11 @@ def parse_phone_info(raw: object) -> PhoneInfo:
         skill_sync_status=_str(caps.get("skillSyncStatus")) or None,
         supported_actions=_str_tuple(caps.get("supportedActions")),
         supported_apps=_str_tuple(caps.get("supportedApps")),
+        xhs_policy_version=_int_or_none(caps.get("xhsPolicyVersion")),
+        xhs_read_version=_int_or_none(caps.get("xhsReadVersion")),
+        background_restricted=_bool_or_none(caps.get("backgroundRestricted")),
+        battery_optimized=_bool_or_none(caps.get("batteryOptimized")),
+        power_save=_bool_or_none(caps.get("powerSave")),
         accessibility_enabled=_bool_or_none(caps.get("accessibilityEnabled")),
         screen_on=_bool_or_none(caps.get("screenOn")),
         device_locked=_bool_or_none(caps.get("deviceLocked")),

@@ -51,7 +51,10 @@ import {
 import HitlApprovalCard from "./HitlApprovalCard";
 import { managedRunnerId } from "../../Experts/components/ManagedAvatarMark";
 import { incomingShareProps } from "../../../components/SharedResourceBadge";
-import MessageSender, { ExpertMessageAvatar } from "./MessageSender";
+import MessageSender, {
+  ExpertMessageAvatar,
+  ExpertSpeakerName,
+} from "./MessageSender";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useAgent } from "../../../context/AgentContext";
 import {
@@ -865,6 +868,12 @@ function MessageBubble({
     />
   ) : null;
 
+  const speakerDisplayName = isTeamHostSpeaker
+    ? activeAgent?.name || faceName
+    : faceName;
+  const showSpeakerName =
+    !isUser && isTeamRoom && showSender && Boolean(speakerDisplayName);
+
   return (
     <div
       className={cx(
@@ -886,6 +895,12 @@ function MessageBubble({
         />
       ) : null}
       <div className={styles.bubbleContent}>
+        {showSpeakerName ? (
+          <ExpertSpeakerName
+            name={speakerDisplayName}
+            isHost={isTeamHostSpeaker}
+          />
+        ) : null}
         {isUser ? (
           <div className={styles.userMsgRow}>
             <div className={styles.userMsgColumn}>

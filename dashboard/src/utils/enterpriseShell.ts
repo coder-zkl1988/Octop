@@ -15,6 +15,8 @@ export const ENTERPRISE_CAPABILITY_HUB_KEYS = new Set([
   "connectors",
 ]);
 
+export const ENTERPRISE_APPS_DEVICES_HUB_KEYS = new Set(["apps", "phone"]);
+
 /** Routes that belong to the unified 专家·技能·连接器 top bar. */
 export function isEnterpriseCapabilityHubPath(pathname: string): boolean {
   return (
@@ -24,6 +26,15 @@ export function isEnterpriseCapabilityHubPath(pathname: string): boolean {
     pathname.startsWith("/skill-packages/") ||
     pathname === "/connectors" ||
     pathname.startsWith("/connectors/")
+  );
+}
+
+/** Routes that belong to the unified 应用·设备 top bar (landing + phone devices). */
+export function isEnterpriseAppsDevicesHubPath(pathname: string): boolean {
+  return (
+    pathname === "/apps" ||
+    pathname === "/phone" ||
+    pathname.startsWith("/phone/")
   );
 }
 

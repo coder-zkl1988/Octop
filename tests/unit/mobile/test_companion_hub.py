@@ -664,3 +664,70 @@ async def test_rename_shows_in_listing() -> None:
     assert await hub.rename("Pixel-1", "  测试机 A ")
     assert hub.list_devices()[0].name == "测试机 A"
     assert not await hub.rename("Ghost", "x")
+
+
+def test_fleet_screenshot_budget_preserves_live_receipts_and_recent_metadata(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from octop.infra.control.mobile.companion import hub as mobile_hub
+
+    monkeypatch.setattr(mobile_hub, "RECENT_SCREENSHOT_BYTES", 8)
+    hub = _hub()
+    old = TaskResult("same-id", "a", "completed", "a", final_screenshot=b"first")
+    newer = TaskResult("same-id", "b", "completed", "b", final_screenshot=b"newer")
+    hub._remember(old)
+    hub._remember(newer)
+    hub._remember(newer)
+    assert old.final_screenshot == b"first"
+    assert hub.recent_results({"a"})[0].final_screenshot is None
+    assert hub.recent_results({"b"})[0].final_screenshot == b"newer"
+    assert hub._screenshot_bytes == 5
+    for i in range(12):
+        hub._remember(TaskResult(f"id_{i}", "b", "completed", "task", final_screenshot=b"z"))
+    assert len(hub.recent_results({"b"})) == 8
+    assert hub._screenshot_bytes == 8
+    assert len(hub._screenshots) == 8
+
+
+async def test_background_state_and_last_uninstalled_target_are_refreshed() -> None:
+    hub = _hub()
+    phone, _ = await _pair(hub)
+    for apps in (["com.xingin.xhs"], None, []):
+        data = {
+            "channel": "control",
+            "event": "device_info",
+            "batteryOptimized": True,
+            "backgroundRestricted": False,
+            "powerSave": False,
+        }
+        if apps is not None:
+            data["supportedApps"] = apps
+        await hub.handle_message("Pixel-1", phone, data)
+        record = hub.list_devices()[0].to_dict()
+        assert record["supported_apps"] == (["com.xingin.xhs"] if apps is None else apps)
+        assert record["battery_optimized"] is True and record["power_save"] is False
+        assert record["background_restricted"] is False
+    await hub.shutdown()
+
+
+async def test_failed_card_does_not_leave_stream_running() -> None:
+    from tests.support.companion import FakeViewer
+
+    class BrokenViewer(FakeViewer):
+        async def send_text(self, text: str) -> None:
+            raise ConnectionError("test viewer closed")
+
+    hub = _hub()
+    phone, _ = await _pair(hub)
+    await phone.next()
+    await hub.add_viewer("Pixel-1", BrokenViewer(), fps=1)
+    assert (await phone.next())["type"] == "start"
+    await hub.handle_message("Pixel-1", phone, mirror_frame())
+    assert (await phone.next())["type"] == "stop"
+    assert not hub._viewers
+    with pytest.raises(ConnectionError):
+        await hub.add_viewer("Pixel-1", BrokenViewer(), fps=1)
+    assert (await phone.next())["type"] == "start"
+    assert (await phone.next())["type"] == "stop"
+    assert not hub._viewers
+    await hub.shutdown()

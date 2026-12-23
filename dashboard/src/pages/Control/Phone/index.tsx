@@ -5,6 +5,7 @@ import PageShell from "../../../layouts/PageShell";
 import { usePathTabs } from "../../../hooks/usePathTabs";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useServerCapabilities } from "../../../hooks/useServerCapabilities";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
 import { userCan } from "../../../utils/permissions";
 import CompanionPhonesPanel from "../CompanionPhones";
 import RemoteAndroidPage from "../RemoteAndroid";
@@ -57,6 +58,7 @@ export default function PhonePage() {
     [activeTab, handleTabChange, isAllowed, t],
   );
 
+  const enterpriseShell = isEnterpriseDesktopShell();
   const appVisible = activeTab === "app";
   const adbVisible = activeTab === "adb";
 
@@ -66,7 +68,10 @@ export default function PhonePage() {
       subtitle={t("phoneHub.description")}
       fill
       bare
-      pathTabs={pathTabs}
+      tabsStyle={enterpriseShell ? "underline" : undefined}
+      pathTabs={
+        enterpriseShell && pathTabs.options.length <= 1 ? undefined : pathTabs
+      }
     >
       <div className={styles.panels}>
         {isMounted("app") && (

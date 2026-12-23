@@ -245,6 +245,14 @@ html[data-enterprise-shell="tabby"] .ent-hub-host .ps-header {
   padding-bottom: 10px !important;
 }
 
+/* Flush companion phones main area inside the 应用·设备 hub host so it aligns
+   with the 28px hub bar inset instead of double-padding. */
+html[data-enterprise-shell="tabby"]
+  .ent-hub-host
+  [data-companion-phones="main"] {
+  padding: 6px 0 24px !important;
+}
+
 .ent-card-plus-btn {
   margin-left: auto;
   width: 26px;

@@ -6,8 +6,12 @@ import { ChatAgentProfileProvider } from "../ChatAgentProfileContext";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: { name?: string }) =>
-      key === "chat.teamHostHover" ? `[${opts?.name ?? ""}] 主持人` : key,
+    t: (key: string, opts?: { name?: string; defaultValue?: string }) =>
+      key === "chat.teamHostHover"
+        ? `[${opts?.name ?? ""}] 主持人`
+        : key === "chat.teamHostRole"
+        ? opts?.defaultValue ?? "主持人"
+        : key,
   }),
 }));
 
@@ -63,8 +67,8 @@ function assistant(extra: Partial<ChatMessage> = {}): ChatMessage {
 }
 
 describe("MessageBubble team speaker chrome", () => {
-  it("does not print the member name next to the bubble", () => {
-    render(
+  it("shows the member name beside the avatar and hides it when showAvatar is false", () => {
+    const { rerender } = render(
       <MessageBubble
         message={assistant({ speakerAgentId: "doctor" })}
         agentId="host"
@@ -74,10 +78,20 @@ describe("MessageBubble team speaker chrome", () => {
     );
 
     expect(screen.getByText("please rest")).toBeInTheDocument();
+    expect(screen.getByText("小通 · 通用助手")).toBeInTheDocument();
+
+    rerender(
+      <MessageBubble
+        message={assistant({ speakerAgentId: "doctor" })}
+        agentId="host"
+        showAvatar={false}
+        groupPosition="only"
+      />,
+    );
     expect(screen.queryByText("小通 · 通用助手")).not.toBeInTheDocument();
   });
 
-  it("labels the host avatar as team host and opens a member profile", () => {
+  it("labels the host avatar as team host, shows host name + role tag, and opens a member profile", () => {
     const onOpen = vi.fn();
     const { rerender } = render(
       <ChatAgentProfileProvider canOpen onOpen={onOpen} isTeam>
@@ -92,6 +106,8 @@ describe("MessageBubble team speaker chrome", () => {
     expect(
       screen.getByRole("button", { name: "[主持团队] 主持人" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("主持团队")).toBeInTheDocument();
+    expect(screen.getByText("主持人")).toBeInTheDocument();
 
     rerender(
       <ChatAgentProfileProvider canOpen onOpen={onOpen} isTeam>
@@ -105,5 +121,7 @@ describe("MessageBubble team speaker chrome", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "小通 · 通用助手" }));
     expect(onOpen).toHaveBeenCalledWith("doctor");
+    expect(screen.getByText("小通 · 通用助手")).toBeInTheDocument();
+    expect(screen.queryByText("主持人")).not.toBeInTheDocument();
   });
 });

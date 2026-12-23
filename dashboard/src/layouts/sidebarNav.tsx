@@ -579,7 +579,7 @@ export function buildEnterpriseShellNavItems(
     key: "apps",
     path: "/apps",
     icon: <AppWindow size={iconSize} strokeWidth={iconStroke} />,
-    labelKey: "nav.apps",
+    labelKey: "enterpriseShell.nav.appsAndDevices",
   });
   return items;
 }

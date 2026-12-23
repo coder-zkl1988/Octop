@@ -5,7 +5,7 @@
  * rename), the pairing QR dialog and the admin-only model picker.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
   fireEvent,
@@ -95,7 +95,35 @@ function pairingCode(id: string) {
   };
 }
 
+let firstVisible = true;
+const observeChanges = new Map<Element, (visible: boolean) => void>();
 beforeEach(() => {
+  firstVisible = true;
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      element?: Element;
+      constructor(private readonly update: IntersectionObserverCallback) {}
+      observe(element: Element) {
+        this.element = element;
+        const set = (visible: boolean) =>
+          this.update(
+            [
+              {
+                target: element,
+                isIntersecting: visible,
+              } as IntersectionObserverEntry,
+            ],
+            this as unknown as IntersectionObserver,
+          );
+        observeChanges.set(element, set);
+        set(firstVisible);
+      }
+      disconnect() {
+        if (this.element) observeChanges.delete(this.element);
+      }
+    },
+  );
   vi.clearAllMocks();
   currentUser.value = { role: "admin" };
   api.settings.mockResolvedValue(SETTINGS);
@@ -104,7 +132,46 @@ beforeEach(() => {
   api.rename.mockResolvedValue({ ...DEVICE, name: "测试机" });
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  observeChanges.clear();
+});
+
 describe("<CompanionPhonesPanel />", () => {
+  it("opens streams for visible cards only and retires off-screen subscriptions", async () => {
+    firstVisible = false;
+    api.devices.mockResolvedValue({
+      devices: Array.from({ length: 80 }, (_, i) => ({
+        ...DEVICE,
+        device_id: "device-" + i,
+        model: "Model-" + i,
+        background_restricted: i === 0,
+        power_save: i === 1,
+        battery_optimized: i === 2,
+        not_ready_reason: i === 3 ? "DEVICE_LOCKED" : null,
+      })),
+    });
+    const { unmount } = render(<CompanionPhonesPanel />);
+    await screen.findByText("Model-79", {}, { timeout: 8000 });
+    const cards = screen.getAllByRole("article");
+    const count = () =>
+      document.querySelectorAll("img[src^='data:image/jpeg']").length;
+    expect(count()).toBe(0);
+    expect(screen.getByText("后台受限")).toBeInTheDocument();
+    expect(screen.getByText("省电模式")).toBeInTheDocument();
+    expect(screen.getByText("电池优化中")).toBeInTheDocument();
+    expect(screen.getByText("已锁屏")).toBeInTheDocument();
+    act(() => cards.slice(0, 4).forEach((c) => observeChanges.get(c)?.(true)));
+    expect(count()).toBe(3);
+    act(() => {
+      cards.slice(0, 4).forEach((c) => observeChanges.get(c)?.(false));
+      observeChanges.get(cards[68])?.(true);
+    });
+    expect(count()).toBe(1);
+    unmount();
+    expect(observeChanges.size).toBe(0);
+  }, 15000);
+
   it("renders a busy phone card and stops its task", async () => {
     api.devices.mockResolvedValue({ devices: [DEVICE] });
 
@@ -138,6 +205,28 @@ describe("<CompanionPhonesPanel />", () => {
     expect(await screen.findByTestId("mirror-panel")).toHaveTextContent(
       "24094RAD4C-abc",
     );
+  });
+
+  it("suspends the focused mirror as well as thumbnails on a hidden panel", async () => {
+    api.devices.mockResolvedValue({ devices: [DEVICE] });
+    const { rerender } = render(<CompanionPhonesPanel />);
+    await screen.findByText("24094RAD4C");
+    fireEvent.click(screen.getByRole("button", { name: /查看屏幕/ }));
+    expect(await screen.findByTestId("mirror-panel")).toBeInTheDocument();
+    expect(document.querySelector("article img")).toBeNull();
+    rerender(
+      <MemoryRouter>
+        <CompanionPhonesPanel isVisible={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId("mirror-panel")).toBeNull();
+    expect(document.querySelector("article img")).toBeNull();
+    rerender(
+      <MemoryRouter>
+        <CompanionPhonesPanel />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("mirror-panel")).toBeInTheDocument();
   });
 
   it("renames a phone inline", async () => {

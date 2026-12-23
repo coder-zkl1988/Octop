@@ -19,7 +19,7 @@ import json
 import logging
 import secrets
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
@@ -37,6 +37,9 @@ MAX_IDLE_TIMEOUT_S = 600.0
 FIRST_STEP_TIMEOUT_S = 180.0
 CANCEL_CONFIRM_S = 15.0
 RECENT_RESULTS_PER_DEVICE = 8
+# Result metadata is cheap; a full-resolution JPEG for each of eight runs on
+# hundreds of devices is not. This bound affects only optional history previews.
+RECENT_SCREENSHOT_BYTES = 64 * 1024 * 1024
 RECENT_RESULT_TTL_S = 6 * 3600
 
 
@@ -107,6 +110,11 @@ class DeviceView:
     skill_sync_status: str | None = None
     supported_actions: tuple[str, ...] = ()
     supported_apps: tuple[str, ...] = ()
+    xhs_policy_version: int | None = None
+    xhs_read_version: int | None = None
+    background_restricted: bool | None = None
+    battery_optimized: bool | None = None
+    power_save: bool | None = None
     not_ready_reason: str | None = None
     """Why a task would be refused right now; ``None`` = ready (or app too old to say)."""
 
@@ -135,6 +143,11 @@ class DeviceView:
             "skill_sync_status": self.skill_sync_status,
             "supported_actions": list(self.supported_actions),
             "supported_apps": list(self.supported_apps),
+            "xhs_policy_version": self.xhs_policy_version,
+            "xhs_read_version": self.xhs_read_version,
+            "background_restricted": self.background_restricted,
+            "battery_optimized": self.battery_optimized,
+            "power_save": self.power_save,
             "not_ready_reason": self.not_ready_reason,
         }
 
@@ -197,6 +210,8 @@ class CompanionHub:
         self._live: dict[str, _LiveDevice] = {}
         self._running: dict[str, _RunningTask] = {}
         self._recent: dict[str, deque[TaskResult]] = {}
+        self._screenshots: OrderedDict[tuple[str, str], int] = OrderedDict()
+        self._screenshot_bytes = 0
         self._background: set[asyncio.Task[None]] = set()
         # device_id -> {viewer: requested fps}; the phone streams at the max.
         self._viewers: dict[str, dict[MirrorViewer, int]] = {}
@@ -365,6 +380,9 @@ class CompanionHub:
                 "skillSyncStatus": msg.get("skillSyncStatus"),
                 "supportedActions": msg.get("supportedActions"),
                 "supportedApps": msg.get("supportedApps"),
+                "backgroundRestricted": msg.get("backgroundRestricted"),
+                "batteryOptimized": msg.get("batteryOptimized"),
+                "powerSave": msg.get("powerSave"),
                 "accessibilityEnabled": msg.get("accessibilityEnabled"),
                 "screenOn": msg.get("screenOn"),
                 "deviceLocked": msg.get("deviceLocked"),
@@ -385,7 +403,20 @@ class CompanionHub:
             else live.info.skill_bundle_version,
             skill_sync_status=refreshed.skill_sync_status or live.info.skill_sync_status,
             supported_actions=refreshed.supported_actions or live.info.supported_actions,
-            supported_apps=refreshed.supported_apps or live.info.supported_apps,
+            # An explicitly empty list withdraws the last available app. A heartbeat
+            # without an app list (or a malformed update) must retain the previous one.
+            supported_apps=refreshed.supported_apps
+            if msg.get("supportedApps") == [] or refreshed.supported_apps
+            else live.info.supported_apps,
+            background_restricted=refreshed.background_restricted
+            if refreshed.background_restricted is not None
+            else live.info.background_restricted,
+            battery_optimized=refreshed.battery_optimized
+            if refreshed.battery_optimized is not None
+            else live.info.battery_optimized,
+            power_save=refreshed.power_save
+            if refreshed.power_save is not None
+            else live.info.power_save,
             accessibility_enabled=refreshed.accessibility_enabled
             if refreshed.accessibility_enabled is not None
             else live.info.accessibility_enabled,
@@ -662,13 +693,37 @@ class CompanionHub:
             if existing.task_id == result.task_id:
                 # A real phone result supersedes a locally synthesized timeout.
                 if existing.error_code in {"TIMEOUT", "NO_FIRST_STEP", "CANCEL_NOT_CONFIRMED"}:
+                    self._forget_screenshot(existing)
                     bucket[idx] = result
+                    self._track_screenshot(result)
                 return
+        if len(bucket) == bucket.maxlen:
+            self._forget_screenshot(bucket[0])
         bucket.append(result)
+        self._track_screenshot(result)
         if self.stats is not None:
             # Counted once per task, here. A phone result that later replaces a
             # timeout the hub wrote itself stays counted as that timeout.
             self._spawn(asyncio.to_thread(self.stats.record, result))
+
+    def _forget_screenshot(self, result: TaskResult) -> None:
+        self._screenshot_bytes -= self._screenshots.pop((result.device_id, result.task_id), 0)
+
+    def _track_screenshot(self, result: TaskResult) -> None:
+        if not result.final_screenshot:
+            return
+        size = len(result.final_screenshot)
+        self._screenshots[result.device_id, result.task_id] = size
+        self._screenshot_bytes += size
+        while self._screenshot_bytes > RECENT_SCREENSHOT_BYTES:
+            (device_id, task_id), size = self._screenshots.popitem(last=False)
+            self._screenshot_bytes -= size
+            bucket = self._recent[device_id]
+            for idx, saved in enumerate(bucket):
+                if saved.task_id == task_id:
+                    # Never mutate a live receipt awaited by a plugin or its evidence store.
+                    bucket[idx] = replace(saved, final_screenshot=None)
+                    break
 
     # ----- live mirror -----
 
@@ -704,11 +759,18 @@ class CompanionHub:
             raise CompanionError("DEVICE_OFFLINE", f"phone {device_id} is not connected")
         viewers = self._viewers.setdefault(device_id, {})
         viewers[viewer] = fps
-        await live.conn.send_json(protocol.mirror_start_message(device_id, max(viewers.values())))
-        if live.frame_msg is not None:
-            await viewer.send_text(json.dumps(live.frame_msg, ensure_ascii=False))
-        if live.keyframe is not None:
-            await viewer.send_bytes(live.keyframe)
+        try:
+            await live.conn.send_json(
+                protocol.mirror_start_message(device_id, max(viewers.values()))
+            )
+            if live.frame_msg is not None:
+                await viewer.send_text(json.dumps(live.frame_msg, ensure_ascii=False))
+            if live.keyframe is not None:
+                await viewer.send_bytes(live.keyframe)
+        except (Exception, asyncio.CancelledError):
+            # A card may scroll out of the viewport before its first frame arrives.
+            await self.remove_viewer(device_id, viewer)
+            raise
 
     async def remove_viewer(self, device_id: str, viewer: MirrorViewer) -> None:
         viewers = self._viewers.get(device_id)
@@ -750,7 +812,8 @@ class CompanionHub:
                 if data is not None:
                     await viewer.send_bytes(data)
             except Exception:
-                self._viewers.get(device_id, {}).pop(viewer, None)
+                # Drop to thumbnail FPS or stop the phone's stream on a broken socket.
+                await self.remove_viewer(device_id, viewer)
 
     async def _drop_viewers(self, device_id: str) -> None:
         notice = json.dumps({"channel": "mirror", "type": "device_disconnected"})
@@ -823,6 +886,11 @@ class CompanionHub:
                     skill_sync_status=info.skill_sync_status,
                     supported_actions=info.supported_actions,
                     supported_apps=info.supported_apps,
+                    xhs_policy_version=info.xhs_policy_version,
+                    xhs_read_version=info.xhs_read_version,
+                    background_restricted=info.background_restricted,
+                    battery_optimized=info.battery_optimized,
+                    power_save=info.power_save,
                     not_ready_reason=protocol.not_ready_reason(info),
                 )
             )

@@ -3,12 +3,12 @@ import { Empty, Modal, Segmented, Select } from "antd";
 import {
   Bot,
   Brain,
+  Cloud,
   Cpu,
   Database,
   Info,
   Keyboard,
   ListTree,
-  MonitorSmartphone,
   Search,
   Settings,
   ShieldCheck,
@@ -47,9 +47,6 @@ const EnvironmentsPage = lazy(
 );
 const UpdateConfig = lazy(
   () => import("../../pages/Settings/AdvancedSettings/UpdateConfig"),
-);
-const CompanionPhonesPanel = lazy(
-  () => import("../../pages/Control/CompanionPhones"),
 );
 const CloudHostsPage = lazy(() => import("../../pages/Control/CloudHosts"));
 const ACPPanel = lazy(() =>
@@ -162,9 +159,9 @@ const NAV_ENTRIES: NavEntry[] = [
     id: "devices",
     group: "features",
     labelKey: "enterpriseShell.settings.sections.devices",
-    fallback: "设备连接",
-    keywords: "设备 手机 bridge 节点 云主机 远程 phone device bridge cloud",
-    icon: MonitorSmartphone,
+    fallback: "云端 Tabby",
+    keywords: "云端 Tabby bridge 节点 云主机 远程 cloud bridge host",
+    icon: Cloud,
   },
   {
     id: "chat-stream",
@@ -225,9 +222,7 @@ export default function EnterpriseSettingsModal() {
   const [agentTab, setAgentTab] = useState<
     "subagents" | "tools" | "plugins" | "acp"
   >("subagents");
-  const [devicesTab, setDevicesTab] = useState<"bridge" | "phone" | "cloud">(
-    "bridge",
-  );
+  const [devicesTab, setDevicesTab] = useState<"bridge" | "cloud">("bridge");
   const [dataTab, setDataTab] = useState<"workspace" | "sync">("workspace");
   const [securityTab, setSecurityTab] = useState<
     "approval" | "env" | "passkeys"
@@ -277,11 +272,7 @@ export default function EnterpriseSettingsModal() {
       subTab === "acp"
     ) {
       setAgentTab(subTab);
-    } else if (
-      subTab === "bridge" ||
-      subTab === "phone" ||
-      subTab === "cloud"
-    ) {
+    } else if (subTab === "bridge" || subTab === "cloud") {
       setDevicesTab(subTab);
     } else if (subTab === "workspace" || subTab === "sync") {
       setDataTab(subTab);
@@ -564,23 +555,17 @@ export default function EnterpriseSettingsModal() {
             <div className={styles.sectionHintBanner}>
               {t(
                 "enterpriseShell.settings.devicesDockHint",
-                "这里用于配对与管理外部设备；如需实时操作手机屏幕、远程桌面或浏览器，请直接在对话右侧扩展栏中打开。",
+                "这里用于连接与管理云端 Tabby（Bridge 节点与云主机）；本地手机连接请前往左侧「应用·设备 → 设备」或在对话右侧扩展栏中打开。",
               )}
             </div>
             <div className={styles.subTabsBar}>
               <Segmented
                 value={devicesTab}
-                onChange={(v) =>
-                  setDevicesTab(v as "bridge" | "phone" | "cloud")
-                }
+                onChange={(v) => setDevicesTab(v as "bridge" | "cloud")}
                 options={[
                   {
                     value: "bridge",
                     label: t("nav.bridge", "Bridge 节点"),
-                  },
-                  {
-                    value: "phone",
-                    label: t("nav.phone", "手机配对"),
                   },
                   {
                     value: "cloud",
@@ -592,9 +577,7 @@ export default function EnterpriseSettingsModal() {
                 ]}
               />
             </div>
-            {devicesTab === "phone" ? (
-              <CompanionPhonesPanel isVisible />
-            ) : devicesTab === "cloud" ? (
+            {devicesTab === "cloud" ? (
               <CloudHostsPage />
             ) : (
               <BridgeSettingsPanel asPage />

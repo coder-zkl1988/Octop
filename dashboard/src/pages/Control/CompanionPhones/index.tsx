@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Modal, Popover, Space, Spin, Typography } from "antd";
@@ -32,6 +32,13 @@ export default function CompanionPhonesPanel({
   const user = useCurrentUser();
   const isAdmin = user?.role === "admin";
   const navigate = useNavigate();
+  const [foreground, setForeground] = useState(() => !document.hidden);
+  useEffect(() => {
+    const changed = () => setForeground(!document.hidden);
+    document.addEventListener("visibilitychange", changed);
+    return () => document.removeEventListener("visibilitychange", changed);
+  }, []);
+  const active = isVisible && foreground;
   const [devices, setDevices] = useState<CompanionDevice[] | null>(null);
   const [settings, setSettings] = useState<CompanionSettings | null>(null);
   const [pairingState, setPairingState] = useState<
@@ -50,13 +57,18 @@ export default function CompanionPhonesPanel({
   const pairingBusy = pairingState === "loading" || !!claimedBy;
   const pollMs = pairingState !== null ? 1000 : DEVICES_POLL_MS;
 
-  const loadDevices = useCallback(async () => {
-    try {
-      const data = await companionApi.devices();
-      setDevices(data.devices);
-    } catch {
-      setDevices((prev) => prev ?? []);
+  const pending = useRef<Promise<void> | null>(null);
+  const loadDevices = useCallback(() => {
+    if (!pending.current) {
+      pending.current = companionApi
+        .devices()
+        .then((data) => setDevices(data.devices))
+        .catch(() => setDevices((prev) => prev ?? []))
+        .finally(() => {
+          pending.current = null;
+        });
     }
+    return pending.current;
   }, []);
 
   const loadSettings = useCallback(async () => {
@@ -68,18 +80,18 @@ export default function CompanionPhonesPanel({
   }, []);
 
   useEffect(() => {
-    if (!isVisible) return;
+    if (!active) return;
     void loadSettings();
     const timer = window.setInterval(() => void loadSettings(), 15_000);
     return () => window.clearInterval(timer);
-  }, [isVisible, loadSettings]);
+  }, [active, loadSettings]);
 
   useEffect(() => {
-    if (!isVisible) return;
+    if (!active) return;
     void loadDevices();
     const timer = window.setInterval(() => void loadDevices(), pollMs);
     return () => window.clearInterval(timer);
-  }, [isVisible, loadDevices, pollMs]);
+  }, [active, loadDevices, pollMs]);
 
   useEffect(() => {
     if (!isVisible) {
@@ -138,47 +150,59 @@ export default function CompanionPhonesPanel({
     );
   };
 
-  const stopTask = async (deviceId: string) => {
-    try {
-      await companionApi.cancelTask(deviceId);
-      message.success(t("companionPhone.stopped", "已停止任务"));
-    } catch {
-      message.error(t("companionPhone.stopFailed", "停止失败"));
-    } finally {
-      void loadDevices();
-    }
-  };
+  const stopTask = useCallback(
+    async (deviceId: string) => {
+      try {
+        await companionApi.cancelTask(deviceId);
+        message.success(t("companionPhone.stopped", "已停止任务"));
+      } catch {
+        message.error(t("companionPhone.stopFailed", "停止失败"));
+      } finally {
+        void loadDevices();
+      }
+    },
+    [loadDevices, t],
+  );
 
-  const renameDevice = async (deviceId: string, name: string) => {
-    try {
-      await companionApi.rename(deviceId, name);
-    } catch {
-      message.error(t("companionPhone.renameFailed", "重命名失败"));
-    } finally {
-      void loadDevices();
-    }
-  };
+  const renameDevice = useCallback(
+    async (deviceId: string, name: string) => {
+      try {
+        await companionApi.rename(deviceId, name);
+      } catch {
+        message.error(t("companionPhone.renameFailed", "重命名失败"));
+      } finally {
+        void loadDevices();
+      }
+    },
+    [loadDevices, t],
+  );
 
-  const unpair = async (deviceId: string) => {
-    try {
-      await companionApi.unpair(deviceId);
-      message.success(t("companionPhone.unpaired", "已解绑"));
-    } catch {
-      message.error(t("companionPhone.unpairFailed", "解绑失败"));
-    } finally {
-      void loadDevices();
-    }
-  };
+  const unpair = useCallback(
+    async (deviceId: string) => {
+      try {
+        await companionApi.unpair(deviceId);
+        message.success(t("companionPhone.unpaired", "已解绑"));
+      } catch {
+        message.error(t("companionPhone.unpairFailed", "解绑失败"));
+      } finally {
+        void loadDevices();
+      }
+    },
+    [loadDevices, t],
+  );
 
-  const viewScreen = (device: CompanionDevice) => {
-    if (mirrorDevice?.device_id === device.device_id) {
-      // Same phone again: remount to reconnect the stream.
-      setMirrorDevice(null);
-      requestAnimationFrame(() => setMirrorDevice(device));
-    } else {
-      setMirrorDevice(device);
-    }
-  };
+  const viewScreen = useCallback(
+    (device: CompanionDevice) => {
+      if (mirrorDevice?.device_id === device.device_id) {
+        // Same phone again: remount to reconnect the stream.
+        setMirrorDevice(null);
+        requestAnimationFrame(() => setMirrorDevice(device));
+      } else {
+        setMirrorDevice(device);
+      }
+    },
+    [mirrorDevice?.device_id],
+  );
 
   const secondsLeft = pairing ? Math.max(0, pairing.expires_at - now) : 0;
   const activeCode = secondsLeft > 0 && !claimedBy ? pairing : null;
@@ -204,7 +228,7 @@ export default function CompanionPhonesPanel({
 
   return (
     <div className={styles.page}>
-      <div className={styles.main}>
+      <div className={styles.main} data-companion-phones="main">
         <div className={styles.toolbar}>
           <Typography.Text type="secondary" className={styles.intro}>
             {t(
@@ -292,7 +316,9 @@ export default function CompanionPhonesPanel({
               <DeviceCard
                 key={device.device_id}
                 device={device}
-                liveThumbnail={isVisible}
+                liveThumbnail={
+                  active && mirrorDevice?.device_id !== device.device_id
+                }
                 onStop={stopTask}
                 onViewScreen={viewScreen}
                 onRename={renameDevice}
@@ -303,7 +329,7 @@ export default function CompanionPhonesPanel({
         )}
       </div>
 
-      {mirrorDevice && (
+      {active && mirrorDevice && (
         <div className={styles.mirrorColumn}>
           <MirrorPanel
             device={mirrorDevice}
