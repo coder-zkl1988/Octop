@@ -368,7 +368,7 @@ describe("paid comment review through the actual plugin page", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     try {
       await openXhsTab("老号接管");
-      fireEvent.change(screen.getByRole("combobox", { name: "" }), {
+      fireEvent.change(screen.getByRole("combobox", { name: "接管账号" }), {
         target: { value: "a1" },
       });
       fireEvent.click(screen.getByRole("button", { name: "授权人工接管" }));

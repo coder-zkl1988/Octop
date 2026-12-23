@@ -42,7 +42,7 @@ function h(type, props, ...children) {
     React.createElement("span", null, ...children),
   );
 }
-const { useEffect, useMemo, useState } = React;
+const { useEffect, useState } = React;
 
 const C = {
   ink: "var(--fn-text-primary, #182230)",
@@ -324,8 +324,8 @@ function operationError(error, locale) {
       "请先查看截图，并核对本人账号、目标笔记和评论原文。",
     comment_stop_reconciliation_required:
       "请先确认手机任务已停止并记录对账，再只读回查。",
-    comment_specific_verification_required: "请在评论审核页完成实际评论核验。",
-    comment_specific_reconciliation_required: "请在评论审核页完成停止对账。",
+    comment_specific_verification_required: "请在「评论互动」的「主动评论」中完成实际评论核验。",
+    comment_specific_reconciliation_required: "请在「评论互动」的「主动评论」中完成停止对账。",
     field_request_required: "地区资料必须由运营明确请求后才能提交。",
     field_budget_blocked:
       "该资料字段仍在滚动变更预算冷却期，请先查看预算状态。",
@@ -397,7 +397,7 @@ function operationError(error, locale) {
   );
 }
 
-function Button({ children, onClick, disabled, primary, danger, ghost }) {
+function Button({ children, onClick, disabled, primary, danger, ghost, ariaLabel, openId }) {
   const [pending, setPending] = useState(false);
   const run = async () => {
     if (!onClick || pending) return;
@@ -425,6 +425,8 @@ function Button({ children, onClick, disabled, primary, danger, ghost }) {
       className: `xhs-btn${primary ? " primary" : ""}${
         danger ? " danger xhs-danger" : ""
       }${ghost ? " is-ghost" : ""}`,
+      "aria-label": ariaLabel,
+      "data-xhs-open": openId,
       onClick: run,
       disabled: disabled || pending,
     },
@@ -916,13 +918,18 @@ function ProjectPanel({
   refresh,
   license,
   modelRef,
+  projectId,
+  guard,
+  go,
+  allowed,
 }) {
-  const projects = rows(snapshot.data?.projects);
+  const projects = rows(snapshot.data?.projects).filter((p) => !projectId || p.id === projectId);
   const canOperate = hasFeature(license, "xhs.ops");
   const canEditProject =
     !readOnly && (canOperate || hasFeature(license, "xhs.content"));
   const [editing, setEditing] = useState(null);
   const [profileProject, setProfileProject] = useState(null);
+  useLeaveGuard(guard, Boolean(editing || profileProject));
   const open = (project) => setEditing(JSON.parse(JSON.stringify(project)));
   const updateField = (section, key, value) =>
     setEditing((current) => ({
@@ -1116,6 +1123,12 @@ function ProjectPanel({
                     },
                     "生成目标画像",
                   ),
+                  !projectId && allowed("personas") && h(Button, {
+                    onClick: () => go("personas", project.id),
+                  }, "规划账号人设"),
+                  !projectId && allowed("bizdocs") && h(Button, {
+                    onClick: () => go("bizdocs", project.id),
+                  }, "查看业务资料"),
                 ),
               ),
               h(
@@ -1590,15 +1603,15 @@ function PersonaChecks({
   );
 }
 
-function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef }) {
+function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef, projectId, guard }) {
   const projects = rows(snapshot.data.projects);
-  const [projectId, setProjectId] = useState("");
   const [count, setCount] = useState("10");
   const [selected, setSelected] = useState([]);
   const [reviewVersion, setReviewVersion] = useState(null);
   const [reviewed, setReviewed] = useState(false);
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState(null);
+  useLeaveGuard(guard, Boolean(editing || note.trim()));
   const project = projects.find((item) => item.id === projectId);
   const accounts = rows(snapshot.data.accounts).filter(
     (item) => item.project_id === projectId,
@@ -1704,29 +1717,8 @@ function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef }) {
       h(
         "div",
         { className: "xhs-2" },
-        h(
-          "label",
-          { className: "xhs-field" },
-          h("div", { className: "xhs-label" }, "人设所属项目"),
-          h(
-            "select",
-            {
-              className: "xhs-select",
-              value: projectId,
-              disabled: readOnly,
-              onChange: (event) => {
-                setProjectId(event.target.value);
-                setSelected([]);
-                setReviewed(false);
-                setNote("");
-                setEditing(null);
-              },
-            },
-            h("option", { value: "" }, "选择项目"),
-            projects.map((item) =>
-              h("option", { key: item.id, value: item.id }, item.name),
-            ),
-          ),
+        !project && h("div", { className: "xhs-empty is-compact" },
+          projects.length ? "选择一个项目，查看人设候选与分布。" : "请先创建项目并确认目标画像。",
         ),
         project &&
           h(Field, {
@@ -1931,7 +1923,9 @@ function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef }) {
   );
 }
 
-function AccountPanel({ snapshot, host, readOnly, refresh }) {
+function AccountPanel({ snapshot, host, readOnly, refresh, allowed, go, focus }) {
+  const canManage = allowed("profile");
+  const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [projectId, setProjectId] = useState("");
   const [name, setName] = useState("");
@@ -1942,6 +1936,7 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
   const projects = rows(snapshot.data.projects);
   const devices = rows(snapshot.devices);
   const open = (account) => {
+    setShowForm(true);
     setEditing(account ? JSON.parse(JSON.stringify(account)) : null);
     setProjectId(account?.project_id || "");
     setName(account?.name || "");
@@ -1949,6 +1944,11 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
     setEntryMode(account?.entry_mode || "existing");
     setPlatformId(account?.platform_account_id || "");
   };
+  useEffect(() => {
+    if (readOnly || !canManage || !focus) return;
+    const target = accounts.find((a) => a.id === focus);
+    if (target) open(target);
+  }, [focus]);
   const save = async () => {
     await host.request("/plugin-apps/xhs-ops/commands", {
       method: "POST",
@@ -1964,7 +1964,8 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
         },
       }),
     });
-    open(null);
+    setShowForm(false);
+    setEditing(null);
     await refresh();
   };
   const transferDevice = async (target) => {
@@ -2021,6 +2022,7 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
       Card,
       {
         title: "账号与设备",
+        className: "xhs-account-list",
         tip: "一台手机同一时间只登录一个账号",
         right: h(
           "span",
@@ -2031,6 +2033,8 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
               : `我的账号 ${accounts.length} 个`,
           ),
           pill(`我的手机 ${devices.length} 台`),
+          canManage && h(Button, { onClick: () => go("profile") }, "档案与转交"),
+          canManage && h(Button, { primary: true, disabled: readOnly, onClick: () => open(null) }, "添加账号"),
         ),
       },
       accounts.length
@@ -2038,6 +2042,8 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
             const dev = devices.find(
               (item) => item.device_id === account.device_id,
             );
+            const health = rows(snapshot.data.account_health).find((x) => x.account_id === account.id);
+            const isNew = account.entry_mode === "new";
             return h(
               "div",
               {
@@ -2048,7 +2054,7 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
               },
               h(
                 "div",
-                { style: { minWidth: 0 } },
+                { className: "xhs-row-body" },
                 h("b", null, account.name),
                 h(
                   "div",
@@ -2069,6 +2075,10 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
                     { className: "xhs-meta" },
                     "设备：" + (dev?.name || account.device_id || "未选择设备"),
                   ),
+                  pill(stageText(snapshot, account)),
+                  health && pill({
+                    healthy: "健康", paused: "已暂停", transferring: "转交中", unconfigured: "待配置",
+                  }[health.state] || "待检查", health.state === "healthy" ? "ok" : "warn"),
                   account.device_id &&
                     pill(
                       dev?.online ? "在线" : "离线",
@@ -2080,10 +2090,13 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
               h(
                 "div",
                 { className: "xhs-row-acts" },
-                account.device_id
-                  ? pill("已配置设备", "ok", true)
-                  : pill("待配置", "warn", true),
-                h(
+                canManage && h(Button, { onClick: () => go("profile", account.id) }, "查看档案"),
+                isNew && allowed("profiles") &&
+                  h(Button, { onClick: () => go("profiles", account.id) }, "新号资料"),
+                !isNew && allowed("audits") &&
+                  h(Button, { onClick: () => go("audits", account.id) }, "老号接管"),
+                canManage && h(Button, { onClick: () => go("operations", { accountId: account.id, projectId: account.project_id }) }, "日常计划"),
+                canManage && h(
                   Button,
                   {
                     primary: !account.device_id,
@@ -2092,12 +2105,11 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
                   },
                   "绑定手机",
                 ),
-                h(
+                canManage && !account.device_id && sources && h(
                   Button,
                   {
                     onClick: () => transferDevice(account),
-                    disabled:
-                      readOnly || Boolean(account.device_id) || !sources,
+                    disabled: readOnly,
                   },
                   "迁移已有设备",
                 ),
@@ -2106,9 +2118,12 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
           })
         : h("div", { className: "xhs-empty" }, "还没有账号"),
     ),
-    h(
-      Card,
-      { title: editing ? "绑定现有账号的手机" : "添加账号" },
+    canManage && showForm && h(
+      Dialog,
+      {
+        title: editing ? "绑定现有账号的手机" : "添加账号",
+        onClose: () => { setEditing(null); setShowForm(false); },
+      },
       h(
         "div",
         { className: "xhs-3" },
@@ -2208,7 +2223,7 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
           },
           "保存账号",
         ),
-        editing && h(Button, { onClick: () => open(null) }, "取消绑定编辑"),
+        h(Button, { onClick: () => { setEditing(null); setShowForm(false); } }, "取消"),
       ),
     ),
   );
@@ -2416,7 +2431,7 @@ const IMAGE_PRESETS = {
   avatar: ["人物半身照 + 自然环境背景", "只拍环境，不出现人物", "自定义"],
   cover: ["当地知名风景 + 人物背影", "生活场景一角", "自定义"],
 };
-function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
+function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef, focus, guard, go, canLeave }) {
   const accounts = rows(snapshot.data?.accounts).filter(
     (account) => account.entry_mode === "new",
   );
@@ -2514,8 +2529,11 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
     );
   };
   useEffect(() => {
-    if (!accountId && accounts.length) open(accounts[0]);
-  }, [accounts.length]);
+    if (!accountId && accounts.length) {
+      const target = focus ? accounts.find((a) => a.id === focus) : accounts[0];
+      if (target) open(target);
+    }
+  }, [accounts.length, focus]);
   useEffect(() => {
     if (readOnly) return;
     let active = true;
@@ -2606,6 +2624,7 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
       );
     }
   };
+  useLeaveGuard(guard, dirty);
   if (!accounts.length)
     return h(
       "div",
@@ -2614,8 +2633,9 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
       h(
         "p",
         null,
-        "请先在人设规划中采用新号并审核人设，或在账号与设备中添加新号。已有账号的资料修改请使用诊断与变更。",
+        "请先在人设规划中采用新号并审核人设，或在账号管理中添加新号。已有账号的资料修改请使用老号接管。",
       ),
+      h(Button, { onClick: () => go("personas") }, "前往人设规划"),
     );
   const disabled = readOnly || stale;
   const phoneDisabled = disabled || dirty || !account?.device_id;
@@ -2647,7 +2667,7 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
         title: "新号公开资料",
         right:
           account &&
-          h(Button, { onClick: () => open(account) }, "重新载入资料"),
+          h(Button, { onClick: () => canLeave() && open(account) }, "重新载入资料"),
       },
       h(
         "label",
@@ -2659,7 +2679,7 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
             className: "xhs-select",
             value: accountId,
             onChange: (event) =>
-              open(accounts.find((item) => item.id === event.target.value)),
+              canLeave() && open(accounts.find((item) => item.id === event.target.value)),
           },
           h("option", { value: "", disabled: true }, "选择账号"),
           accounts.map((item) =>
@@ -3345,15 +3365,24 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
   );
 }
 
-function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
+function BatchPanel({ snapshot, host, readOnly, refresh, license, focus, guard }) {
   const data = snapshot.data || {};
-  const [editing, setEditing] = useState(null);
+  const [initial] = useState(() => rows(focus).map((id) => rows(data.drafts).find((d) => d.id === id)).filter(Boolean));
+  const [editing, setEditing] = useState(initial.length ? {} : null);
   const [prechecked, setPrechecked] = useState(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [name, setName] = useState("");
-  const [projectId, setProjectId] = useState("");
-  const [items, setItems] = useState([]);
+  const [projectId, setProjectId] = useState(initial[0]?.project_id || "");
+  const [items, setItems] = useState(() => initial.map((d) => ({
+    id: crypto.randomUUID(), draft_id: d.id, account_id: d.account_id || "",
+  })));
   const canPublish = !readOnly && hasFeature(license, "xhs.publish");
+  const draftById = new Map(rows(data.drafts).map((d) => [d.id, d]));
+  const matchingAccount = (id, a) => {
+    const assigned = draftById.get(id)?.account_id;
+    return a.project_id === projectId && (!assigned || assigned === a.id);
+  };
+  useLeaveGuard(guard, Boolean(editing && (name || items.length)));
   const command = async (command, payload) => {
     const result = await host.request("/plugin-apps/xhs-ops/commands", {
       method: "POST",
@@ -3435,7 +3464,7 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
   return h(
     "div",
     { className: "xhs-stack" },
-    h(
+    !editing && !prechecked && h(
       Card,
       {
         title: "批量发布",
@@ -3612,12 +3641,15 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
                     className: "xhs-select",
                     value: item.draft_id,
                     disabled: !canPublish,
-                    onChange: (event) =>
-                      update(item.id, { draft_id: event.target.value }),
+                    onChange: (event) => {
+                      const id = event.target.value;
+                      update(item.id, { draft_id: id, account_id: draftById.get(id)?.account_id || "" });
+                    },
                   },
                   h("option", { value: "" }, "选择草稿"),
                   rows(data.drafts)
-                    .filter((draft) => draft.project_id === projectId)
+                    .filter((draft) => draft.project_id === projectId &&
+                      (draft.id === item.draft_id || readyForPublish(snapshot, draft)))
                     .map((draft) =>
                       h(
                         "option",
@@ -3642,7 +3674,7 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
                   },
                   h("option", { value: "" }, "选择账号与手机"),
                   rows(data.accounts)
-                    .filter((account) => account.project_id === projectId)
+                    .filter((account) => matchingAccount(item.draft_id, account))
                     .map((account) =>
                       h(
                         "option",
@@ -3679,7 +3711,8 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
                 !projectId ||
                 !name.trim() ||
                 !items.length ||
-                items.some((item) => !item.draft_id || !item.account_id),
+                items.some((item) => !draftById.has(item.draft_id) ||
+                  !rows(data.accounts).some((a) => a.id === item.account_id && matchingAccount(item.draft_id, a))),
               onClick: async () => {
                 await command("batch.save", {
                   id: editing.id || "",
@@ -4037,11 +4070,11 @@ function OperationPlanEditor({ plan, index, onChange, disabled }) {
     }),
   );
 }
-function OperationsPanel({ snapshot, host, readOnly, refresh }) {
+function OperationsPanel({ snapshot, host, readOnly, refresh, license, go, focus, guard }) {
   const accounts = rows(snapshot.data?.accounts);
   const allDays = rows(snapshot.data?.operation_days);
   const clock = snapshot.data?.operation_clock || {};
-  const [accountId, setAccountId] = useState("");
+  const accountId = focus?.accountId || "";
   const account = accounts.find((item) => item.id === accountId);
   const days = allDays.filter((item) => item.account_id === accountId);
   const todayPlan = [...days]
@@ -4055,6 +4088,7 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
   const [planDirty, setPlanDirty] = useState(false);
   const [prechecked, setPrechecked] = useState(null);
   const [acknowledged, setAcknowledged] = useState(false);
+  useLeaveGuard(guard, settingsDirty || planDirty);
   const clearCheck = () => {
     setPrechecked(null);
     setAcknowledged(false);
@@ -4196,6 +4230,7 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
       Card,
       {
         title: "日常运营",
+        right: h(RunAction, { snapshot, host, readOnly, refresh, license, kind: "browse", focus: accountId }),
         tip:
           "服务器日期 " +
           text(clock.date) +
@@ -4215,7 +4250,10 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
             {
               className: "xhs-select",
               value: accountId,
-              onChange: (event) => setAccountId(event.target.value),
+              onChange: (event) => {
+                const selected = accounts.find((a) => a.id === event.target.value);
+                go("operations", { accountId: selected?.id, projectId: selected?.project_id });
+              },
             },
             h("option", { value: "" }, "选择运营账号"),
             accounts.map((item) =>
@@ -4226,6 +4264,13 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
               ),
             ),
           ),
+        ),
+        account && h("div", { className: "xhs-mix-pills" },
+          pill(rows(snapshot.data.projects).find((p) => p.id === account.project_id)?.name || "未选项目"),
+          pill(stageText(snapshot, account), "ok"),
+          account.entry_mode === "new" && h(Button, {
+            ghost: true, onClick: () => go("coldstart", focus),
+          }, "查看阶段方案"),
         ),
       ),
     ),
@@ -5628,7 +5673,7 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
                   )
                 : h(
                     Button,
-                    { primary: true, onClick: () => go("build", "profile") },
+                    { primary: true, onClick: () => go("profile") },
                     "换一个关键词",
                   );
             })(),
@@ -5659,7 +5704,7 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
               }[snapshot.data.coldstart_observation.drift] || ""
             } · 运营观察`,
           },
-          h(Button, { onClick: () => go("build", "profile") }, "调整兴趣池"),
+          h(Button, { onClick: () => go("profile") }, "调整兴趣池"),
         ),
       h(
         Row,
@@ -5669,14 +5714,14 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
             ? "有关键词回执偏少，可以检查画像里的垂直兴趣"
             : `近 ${days} 天没有需要修改的信号`,
         },
-        h(Button, { onClick: () => go("build", "projects") }, "编辑画像"),
+        h(Button, { onClick: () => go("projects") }, "编辑画像"),
       ),
       h(
         "div",
         { className: "xhs-actions" },
         h(
           Button,
-          { primary: true, onClick: () => go("nurture", "operations") },
+          { primary: true, onClick: () => go("operations") },
           "应用调整并新建下一轮",
         ),
       ),
@@ -5804,19 +5849,48 @@ function ReadStop({ disabled, onClick }) {
   );
 }
 
-function RunPanel({ snapshot, host, readOnly, refresh, license }) {
-  const runs = rows(snapshot.data && snapshot.data.runs);
-  const accounts = rows(snapshot.data && snapshot.data.accounts);
-  const drafts = rows(snapshot.data && snapshot.data.drafts);
-  const [accountId, setAccountId] = useState("");
-  const [draftId, setDraftId] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const kinds = [
-    { id: "publish", label: "发布", feature: "xhs.publish" },
-    { id: "browse", label: "浏览采样", feature: "xhs.ops" },
-    { id: "audit", label: "账号审计", feature: "xhs.takeover" },
-  ].filter((item) => hasFeature(license, item.feature));
-  const [kind, setKind] = useState(kinds[0] ? kinds[0].id : "publish");
+function RunAction(props) {
+  const [open, setOpen] = useState(false);
+  const title = props.kind === "audit" ? "账号审计" : "浏览采样";
+  return h(React.Fragment, null,
+    h(Button, { onClick: () => setOpen(true) }, title),
+    open && h(Dialog, { title, onClose: () => setOpen(false) }, h(RunPanel, props)),
+  );
+}
+function RunPanel({ snapshot, host, readOnly, refresh, license, kind, focus, go }) {
+  const allRuns = rows(snapshot.data.runs);
+  const accounts = rows(snapshot.data.accounts).filter(
+    (a) => kind !== "audit" || a.entry_mode !== "new",
+  );
+  const drafts = rows(snapshot.data.drafts);
+  const publishing = kind === "publish";
+  const initial = publishing && drafts.find((d) => d.id === focus);
+  const [accountId, setAccountId] = useState(
+    publishing ? initial?.account_id || "" : (kind && focus) || "",
+  );
+  const [draftId, setDraftId] = useState(initial?.id || "");
+  const [filters, setFilters] = useState(kind ? {} : focus || {});
+  const [statusFilter, setStatusFilter] = useState(focus?.status || "all");
+  const account = accounts.find((a) => a.id === accountId);
+  const draft = drafts.find((d) => d.id === draftId);
+  const compatible = (d, a) => !a ||
+    (d.project_id === a.project_id && (!d.account_id || d.account_id === a.id));
+  const canPrepare = !readOnly && account && (!publishing ||
+    (draft && compatible(draft, account) && readyForPublish(snapshot, draft)));
+  const runs = allRuns.filter((r) =>
+    (!kind || r.kind === kind || (publishing && r.kind === "publish_check")) &&
+    (!kind || publishing || !accountId || r.account_id === accountId) &&
+    (!filters.runId || r.id === filters.runId) &&
+    (!filters.draftId || (r.draft_id || r.draft_snapshot?.id) === filters.draftId) &&
+    (!filters.accountId || r.account_id === filters.accountId) &&
+    (!filters.kind || r.kind === filters.kind) &&
+    (!filters.date || dayKey(r.created_at, tz(snapshot)) === filters.date),
+  );
+  const filtering = Object.values(filters).some(Boolean);
+  const clearFilters = () => {
+    setFilters({});
+    setStatusFilter("all");
+  };
   const [confirm, setConfirm] = useState(false);
   const [consent, setConsent] = useState(null);
   const [operationKey, setOperationKey] = useState("");
@@ -5848,26 +5922,40 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
           },
         }),
       });
-      const consentRows =
-        result &&
-        result.data &&
-        (result.data.consents || result.data.prechecks);
-      const latest = Array.isArray(consentRows)
-        ? consentRows[consentRows.length - 1]
-        : null;
-      setConsent(
-        latest || {
-          confirm_digest: result && result.confirm_digest,
-          expires_at: result && result.expires_at,
-        },
+      const previous = new Set(rows(snapshot.data.prechecks).map((c) => c.digest));
+      const latest = rows(result?.data?.prechecks).findLast(
+        (c) => c.account_id === accountId && !previous.has(c.digest),
       );
+      const digest = latest?.digest || result?.confirm_digest;
+      if (publishing && !digest)
+        throw new Error("未取得本篇笔记的发布预检，请重新检查。");
+      setConsent({
+        digest,
+        expires_at: latest?.expires_at || result?.expires_at,
+        accountVersion: account.version,
+        deviceId: account.device_id,
+        draftVersion: draft?.version,
+        licenseVersion: license.version,
+      });
       setConfirm(true);
       await refresh();
     } finally {
       setPrechecking(false);
     }
   };
+  const changed = consent && (
+    consent.accountVersion !== account?.version ||
+    consent.deviceId !== account?.device_id ||
+    consent.draftVersion !== draft?.version ||
+    consent.licenseVersion !== license.version ||
+    (consent.expires_at && Date.parse(consent.expires_at) <= Date.now())
+  );
   const start = async () => {
+    if (!canPrepare || !consent || changed) return;
+    if (consent.expires_at && Date.parse(consent.expires_at) <= Date.now()) {
+      setConfirm(false);
+      throw new Error("操作预览已过期，请重新预检。");
+    }
     await host.request("/plugin-apps/xhs-ops/commands", {
       method: "POST",
       body: JSON.stringify({
@@ -5877,20 +5965,21 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
           account_id: accountId,
           draft_id: kind === "publish" ? draftId || undefined : undefined,
           idempotency_key: operationKey,
-          confirm_digest: consent && (consent.confirm_digest || consent.digest),
+          confirm_digest: consent.digest,
           confirmed: true,
         },
       }),
     });
     setConfirm(false);
+    if (publishing) {
+      setDraftId("");
+      toast("已提交执行，请在发布记录中核对结果。");
+    }
     await refresh();
   };
-  const accountOptions = accounts.map((a) =>
-    h("option", { key: a.id, value: a.id }, a.name),
-  );
   const draftOptions = drafts
-    .filter((d) => !lockedForPublish(draftStatus(snapshot, d)))
-    .map((d) => h("option", { key: d.id, value: d.id }, d.title));
+    .filter((d) => readyForPublish(snapshot, d) && compatible(d, account))
+    .map((d) => [d.id, d.title || "未命名草稿"]);
   const isRunning = (r) =>
     ["queued", "waiting", "preparing", "running", "cancelling"].includes(
       r.status,
@@ -5900,7 +5989,7 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
       runStatus(r),
     );
   const isIssue = (r) =>
-    ["unknown", "interrupted", "failed", "error"].includes(runStatus(r));
+    ["unknown", "interrupted", "failed", "error", "blocked", "platform_rejected"].includes(runStatus(r));
   const filteredRuns = runs.filter((r) =>
     statusFilter === "running"
       ? isRunning(r)
@@ -5913,126 +6002,95 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
   return h(
     "div",
     { className: "xhs-stack" },
-    h(
+    kind && h(
       Card,
       {
-        title: kind === "audit" ? "只读盘点" : "发布确认",
-        tip:
-          kind === "audit"
-            ? "只读取指定账号的个人主页和可见作品，不修改资料或互动。结果需另行确认。"
-            : "发布前请确认账号、草稿和设备均已就绪。",
+        title: publishing ? "发布确认" : kind === "audit" ? "只读盘点" : "浏览采样",
+        tip: publishing
+          ? "只显示与账号匹配且已审核的草稿。生成预览后，确认才会开始发布。"
+          : "先核对账号与手机，生成预览后再确认执行。",
       },
       h(
         "div",
-        { className: "xhs-3" },
-        h(
-          "label",
-          { className: "xhs-field" },
-          h("div", { className: "xhs-label" }, "任务类型"),
-          h(
-            "select",
-            {
-              className: "xhs-select",
-              value: kind,
-              onChange: (e) => setKind(e.target.value),
-              disabled: readOnly,
-            },
-            kinds.map((item) =>
-              h("option", { key: item.id, value: item.id }, item.label),
-            ),
-          ),
-        ),
-        h(
-          "label",
-          { className: "xhs-field" },
-          h("div", { className: "xhs-label" }, "账号"),
-          h(
-            "select",
-            {
-              className: "xhs-select",
-              value: accountId,
-              onChange: (e) => setAccountId(e.target.value),
-              disabled: readOnly,
-            },
-            h("option", { value: "" }, "选择账号"),
-            accountOptions,
-          ),
-        ),
-        h(
-          "label",
-          { className: "xhs-field" },
-          h("div", { className: "xhs-label" }, "草稿"),
-          h(
-            "select",
-            {
-              className: "xhs-select",
-              value: draftId,
-              onChange: (e) => setDraftId(e.target.value),
-              disabled: readOnly,
-            },
-            h("option", { value: "" }, "选择草稿"),
-            draftOptions,
-          ),
-        ),
-      ),
-      h(
-        "div",
-        { className: "xhs-actions" },
-        h(
-          Button,
-          {
-            primary: true,
-            onClick: prepare,
-            disabled:
-              readOnly ||
-              prechecking ||
-              !accountId ||
-              (kind === "publish" && !draftId),
+        { className: "xhs-2" },
+        h(Select, {
+          label: "账号",
+          value: accountId,
+          disabled: readOnly || prechecking,
+          options: [["", "选择账号"], ...accounts.map((a) => [a.id, a.name || a.id])],
+          onChange: (id) => {
+            setAccountId(id);
+            if (draft && !compatible(draft, accounts.find((a) => a.id === id)))
+              setDraftId("");
           },
-          prechecking ? "生成预览…" : "生成操作预览",
+        }),
+        publishing && h(Select, {
+          label: "草稿",
+          value: draftId,
+          disabled: readOnly || prechecking,
+          options: [["", "选择已审核草稿"], ...draftOptions],
+          onChange: (id) => {
+            setDraftId(id);
+            const owner = drafts.find((d) => d.id === id)?.account_id;
+            if (owner) setAccountId(owner);
+          },
+        }),
+      ),
+      publishing && !draftOptions.length && h(
+        "div", { className: "xhs-callout" },
+        "暂无匹配的已审核草稿。",
+        hasFeature(license, "xhs.content") && h(Button, { ghost: true, onClick: () => go("plan") }, "去内容计划"),
+      ),
+      !confirm && h("div", { className: "xhs-actions" },
+        h(Button, { primary: true, onClick: prepare, disabled: !canPrepare || prechecking }, "生成操作预览"),
+      ),
+      confirm && consent && h(
+        "section",
+        { className: "xhs-subcard xhs-card-warn", "aria-label": "操作预览" },
+        h("strong", null, publishing ? "确认发布此草稿？" : "确认开始此任务？"),
+        h("p", null, accountName(snapshot, accountId), " · ", deviceName(snapshot, account?.device_id)),
+        publishing && draft && h(React.Fragment, null,
+          h("h4", null, draft.title, " · v", draft.version),
+          h("p", { style: { whiteSpace: "pre-wrap" } }, draft.content),
+          rows(draft.hashtags).map((tag) => "#" + tag).join(" "),
+          h("div", { className: "xhs-actions" }, rows(draft.images).map((image, i) =>
+            h(PrivateImage, { key: i, image, host, className: "xhs-preview", alt: `发布图 ${i + 1}` }),
+          )),
+        ),
+        changed
+          ? h("div", { role: "alert", className: "xhs-callout warn" }, "预览已失效，请返回重新检查。")
+          : consent.expires_at && h("div", { className: "xhs-meta" }, "预检有效至 ", fmt(consent.expires_at, tz(snapshot))),
+        h("div", { className: "xhs-actions" },
+          h(Button, { primary: true, disabled: !canPrepare || changed, onClick: start }, "确认并开始"),
+          h(Button, { onClick: () => { setConfirm(false); setConsent(null); } }, "返回检查"),
         ),
       ),
-      confirm &&
-        consent &&
-        h(
-          "div",
-          { className: "xhs-subcard xhs-card-warn" },
-          h(
-            "strong",
-            null,
-            kind === "publish" ? "确认发布此草稿？" : "确认开始此任务？",
-          ),
-          h(
-            "div",
-            { className: "xhs-meta" },
-            "确认摘要：",
-            text(consent.confirm_digest || consent.digest),
-            " · 有效至 ",
-            text(consent.expires_at),
-          ),
-          h(
-            "div",
-            { className: "xhs-actions" },
-            h(Button, { primary: true, onClick: start }, "确认并开始"),
-            h(
-              Button,
-              {
-                onClick: () => {
-                  setConfirm(false);
-                  setConsent(null);
-                },
-              },
-              "返回检查",
-            ),
-          ),
-        ),
     ),
     h(
       Card,
       {
-        title: "运行记录",
+        title: publishing ? "发布记录" : "运行记录",
         right: pill(`${runs.length} 条记录`),
       },
+      !kind && h(
+        "div", { className: "xhs-run-filters" },
+        h(Select, {
+          ariaLabel: "筛选运行账号", value: filters.accountId || "",
+          options: [["", "全部账号"], ...accounts.map((a) => [a.id, a.name || a.id])],
+          onChange: (accountId) => setFilters({ ...filters, accountId }),
+        }),
+        h(Select, {
+          ariaLabel: "筛选任务类型", value: filters.kind || "",
+          options: [["", "全部类型"], ...[...new Set(allRuns.map((r) => r.kind))].map((k) => [k, RUN_LABELS[k] || k])],
+          onChange: (kind) => setFilters({ ...filters, kind }),
+        }),
+        h("input", {
+          className: "xhs-input", type: "date", "aria-label": "运行日期", value: filters.date || "",
+          onChange: (e) => setFilters({ ...filters, date: e.target.value }),
+        }),
+        (filters.runId || filters.draftId) && pill(filters.runId ? "指定任务" : "指定草稿"),
+        filtering && h(Button, { ghost: true, onClick: clearFilters }, "重置筛选"),
+      ),
       h(
         "div",
         { className: "xhs-toolbar" },
@@ -6101,6 +6159,7 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
                 h(
                   "div",
                   { className: "xhs-meta" },
+                  r.account_id && accountName(snapshot, r.account_id) + " · ",
                   fmt(r.created_at, tz(snapshot)),
                   r.error ? " · " + operationError(r.error, "zh") : "",
                 ),
@@ -6136,7 +6195,7 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
                       disabled:
                         readOnly ||
                         !hasFeature(license, "xhs.publish") ||
-                        runs.some(
+                        allRuns.some(
                           (t) =>
                             t.id === r.review_check_id &&
                             ["queued", "preparing", "running"].includes(
@@ -6207,7 +6266,7 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
                   h(
                     "p",
                     { className: "xhs-meta", style: { margin: 0 } },
-                    "请在评论审核页完成停止对账和实际结果核验。",
+                    "请在「评论互动」的「主动评论」中完成停止对账和实际结果核验。",
                   ),
                 ["unknown", "interrupted"].includes(r.status) &&
                   !["comment", "comment_check"].includes(r.kind) &&
@@ -6287,14 +6346,14 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
         : h(
             "div",
             { className: "xhs-empty" },
-            statusFilter === "all" ? "暂无运行记录" : "当前筛选下暂无运行记录",
-            statusFilter !== "all" &&
+            statusFilter === "all" && !filtering ? "暂无运行记录" : "当前筛选下暂无运行记录",
+            (statusFilter !== "all" || filtering) &&
               h(
                 "div",
                 { style: { marginTop: 8 } },
                 h(
                   Button,
-                  { onClick: () => setStatusFilter("all") },
+                  { onClick: clearFilters },
                   "查看全部",
                 ),
               ),
@@ -6742,7 +6801,7 @@ function CommentsPanel({ snapshot, host, readOnly, refresh, modelRef }) {
     h(
       Card,
       {
-        title: "评论审核",
+        title: "主动评论审核",
         tip: `${clock?.date || "服务器日期未读取"} · ${
           clock?.timezone || "服务器时区未读取"
         }；发送时段 08:00–23:00，浏览结束后至少间隔10分钟。`,
@@ -7301,12 +7360,12 @@ function DiagnosisCard({ d, account, cmd, host, readOnly, refresh, modelRef }) {
   );
 }
 
-function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
-  const accounts = rows(snapshot.data.accounts);
+function AuditPanel({ snapshot, host, readOnly, refresh, modelRef, license, focus, go, guard }) {
+  const accounts = rows(snapshot.data.accounts).filter((a) => a.entry_mode !== "new");
   const audits = rows(snapshot.data.audits);
   const diagnoses = rows(snapshot.data.diagnoses);
   const orders = rows(snapshot.data.change_orders);
-  const [accountId, setAccountId] = useState("");
+  const accountId = accounts.find((a) => a.id === focus)?.id || "";
   const [nickname, setNickname] = useState("");
   const [bio, setBio] = useState("");
   const [occupation, setOccupation] = useState("");
@@ -7314,6 +7373,7 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
   const [avatarImage, setAvatarImage] = useState(null);
   const [coverImage, setCoverImage] = useState(null);
   const [readingProfileImage, setReadingProfileImage] = useState(false);
+  useLeaveGuard(guard, Boolean(nickname || bio || occupation || region || avatarImage || coverImage));
   const cmd = async (command, payload) => {
     await host.request("/plugin-apps/xhs-ops/commands", {
       method: "POST",
@@ -7326,7 +7386,10 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
     { className: "xhs-stack" },
     h(
       Card,
-      { title: "诊断" },
+      {
+        title: "诊断",
+        right: h(RunAction, { snapshot, host, readOnly, refresh, license, kind: "audit", focus: accountId }),
+      },
       h(
         "div",
         { className: "xhs-toolbar" },
@@ -7335,9 +7398,9 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
           {
             className: "xhs-select",
             style: { maxWidth: 320 },
+            "aria-label": "接管账号",
             value: accountId,
-            onChange: (e) => setAccountId(e.target.value),
-            disabled: readOnly,
+            onChange: (e) => go("audits", e.target.value),
           },
           h("option", { value: "" }, "选择账号"),
           accounts.map((a) => h("option", { key: a.id, value: a.id }, a.name)),
@@ -7523,7 +7586,7 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
             ),
           ),
         ),
-      diagnoses.map((d) =>
+      diagnoses.filter((d) => !accountId || d.account_id === accountId).map((d) =>
         h(DiagnosisCard, {
           key: d.id,
           d,
@@ -7721,7 +7784,7 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
           "创建变更单",
         ),
       ),
-      orders.map((o) =>
+      orders.filter((o) => !accountId || o.account_id === accountId).map((o) =>
         h(
           "div",
           { className: "xhs-row", key: o.id },
@@ -8065,7 +8128,7 @@ const css2 = `
   .xhs-level:hover:not(.is-off) { border-color:#cbd2dc; }
   .xhs-level.is-active { border-color:${C.red}; background:rgba(255,36,66,.05); box-shadow:0 0 0 1px rgba(255,36,66,.18); }
   .xhs-level.is-off { opacity:.55; cursor:not-allowed; }
-  .xhs-chip { display:block; border-radius:6px; padding:4px 7px; margin-bottom:4px; font-size:11px; background:${C.soft}; cursor:grab; border:1px solid transparent; transition:box-shadow .14s ease, border-color .14s ease; }
+  .xhs-chip { display:block; font-family:inherit; text-align:left; width:100%; color:inherit; border-radius:6px; padding:4px 7px; margin-bottom:4px; font-size:11px; background:${C.soft}; cursor:grab; border:1px solid transparent; transition:box-shadow .14s ease, border-color .14s ease; }
   .xhs-chip:hover { border-color:rgba(15,23,42,.1); box-shadow:0 2px 6px rgba(15,23,42,.08); }
   .xhs-cal-cell { min-height:40px; min-width:92px; padding:4px; border-radius:7px; transition:background-color .12s ease, outline-color .12s ease; }
   .xhs-cal-cell.is-today { background:rgba(255,36,66,.035); }
@@ -8090,6 +8153,16 @@ const css2 = `
   .xhs-pill.src-ai { background:#eef4ff; color:#2f5bd7; } .xhs-pill.src-instruction { background:#fff4e5; color:${C.amber}; } .xhs-pill.src-material { background:#eaf7ee; color:${C.green}; }
   .xhs-blk.publish { background:#ffe3e7; color:#d81b3c; } .xhs-blk.nurture, .xhs-blk.browse { background:#eef4ff; color:#2f5bd7; } .xhs-blk.reply, .xhs-blk.inbox { background:#eaf7ee; color:${C.green}; } .xhs-blk.paused { background:repeating-linear-gradient(45deg,#ececec,#ececec 5px,#f7f7f7 5px,#f7f7f7 10px); color:${C.muted}; }
   .xhs-step-n { background:${C.soft}; color:${C.muted}; } .xhs-step-n.done { background:#eaf7ee; color:${C.green}; }
+  .xhs-run-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px; }
+  .xhs-run-filters :is(.xhs-input,.xhs-select) { flex:1 1 148px; min-width:0; max-width:230px; margin:0; }
+  .xhs-viewbar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .xhs-views { display:inline-flex; flex-wrap:wrap; gap:2px; padding:3px; border-radius:9px; background:var(--fn-bg-secondary,#f3f4f6); }
+  .xhs-views button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:30px; padding:4px 12px; background:transparent; border:0; border-radius:7px; font:inherit; color:var(--fn-text-secondary,#606779); cursor:pointer; }
+  .xhs-views button:hover { color:var(--fn-text-primary,#182230); }
+  .xhs-views button[aria-pressed=true] { background:var(--fn-bg-elevated,#fff); color:var(--fn-text-primary,#182230); font-weight:600; box-shadow:0 1px 4px rgba(17,25,46,.1); }
+  .xhs-views button:focus-visible, .xhs-chip:focus-visible { outline:2px solid #fc5972; outline-offset:1px; }
+  .xhs-views .xhs-tab-cnt { color:#d81b3c; background:#ffecef; }
+  .xhs-editor-back { font-family:inherit; }
   .xhs-seg { display:inline-flex; align-items:center; gap:2px; padding:2px; border-radius:999px; background:var(--surface-2,#f3f4f6); flex:none; }
   .xhs-seg-btn { border:0; background:transparent; color:${C.muted}; font:inherit; font-size:12px; font-weight:500; padding:5px 10px; border-radius:999px; cursor:pointer; white-space:nowrap; }
   .xhs-seg-btn.is-active { background:#fff; color:#182230; font-weight:600; box-shadow:0 1px 2px rgba(15,23,42,.08); }
@@ -8180,7 +8253,13 @@ const css2 = `
   .xhs-bulkbar .xhs-input, .xhs-bulkbar .xhs-select { margin-top:0; height:30px; padding:0 8px; font-size:12px; border-radius:7px; }
   .xhs-inline-pair { display:inline-flex; align-items:center; gap:4px; max-width:100%; flex-wrap:wrap; }
   .xhs-card-head > *, .xhs-head-actions, .xhs-queue-bar .xhs-tabs { max-width:100%; }
-  .xhs-app > .xhs-tabs { flex-wrap:wrap; row-gap:0; }
+  .xhs-navbar { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:6px 14px; border-bottom:1px solid var(--border,#e5e7eb); margin-bottom:16px; }
+  .xhs-navbar > .xhs-tabs { flex-wrap:wrap; row-gap:0; border:0; margin:0 0 -1px; }
+  .xhs-navbar > .xhs-viewbar { margin:0 0 6px; min-width:0; }
+  .xhs-navbar .xhs-views { max-width:100%; }
+  .xhs-navbar .xhs-views button { min-height:26px; font-size:12.5px; padding:4px 10px; }
+  .xhs-navbar .xhs-select { height:32px; min-height:32px; }
+  .xhs-app details > summary { cursor:pointer; font-weight:600; }
   html[data-theme="dark"] .xhs-app { color-scheme:dark; }
   html[data-theme="dark"] .xhs-app :is(.xhs-tab.active,.xhs-tab.is-active,.xhs-group.active,.xhs-stat.is-bad .xhs-stat-val,.xhs-bulk-count,.xhs-btn.danger) { color:#ff8194; }
   html[data-theme="dark"] .xhs-stat.is-ok .xhs-stat-val { color:#61dc9b; }
@@ -8198,7 +8277,7 @@ const css2 = `
   @container xhs (max-width:860px) {
     .xhs-two, .xhs-even, .xhs-2, .xhs-3, .xhs-4 { grid-template-columns:minmax(0,1fr); }
     .xhs-grid-3 { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .xhs-app > .xhs-tabs .xhs-tab { padding:8px; }
+    .xhs-navbar > .xhs-tabs .xhs-tab { padding:8px; }
     .xhs-filterbar .xhs-tabs { flex-basis:100%; }
   }
   @container xhs (max-width:680px) {
@@ -8208,6 +8287,15 @@ const css2 = `
     .xhs-stat { padding:10px 12px; }
     .xhs-stat-val { font-size:21px; margin:4px 0; }
     .xhs-head-select { flex:1 1 100px; min-width:0; }
+    .xhs-navbar { align-items:stretch; border:0; margin:0 0 12px; gap:8px; }
+    .xhs-navbar > .xhs-tabs { width:100%; border-bottom:1px solid var(--border,#e5e7eb); margin:0; }
+    .xhs-navbar > .xhs-viewbar { flex:1; margin:0; }
+    .xhs-navbar .xhs-views button { font-size:12px; padding:5px 7px; }
+    .xhs-navbar .xhs-select { flex:auto; }
+    .xhs-account-list .xhs-row-acts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+    .xhs-account-list .xhs-row-acts .xhs-btn { justify-content:center; }
+    .xhs-account-list .xhs-queue-card-right { justify-content:space-between; width:100%; }
+    .xhs-account-list .xhs-queue-card-right .xhs-pill { flex:1 1 42%; justify-content:center; }
     .xhs-hbtn { padding:0 10px; }
     .xhs-queue-bar, .xhs-filterbar { gap:6px; }
     .xhs-tabs { flex-wrap:wrap; row-gap:0; }
@@ -8219,7 +8307,7 @@ const css2 = `
     .xhs-groups { display:flex; gap:1px; }
     .xhs-group { flex:auto; justify-content:center; font-size:12px; padding:4px; }
     .xhs-stat-ic { display:none; }
-    .xhs-app > .xhs-tabs .xhs-tab, .xhs-tab { font-size:12px; padding:8px 6px; }
+    .xhs-navbar > .xhs-tabs .xhs-tab, .xhs-tab { font-size:12px; padding:8px 6px; }
     .xhs-app .xhs-btn { max-width:100%; white-space:normal; }
   }
 `;
@@ -9052,6 +9140,8 @@ function tz(snapshot) {
   return (
     snapshot.data?.operation_clock?.timezone ||
     snapshot.data?.comment_clock?.timezone ||
+    snapshot.data?.reports?.timezone ||
+    snapshot.serverTimezone ||
     "Asia/Shanghai"
   );
 }
@@ -9082,12 +9172,20 @@ const dayKey = (iso, zone) =>
   fmt(iso, zone, { year: "numeric", month: "2-digit", day: "2-digit" });
 const hm = (iso, zone) =>
   fmt(iso, zone, { hour: "2-digit", minute: "2-digit" });
-function localInput(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 16);
+function localInput(iso, zone) {
+  return iso ? `${dayKey(iso, zone)}T${hm(iso, zone)}` : "";
+}
+// datetime-local has no offset. Resolve the entered wall time in the server
+// zone, then round-trip it so a skipped DST hour cannot silently move a post.
+function scheduleIso(value, zone) {
+  const wallTime = Date.parse(value + "Z");
+  let timestamp = wallTime;
+  for (let i = 0; i < 3; i++) {
+    const displayed = localInput(timestamp, zone);
+    if (displayed === value) return new Date(timestamp).toISOString();
+    timestamp += wallTime - Date.parse(displayed + "Z");
+  }
+  throw new Error(`请重新选择发布时间，该时间在 ${zone} 无效。`);
 }
 function accountName(snapshot, id) {
   const account = rows(snapshot.data.accounts).find((a) => a.id === id);
@@ -9580,7 +9678,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           label: "待审核内容",
           value: pending.length,
           tone: pending.length ? "warn" : "",
-          onClick: () => go("content", "plan"),
+          onClick: () => go("plan"),
           sub: `其中 ${
             pending.filter((d) => d.source === "ai").length
           } 篇来自 AI 主动`,
@@ -9588,7 +9686,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
         {
           label: "本周已排期",
           value: scheduled.length,
-          onClick: () => go("publish", "calendar"),
+          onClick: () => go("calendar"),
           sub: `覆盖 ${
             new Set(scheduled.map((d) => d.account_id)).size
           } 个账号`,
@@ -9599,14 +9697,14 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             nurture.filter((q) => ["running", "preparing"].includes(q.status))
               .length
           } / ${rows(data.accounts).length}`,
-          onClick: () => go("home", "queue"),
+          onClick: () => go("queue"),
           sub: "执行中 / 账号数",
         },
         {
           label: "待处理异常",
           value: alerts.length,
           tone: alerts.length ? "bad" : "",
-          onClick: () => go("home", "alerts"),
+          onClick: () => go("alerts"),
           sub: `${
             health.filter((x) => x.state === "paused").length
           } 个已自动暂停`,
@@ -9635,7 +9733,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
               h("span", null, "当前为手动档，AI 不会主动准备内容。"),
               h(
                 Button,
-                { onClick: () => go("settings", "settings") },
+                { onClick: () => go("settings") },
                 "去调整",
               ),
             ),
@@ -9678,17 +9776,17 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
               { className: "xhs-ov-actions-left" },
               h(
                 Button,
-                { onClick: () => go("content", "editor", "new") },
+                { openId: "new", onClick: () => go("editor", "new") },
                 "手动创作",
               ),
               h(
                 Button,
-                { onClick: () => go("content", "materials") },
+                { onClick: () => go("materials") },
                 "添加素材",
               ),
               h(
                 Button,
-                { onClick: () => go("content", "plan") },
+                { onClick: () => go("plan") },
                 "查看内容计划",
               ),
             ),
@@ -9717,7 +9815,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             tip: "按账号人设、近期发布和素材准备的草稿。通过前会再做一次发布前检查。",
             right: h(
               Button,
-              { ghost: true, onClick: () => go("content", "plan") },
+              { ghost: true, onClick: () => go("plan") },
               "全部内容计划",
             ),
           },
@@ -9761,7 +9859,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                 },
                 h(
                   Button,
-                  { onClick: () => go("content", "editor", d.id) },
+                  { openId: d.id, onClick: () => go("editor", d.id) },
                   "预览",
                 ),
                 h(
@@ -9878,7 +9976,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                   },
                   h(
                     Button,
-                    { primary: true, onClick: () => go("content", "plan") },
+                    { primary: true, onClick: () => go("plan") },
                     "去审核",
                   ),
                 ),
@@ -9894,7 +9992,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                     },
                     h(
                       Button,
-                      { onClick: () => go("content", "materials") },
+                      { onClick: () => go("materials") },
                       "添加素材",
                     ),
                   ),
@@ -9927,7 +10025,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             },
             h(
               Button,
-              { ghost: true, onClick: () => go("nurture", "operations") },
+              { ghost: true, ariaLabel: "查看日常运营", onClick: () => go("operations") },
               "查看",
             ),
           ),
@@ -9945,14 +10043,14 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             },
             h(
               Button,
-              { ghost: true, onClick: () => go("publish", "runs") },
+              { ghost: true, ariaLabel: "查看发布记录", onClick: () => go("runs", { kind: "publish" }) },
               "查看",
             ),
           ),
           h(
             Row,
             {
-              title: "评论审核",
+              title: "主动评论",
               extra: h(
                 "div",
                 { className: "xhs-today-pills" },
@@ -9963,14 +10061,14 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             },
             h(
               Button,
-              { ghost: true, onClick: () => go("nurture", "comments") },
+              { ghost: true, ariaLabel: "查看主动评论", onClick: () => go("comments") },
               "查看",
             ),
           ),
           h(
             Row,
             {
-              title: "笔记维护",
+              title: "收到的评论",
               extra: h(
                 "div",
                 { className: "xhs-today-pills" },
@@ -9982,7 +10080,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             },
             h(
               Button,
-              { ghost: true, onClick: () => go("publish", "upkeep") },
+              { ghost: true, ariaLabel: "查看收到的评论", onClick: () => go("upkeep") },
               "查看",
             ),
           ),
@@ -10002,7 +10100,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             alerts.length > 0 &&
               h(
                 Button,
-                { danger: true, onClick: () => go("home", "alerts") },
+                { danger: true, ariaLabel: "查看异常与告警", onClick: () => go("alerts") },
                 "去处理",
               ),
           ),
@@ -10033,7 +10131,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
               "button",
               {
                 className: "xhs-tbl-title",
-                onClick: () => go("build", "profile", a.id),
+                onClick: () => go("profile", a.id),
               },
               a.name || a.id,
             ),
@@ -10273,7 +10371,6 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
             h(
               Button,
               {
-                disabled: readOnly,
                 onClick: async () => {
                   await send(host, "run.cancel", {
                     run_id: i.id,
@@ -10291,7 +10388,7 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
           ].includes(i.status) &&
             h(
               Button,
-              { onClick: () => go("content", "runs") },
+              { onClick: () => go("runs", { runId: i.id }) },
               i.status === "platform_reviewing"
                 ? "查看审核状态"
                 : "查看截图证据",
@@ -10302,7 +10399,7 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
               Button,
               {
                 primary: true,
-                disabled: readOnly,
+                disabled: readOnly || !hasFeature(snapshot.license, "xhs.publish"),
                 onClick: async () => {
                   await send(host, "publish.confirm_scheduled", {
                     draft_id: i.id,
@@ -10318,11 +10415,13 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
             h(
               Button,
               {
-                disabled: readOnly,
-                onClick: () => setMoving({ id: i.id, at: localInput(i.at) }),
+                disabled: readOnly || !hasFeature(snapshot.license, "xhs.content"),
+                onClick: () => setMoving({ id: i.id, at: localInput(i.at, zone) }),
               },
               i.status === "paused" ? "改期" : "改时间",
             ),
+          i.source === "run" && !["awaiting_verification", "platform_reviewing", "platform_rejected"].includes(i.status) &&
+            h(Button, { onClick: () => go("runs", { runId: i.id }) }, "查看记录"),
           ([
             "login_required",
             "phone_interaction_required",
@@ -10331,7 +10430,7 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
             ["unknown", "interrupted", "blocked"].includes(i.status)) &&
             h(
               Button,
-              { danger: true, onClick: () => go("home", "alerts") },
+              { danger: true, onClick: () => go("alerts") },
               "去处理",
             ),
         ),
@@ -10438,12 +10537,12 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
               {
                 key: "ok",
                 primary: true,
-                disabled: !moving.at,
+                disabled: readOnly || !moving.at || !hasFeature(snapshot.license, "xhs.content"),
                 onClick: async () => {
                   await send(host, "plan.update", {
                     action: "schedule",
                     ids: [moving.id],
-                    scheduled_at: new Date(moving.at).toISOString(),
+                    scheduled_at: scheduleIso(moving.at, zone),
                   });
                   setMoving(null);
                   await refresh();
@@ -10521,7 +10620,7 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
                   title: a.name,
                   sub: "未绑定手机，排期的发布无法执行",
                 },
-                h(Button, { onClick: () => go("build", "accounts") }, "去绑定"),
+                h(Button, { onClick: () => go("accounts", a.id) }, "去绑定"),
               ),
             ),
           ),
@@ -10632,6 +10731,9 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
       dayKey(a.safety_pause?.at, zone) === today,
   );
   const health = rows(snapshot.data.account_health);
+  const unverified = rows(snapshot.data.runs).filter((run) =>
+    ["stopped_unverified", "awaiting_verification", "platform_reviewing"].includes(runStatus(run)),
+  ).length;
   const allHealthy =
     health.length > 0 && health.every((x) => x.state === "healthy");
   const [notice, setNotice] = useState(null);
@@ -10708,7 +10810,7 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
                     suggest.length > 0 &&
                       pill(`${suggest.length} 项建议`, "warn", true),
                   )
-                : pill("全部正常", "ok", true),
+                : pill(unverified ? "暂无待处理告警" : "全部正常", "ok", true),
           },
           action.map((a) =>
             h(
@@ -10732,29 +10834,29 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
                 ].includes(a.code) &&
                   h(
                     Button,
-                    { primary: true, onClick: () => go("build", "accounts") },
+                    { primary: true, onClick: () => go("accounts", a.account_id) },
                     a.code === "login_required"
                       ? "重新核对身份"
                       : "查看账号与设备",
                   ),
                 ["unknown", "interrupted"].includes(a.code) &&
-                  h(Button, { onClick: () => go("publish", "runs") }, "去对账"),
+                  h(Button, { onClick: () => go("runs", { runId: a.id.replace(/^run:/, "") }) }, "去对账"),
                 a.kind === "authorization" &&
                   h(
                     Button,
-                    { onClick: () => go("settings", "consent") },
+                    { onClick: () => go("consent") },
                     "去处理",
                   ),
                 a.code === "transfer_incoming" &&
                   h(
                     Button,
-                    { primary: true, onClick: () => go("build", "profile") },
+                    { primary: true, onClick: () => go("profile") },
                     "去接收",
                   ),
                 a.account_id &&
                   h(
                     Button,
-                    { onClick: () => go("home", "queue") },
+                    { onClick: () => go("queue") },
                     "查看受影响任务",
                   ),
                 h(
@@ -10787,7 +10889,7 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
                 a.kind === "quota" &&
                   h(
                     Button,
-                    { onClick: () => go("settings", "entitlement") },
+                    { onClick: () => go("entitlement") },
                     "查看额度",
                   ),
                 h(
@@ -10804,7 +10906,11 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
               ),
             ),
           ),
-          !action.length &&
+          unverified > 0 && h(Row, {
+            title: `${unverified} 项任务待核验`,
+            sub: "运行核验与账号告警分开统计。",
+          }, h(Button, { onClick: () => go("runs", { status: "review" }) }, "查看待核验任务")),
+          !unverified && !action.length &&
             !suggest.length &&
             h("div", { className: "xhs-empty" }, "没有需要你处理的异常"),
         ),
@@ -10814,7 +10920,7 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
             title: "已自动处理 · 近 7 天",
             right: h(
               Button,
-              { ghost: true, onClick: () => go("settings", "settings") },
+              { ghost: true, onClick: () => go("settings") },
               "查看处理规则",
             ),
           },
@@ -11080,9 +11186,7 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
 // ---- 冷启动方案 ----
 function ColdStartPanel(props) {
   const projects = rows(props.snapshot.data.projects);
-  const [projectId, setProjectId] = useState(
-    projects.length === 1 ? projects[0].id : "",
-  );
+  const projectId = props.focus?.projectId ?? (projects.length === 1 ? projects[0].id : "");
   const project = projects.find((p) => p.id === projectId);
   return h(
     "div",
@@ -11104,7 +11208,7 @@ function ColdStartPanel(props) {
           label: "冷启动所属项目",
           value: project?.id || "",
           style: { maxWidth: 340, minWidth: 220 },
-          onChange: setProjectId,
+          onChange: (id) => props.go("coldstart", { projectId: id }),
           options: [["", "选择项目"], ...projects.map((p) => [p.id, p.name])],
         }),
         h(
@@ -11123,7 +11227,7 @@ function ColdStartPanel(props) {
         ),
   );
 }
-function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
+function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId, focus, guard, go }) {
   const settings = snapshot.data.member_settings || {};
   const saved = rows(
     snapshot.data.cold_start_by_project?.[projectId] ?? settings.cold_start,
@@ -11132,6 +11236,7 @@ function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
   const [selected, setSelected] = useState([]);
   useEffect(() => setStages(saved), [JSON.stringify(saved)]);
   const unsaved = JSON.stringify(stages) !== JSON.stringify(saved);
+  useLeaveGuard(guard, unsaved);
   const allAccounts = rows(snapshot.data.accounts).filter(
     (a) => a.project_id === projectId,
   );
@@ -11142,7 +11247,7 @@ function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
   const last = snapshot.data.coldstart_observation || {};
   const byAccount = snapshot.data.coldstart_observations_by_account || {};
   const [obsAccountId, setObsAccountId] = useState(
-    fresh[0]?.id || allAccounts[0]?.id || "",
+    allAccounts.find((a) => a.id === focus?.accountId)?.id || fresh[0]?.id || allAccounts[0]?.id || "",
   );
   const activeObs =
     (obsAccountId && byAccount[obsAccountId]) ||
@@ -11323,6 +11428,7 @@ function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
               {
                 key: a.id,
                 title: a.name,
+                active: focus?.accountId === a.id,
                 className: a.cold_start_paused ? "is-alert-warn" : "",
                 sub: s
                   ? s.graduated
@@ -11337,6 +11443,9 @@ function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
                   ? "未开始"
                   : "未开始 · 新号资料待核验",
               },
+              h(Button, {
+                ghost: true, onClick: () => go("operations", { accountId: a.id, projectId }),
+              }, "查看日常计划"),
               !s && pill("未受理", "warn", true),
               s && !s.graduated && pill(next(s)),
               s &&
@@ -11458,7 +11567,7 @@ function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
         h(
           "div",
           { className: "xhs-meta" },
-          "评论只发送「评论审核」里逐条批准过的原文，10 字以内，不含营销内容。",
+          "评论只发送「主动评论」里逐条批准过的原文，10 字以内，不含营销内容。",
         ),
       ),
     ),
@@ -11474,7 +11583,20 @@ function similarity(a, b) {
   const both = [...x].filter((g) => y.has(g)).length;
   return both / Math.max(1, x.size + y.size - both);
 }
-function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
+function ContentPlan(props) {
+  const { page, focus } = props;
+  const [filter, setFilter] = useState(focus?.filter || "pending_review");
+  const [mine, setMine] = useState(false);
+  const [offset, setOffset] = useState(0);
+  if (page === "editor") return h(EditorPanel, { ...props, key: focus?.draftId || focus?.templateId || focus });
+  if (page === "calendar") return h(CalendarPanel, { ...props, offset, setOffset });
+  return h(PlanPanel, { ...props, filter, setFilter, mine, setMine });
+}
+function readyForPublish(snapshot, draft) {
+  return ["approved", "scheduled"].includes(draft.review_status) &&
+    !lockedForPublish(draftStatus(snapshot, draft));
+}
+function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go, allowed, filter, setFilter, mine, setMine }) {
   const zone = tz(snapshot);
   const data = snapshot.data;
   const accounts = rows(data.accounts);
@@ -11500,8 +11622,6 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
       : ["approved", "scheduled", "paused"].includes(i.state)
       ? "approved"
       : i.state;
-  const [filter, setFilter] = useState("pending_review");
-  const [mine, setMine] = useState(false);
   const [when, setWhen] = useState("");
   const [assignTo, setAssignTo] = useState("");
   const [review, setReview] = useState(null);
@@ -11521,6 +11641,12 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
   const selectable = (i) => i.type === "draft" && !lockedForPublish(i.state);
   const selectableIds = shown.filter(selectable).map((i) => i.id);
   const { selected, setSelected, toggle } = useVisibleSelection(selectableIds);
+  const chosen = shown.filter((item) => item.type === "draft" && selected.includes(item.id));
+  const publishHint = chosen.some((item) => !readyForPublish(snapshot, item))
+    ? "请先审核通过所选草稿"
+    : new Set(chosen.map((item) => item.project_id)).size > 1
+    ? "请分别发布不同项目的草稿"
+    : chosen.length > 30 ? "每批最多 30 篇" : "";
   const pendingTasks = items.filter(
     (i) => i.type === "task" && i.status === "to_make",
   );
@@ -11634,7 +11760,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
               },
               "批量生成待制作草稿",
             ),
-          failed.length > 0 &&
+          allowed("publish") && failed.length > 0 &&
             h(
               Button,
               {
@@ -11650,7 +11776,6 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           h(
             Button,
             {
-              primary: true,
               disabled: readOnly,
               onClick: () =>
                 setCreating({
@@ -11661,6 +11786,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             },
             "新建内容任务",
           ),
+          h(Button, { primary: true, openId: "new", disabled: readOnly, onClick: () => go("editor", "new") }, "新建草稿"),
         ),
       },
       h(
@@ -11753,6 +11879,14 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             },
             "退回修改",
           ),
+          allowed("publish") && !readOnly &&
+            (publishHint
+              ? h("span", { className: "xhs-meta" }, publishHint)
+              : h(Button, {
+                  onClick: () => chosen.length === 1
+                    ? go("publish", chosen[0].id)
+                    : go("batches", chosen.map((d) => d.id)),
+                }, chosen.length === 1 ? "准备发布" : "创建发布批次")),
           h("span", { className: "xhs-bulk-sep", "aria-hidden": true }),
           h(
             "div",
@@ -11771,7 +11905,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                 disabled: readOnly || !when,
                 onClick: () =>
                   batch("schedule", {
-                    scheduled_at: new Date(when).toISOString(),
+                    scheduled_at: scheduleIso(when, zone),
                   }),
               },
               "批量排期",
@@ -11816,7 +11950,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           "来源",
           "母版",
           h("span", { title: "AI 推荐，可直接切换" }, "发布账号"),
-          "排期",
+          h("span", { title: "运营时区 · " + zone }, "排期"),
           "发布前检查",
           "状态",
         ],
@@ -11833,15 +11967,16 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                 "button",
                 {
                   className: "xhs-tbl-title",
+                  "data-xhs-open": i.id,
                   style: { minWidth: 180 },
                   onClick: () =>
                     ["platform_reviewing", "awaiting_verification"].includes(
                       i.state,
-                    )
-                      ? go("content", "runs")
-                      : go("content", "editor", i.id),
+                    ) && allowed("runs")
+                      ? go("runs", { draftId: i.id })
+                      : go("editor", i.id),
                 },
-                i.title,
+                i.title || "未命名草稿",
               )
             : h("b", null, i.title),
           srcPill(i.source),
@@ -11878,20 +12013,20 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                 type: "datetime-local",
                 style: { width: 168 },
                 "aria-label": `${i.title} 排期`,
-                value: localInput(i.scheduled_at),
+                value: localInput(i.scheduled_at, zone),
                 disabled: readOnly || !i.account_id,
                 onChange: async (e) => {
                   if (!e.target.value) return;
-                  await send(host, "plan.update", {
-                    action: "schedule",
-                    ids: [i.id],
-                    scheduled_at: new Date(e.target.value).toISOString(),
-                  }).catch((error) =>
-                    window.dispatchEvent(
-                      new CustomEvent("octop:xhs-error", { detail: error }),
-                    ),
-                  );
-                  await refresh();
+                  try {
+                    await send(host, "plan.update", {
+                      action: "schedule",
+                      ids: [i.id],
+                      scheduled_at: scheduleIso(e.target.value, zone),
+                    });
+                    await refresh();
+                  } catch (error) {
+                    window.dispatchEvent(new CustomEvent("octop:xhs-error", { detail: error }));
+                  }
                 },
               })
             : i.scheduled_at
@@ -12676,6 +12811,10 @@ function EditorPanel({
   modelRef,
   go,
   focus,
+  closeEditor,
+  origin,
+  guard,
+  allowed,
 }) {
   const data = snapshot.data;
   const zone = tz(snapshot);
@@ -12702,24 +12841,32 @@ function EditorPanel({
   const [drag, setDrag] = useState(null);
   const [dropOver, setDropOver] = useState(false);
   const [theme, setTheme] = useState("");
+  const editFields = (d) => ({
+    project_id: d.project_id || projects[0]?.id || "",
+    account_id: d.account_id || "",
+    title: d.title || "",
+    content: d.content || "",
+    hashtags: rows(d.hashtags).join(" "),
+    nature: d.nature || "",
+    template_id: d.template_id || "",
+    scheduled_at: localInput(d.scheduled_at, zone),
+  });
   const open = (d) => {
     setDraft({ ...d });
-    setForm({
-      project_id: d.project_id || projects[0]?.id || "",
-      account_id: d.account_id || "",
-      title: d.title || "",
-      content: d.content || "",
-      hashtags: rows(d.hashtags).join(" "),
-      nature: d.nature || "",
-      template_id: d.template_id || "",
-      scheduled_at: localInput(d.scheduled_at),
-    });
+    setForm(editFields(d));
     setImages(rows(d.images));
     setPicked(0);
   };
+  const initial = draft && editFields(draft);
+  const imagesChanged = draft && (images.length !== rows(draft.images).length ||
+    images.some((image, i) => image !== draft.images[i]));
+  const dirty = initial && (imagesChanged ||
+    Object.keys(initial).some((key) => form[key] !== initial[key]));
+  useLeaveGuard(guard, dirty);
   useEffect(() => {
-    if (focus === "new") open({});
-    else if (focus) {
+    if (!focus || focus === "new" || focus.templateId) {
+      open({ template_id: focus?.templateId || "" });
+    } else {
       const found = drafts.find((d) => d.id === focus);
       if (found) open(found);
     }
@@ -12756,48 +12903,45 @@ function EditorPanel({
     if (!saved) throw new Error("草稿保存结果不完整，请刷新后检查。");
     return saved;
   };
-  const save = async (meta = true) => {
-    const projectId = account?.project_id || form.project_id;
-    let saved = await writeDraft("draft.save", {
-      project_id: projectId,
+  const saveMetadata = async (saved) => {
+    if (form.nature === (saved.nature || "") &&
+        form.template_id === (saved.template_id || "")) return saved;
+    const result = await send(host, "content.meta", {
+      id: saved.id,
+      meta: {
+        ...(form.nature ? { nature: form.nature } : {}),
+        template_id: form.template_id,
+      },
+    });
+    return rows(result.data?.drafts).find((d) => d.id === saved.id) || saved;
+  };
+  const save = async () => {
+    const saved = await writeDraft("draft.save", {
+      project_id: account?.project_id || form.project_id,
       account_id: form.account_id,
       title: form.title,
       content: form.content,
       hashtags: form.hashtags.split(/[\s,，#]+/).filter(Boolean),
       images,
     });
-    const id = saved.id;
-    if (draft.id && draft.id !== id) open(saved);
-    if (
-      meta &&
-      (form.nature !== (saved.nature || "") ||
-        form.template_id !== (saved.template_id || ""))
-    ) {
-      const result = await send(host, "content.meta", {
-        id,
-        meta: {
-          ...(form.nature ? { nature: form.nature } : {}),
-          template_id: form.template_id,
-        },
-      });
-      saved = rows(result.data?.drafts).find((d) => d.id === id) || saved;
-    }
-    open(saved);
+    if (draft.id && draft.id !== saved.id) open(saved);
+    const updated = await saveMetadata(saved);
+    open(updated);
     await refresh();
-    return saved;
+    return updated;
   };
   const generate = async () => {
     const generated = await writeDraft("content.generate", {
       project_id: account?.project_id || form.project_id,
       account_id: form.account_id,
       theme: theme.trim() || form.title.trim(),
+      ...(form.template_id ? { template_id: form.template_id } : {}),
       ...(modelRef ? { model_ref: modelRef } : {}),
     });
     if (draft.id && generated.id !== draft.id)
       toast("已另存为待审核修订稿，原稿保持不变。");
-    const kept = images;
-    open(generated);
-    setImages(kept);
+    open(await saveMetadata(generated));
+    if (imagesChanged) setImages(images);
     await refresh();
   };
   const rewrite = async (mode, reference = "") => {
@@ -12899,47 +13043,22 @@ function EditorPanel({
     "div",
     { className: "xhs-stack" },
     h(
-      Card,
-      {
-        title: "内容草稿",
-        right: h(
-          "div",
-          { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
-          h(
-            Button,
-            { primary: true, disabled: readOnly, onClick: () => open({}) },
-            "新建草稿",
-          ),
-          h(
-            Button,
-            { disabled: readOnly, onClick: () => go("content", "templates") },
-            "提交为内容母版",
-          ),
-        ),
-      },
-      drafts.map((d) =>
-        h(
-          Row,
-          {
-            key: d.id,
-            active: Boolean(draft?.id && draft.id === d.id),
-            title: text(d.title, "未命名草稿"),
-            sub: `${
-              projects.find((p) => p.id === d.project_id)?.name || "—"
-            } · ${accountName(snapshot, d.account_id)} · ${
-              rows(d.images).length
-            } 张图`,
-          },
-          pill(
-            REVIEW_LABELS[draftStatus(snapshot, d)] === "待审核"
-              ? "草稿"
-              : REVIEW_LABELS[draftStatus(snapshot, d)],
-          ),
-          h(Button, { onClick: () => open(d), disabled: readOnly }, "编辑"),
-        ),
+      "div",
+      { className: "xhs-viewbar" },
+      h(
+        "button",
+        { type: "button", className: "xhs-btn xhs-editor-back", onClick: closeEditor },
+        h(Icon, { id: 38, size: 14 }),
+        "返回" + ({ calendar: "排期日历", overview: "总览", templates: "内容母版" }[origin] || "内容计划"),
       ),
-      !drafts.length && h("div", { className: "xhs-empty" }, "还没有草稿"),
+      h("div", { className: "xhs-head-actions" },
+        dirty && pill("未保存", "warn"),
+        draft?.id && pill(REVIEW_LABELS[draftStatus(snapshot, current)]),
+        draft?.id && ["approved", "scheduled", "published"].includes(current.review_status) &&
+          h(Button, { disabled: readOnly || dirty, onClick: () => go("templates", draft.id) }, "提交为内容母版"),
+      ),
     ),
+    !draft && h("div", { className: "xhs-empty" }, "找不到这篇草稿，请返回内容计划。"),
     draft &&
       h(
         "div",
@@ -13469,19 +13588,22 @@ function EditorPanel({
                   !form.title ||
                   !form.content,
                 onClick: async () => {
+                  const scheduledAt = scheduleIso(form.scheduled_at, zone);
                   const saved = await save();
-                  await send(host, "plan.update", {
+                  const result = await send(host, "plan.update", {
                     action: "schedule",
                     ids: [saved.id],
-                    scheduled_at: new Date(form.scheduled_at).toISOString(),
+                    scheduled_at: scheduledAt,
                   });
+                  const scheduled = rows(result.data?.drafts).find((d) => d.id === saved.id);
+                  if (scheduled) open(scheduled);
                   toast("已设置发布时间");
                   await refresh();
                 },
               },
               "设置发布时间",
             ),
-            h(
+            (!draft.id || dirty || !checks || checks.stale) && h(
               Button,
               {
                 primary: true,
@@ -13495,23 +13617,20 @@ function EditorPanel({
               },
               "提交审核",
             ),
-            h(
-              Button,
-              {
-                disabled:
-                  readOnly || !form.title || !form.content || !form.account_id,
+            draft.id && current.review_status === "pending_review" && checks &&
+              h(Button, {
+                disabled: readOnly || dirty || current.version !== draft.version || checks.blocking || checks.stale,
                 onClick: async () => {
-                  const saved = await save();
-                  await send(host, "plan.update", {
-                    action: "approve",
-                    ids: [saved.id],
-                  });
+                  await send(host, "plan.update", { action: "approve", ids: [draft.id] });
                   await refresh();
-                  go("publish", "batches");
+                  toast("审核已通过");
                 },
-              },
-              "提交发布",
-            ),
+              }, "审核通过"),
+            allowed("publish") && draft.id && readyForPublish(snapshot, current) &&
+              h(Button, {
+                disabled: readOnly || dirty || current.version !== draft.version,
+                onClick: () => go("publish", draft.id),
+              }, "准备发布"),
           ),
         ),
         h(
@@ -13565,13 +13684,15 @@ function EditorPanel({
                   Button,
                   {
                     primary: true,
-                    disabled: readOnly,
+                    disabled: readOnly || dirty,
                     onClick: async () => {
-                      await send(host, "content.meta", {
+                      const result = await send(host, "content.meta", {
                         id: draft.id,
                         meta: {},
                         fix_labels: true,
                       });
+                      const updated = rows(result.data?.drafts).find((d) => d.id === draft.id);
+                      if (updated) open(updated);
                       await refresh();
                     },
                   },
@@ -13580,7 +13701,7 @@ function EditorPanel({
                 h(
                   Button,
                   {
-                    disabled: readOnly,
+                    disabled: readOnly || dirty,
                     onClick: async () => {
                       await send(host, "content.precheck", { id: draft.id });
                       await refresh();
@@ -13754,7 +13875,7 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
         source: "material",
       });
       await refresh();
-      go("content", "plan");
+      go("plan", { filter: "to_make" });
       return;
     }
     toast(
@@ -14219,8 +14340,8 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
               ? h(
                   Button,
                   {
-                    disabled: readOnly,
-                    onClick: () => go("content", "templates"),
+                    disabled: readOnly || m.status === "frozen",
+                    onClick: () => go("templates", { materialId: m.id }),
                   },
                   "提交提炼母版",
                 )
@@ -14240,7 +14361,7 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
                         source: "material",
                       });
                       await refresh();
-                      go("content", "plan");
+                      go("plan", { filter: "to_make" });
                     },
                   },
                   "生成内容",
@@ -14275,7 +14396,7 @@ const VISUALS = [
   "生活摄影",
   "日记拼贴",
 ];
-function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
+function TemplatesPanel({ snapshot, host, readOnly, refresh, go, focus, modelRef }) {
   const data = snapshot.data;
   const zone = tz(snapshot);
   const cache = data.catalog_cache || {};
@@ -14286,9 +14407,18 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
   const [filters, setFilters] = useState({ kind: "", scope: "", visual: "" });
   const [goal, setGoal] = useState("");
   const [example, setExample] = useState(null);
-  const [submit, setSubmit] = useState(null);
+  const [submit, setSubmit] = useState(() =>
+    !readOnly && focus && drafts.some((d) => d.id === focus && ["approved", "scheduled", "published"].includes(d.review_status))
+      ? { id: focus, structure: "", metrics: "" }
+      : null,
+  );
   const [suggest, setSuggest] = useState(null);
-  const [extract, setExtract] = useState(null);
+  const [extract, setExtract] = useState(() => {
+    const material = rows(data.materials).find((m) => m.id === focus?.materialId);
+    return !readOnly && material?.kind === "reference" && material.status !== "frozen"
+      ? { title: material.title || "", content: material.text || "" }
+      : null;
+  });
   const scopes = [...new Set(templates.map((t) => t.scope).filter(Boolean))];
   const shown = templates.filter(
     (t) =>
@@ -14459,7 +14589,8 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
                   {
                     primary: true,
                     disabled: readOnly,
-                    onClick: () => go("content", "editor", "new"),
+                    openId: t.id,
+                    onClick: () => go("editor", { templateId: t.id }),
                   },
                   "用它创作",
                 ),
@@ -14764,7 +14895,7 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
               {
                 key: "ok",
                 primary: true,
-                disabled: !extract.title.trim() && !extract.content.trim(),
+                disabled: readOnly || (!extract.title.trim() && !extract.content.trim()),
                 onClick: async () => {
                   await send(host, "template.extract", {
                     title: extract.title,
@@ -14879,12 +15010,15 @@ function parseBizCsv(text, filename) {
   if (!records.length) throw new Error("没有可导入的项目资料");
   return records;
 }
-function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
-  const docs = rows(snapshot.data.biz_docs);
+function BizDocsPanel({ snapshot, host, readOnly, refresh, projectId, guard }) {
   const projects = rows(snapshot.data.projects);
-  const defaultScope = projects.length === 1 ? projects[0].id : "";
+  const defaultScope = projectId || (projects.length === 1 ? projects[0].id : "");
   const scopeOf = (d) =>
     d.project_id || (d.shared === true ? "__shared__" : "");
+  const docs = rows(snapshot.data.biz_docs).filter((doc) =>
+    !projectId || scopeOf(doc) === projectId ||
+      (!scopeOf(doc) && projects.length === 1 && projectId === projects[0].id),
+  );
   const scopeOptions = [
     ["", "请选择归属项目"],
     ...projects.map((p) => [p.id, p.name || p.id]),
@@ -14900,7 +15034,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
       options: scopeOptions,
       value,
       onChange,
-      disabled: readOnly || disabled,
+      disabled: readOnly || Boolean(projectId) || disabled,
     });
   const scopePayload = (scope) => ({
     project_id: scope === "__shared__" ? "" : scope,
@@ -14928,6 +15062,8 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
     setOrgForm(blank("org", org));
   }, [org?.id, org?.version]);
   const [form, setForm] = useState(null);
+  const orgDirty = JSON.stringify(orgForm) !== JSON.stringify(blank("org", org));
+  useLeaveGuard(guard, orgDirty || Boolean(form));
   const save = async (f) => {
     await send(host, "bizdoc.save", {
       id: f.id || "",
@@ -15003,7 +15139,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
               disabled: readOnly,
               onClick: () => setForm(blank("project")),
             },
-            "添加项目",
+            "添加产品或服务",
           ),
           h(
             "label",
@@ -15050,7 +15186,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
       { className: "xhs-tabs", role: "tablist" },
       [
         ["org", "机构资料"],
-        ["project", "项目资料"],
+        ["project", "产品与服务"],
         ["person", "医生与人员资料"],
       ].map(([k, l]) =>
         h(
@@ -15058,6 +15194,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
           {
             key: k,
             role: "tab",
+            "aria-selected": kind === k,
             className: `xhs-tab${kind === k ? " is-active" : ""}`,
             onClick: () => {
               setKind(k);
@@ -15068,10 +15205,10 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
         ),
       ),
     ),
-    kind === "org" &&
+    kind === "org" && (!projectId || orgs.length > 0) &&
       h(
         "div",
-        { className: orgs.length > 0 ? "xhs-2" : undefined },
+        { className: orgs.length > 0 && !projectId ? "xhs-2" : undefined },
         orgs.length > 0 &&
           h(Select, {
             label: "机构资料",
@@ -15080,9 +15217,11 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
               ["", "新建机构资料"],
               ...orgs.map((d) => [d.id, d.name + " · " + scopeLabel(d)]),
             ],
-            onChange: setOrgId,
+            onChange: (id) => {
+              if (!orgDirty || window.confirm("放弃尚未保存的机构资料？")) setOrgId(id);
+            },
           }),
-        scopeSelect(
+        !projectId && scopeSelect(
           orgForm.scope,
           (scope) => setOrgForm({ ...orgForm, scope }),
           orgForm.locked,
@@ -15168,7 +15307,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
     kind === "project" && [
       h(Table, {
         key: "t",
-        head: ["项目", "归属项目", ...BIZ_FIELDS.project, "资料来源", ""],
+        head: ["产品或服务", "归属项目", ...BIZ_FIELDS.project, "资料来源", ""],
         body: list.map((d) => [
           d.name,
           scopeLabel(d),
@@ -15196,7 +15335,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
             ),
           ),
         ]),
-        empty: "还没有项目资料",
+        empty: "还没有产品或服务资料",
       }),
     ],
     kind === "person" && [
@@ -15294,7 +15433,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
           title: form.id
             ? `编辑 · ${form.name}`
             : form.kind === "project"
-            ? "添加项目"
+            ? "添加产品或服务"
             : "添加人员",
           onClose: () => setForm(null),
           footer: [
@@ -15320,7 +15459,7 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
           form.locked,
         ),
         h(Field, {
-          label: form.kind === "project" ? "项目" : "姓名",
+          label: form.kind === "project" ? "产品或服务" : "姓名",
           value: form.name,
           onChange: (v) => setForm({ ...form, name: v }),
         }),
@@ -15345,33 +15484,23 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
 
 // ---- 排期日历 ----
 const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
-function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
+function CalendarPanel({ snapshot, host, readOnly, refresh, go, allowed, offset, setOffset }) {
   const data = snapshot.data;
   const zone = tz(snapshot);
   const eff = data.effective_policy || {};
   const accounts = rows(data.accounts);
-  const [offset, setOffset] = useState(0);
   const [drag, setDrag] = useState(null);
   const [overCell, setOverCell] = useState("");
-  const today = new Date();
-  const monday = new Date();
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) + offset * 7);
-  const days = WEEKDAYS.map(
-    (_, i) => new Date(monday.getTime() + i * 86400000),
+  const today = dayKey(Date.now(), zone);
+  const monday = Date.parse(today) - ((new Date(today).getUTCDay() + 6) % 7) * 86400000;
+  const days = WEEKDAYS.map((_, i) =>
+    new Date(monday + (offset * 7 + i) * 86400000).toISOString().slice(0, 10),
   );
-  const md = (d) =>
-    `${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-      d.getDate(),
-    ).padStart(2, "0")}`;
-  const sameDay = (iso, d) => {
-    const x = new Date(iso);
-    return (
-      x.getFullYear() === d.getFullYear() &&
-      x.getMonth() === d.getMonth() &&
-      x.getDate() === d.getDate()
-    );
-  };
+  const md = (day) => day.slice(5, 10);
+  const sameDay = (iso, day) => dayKey(iso, zone) === day;
+  const unscheduled = rows(data.drafts).filter(
+    (d) => !d.scheduled_at && !lockedForPublish(draftStatus(snapshot, d)),
+  );
   const scheduled = rows(data.drafts).filter(
     (d) =>
       d.scheduled_at &&
@@ -15384,13 +15513,11 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
     days.some((day) => sameDay(d.scheduled_at, day)),
   );
   const move = async (draft, day) => {
-    const at = new Date(draft.scheduled_at);
-    const next = new Date(day);
-    next.setHours(at.getHours(), at.getMinutes(), 0, 0);
+    const next = scheduleIso(`${day}T${hm(draft.scheduled_at, zone)}`, zone);
     await send(host, "plan.update", {
       action: "schedule",
       ids: [draft.id],
-      scheduled_at: next.toISOString(),
+      scheduled_at: next,
     });
     await refresh();
   };
@@ -15416,24 +15543,20 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
         gap < (eff.min_interval_hours || 0) &&
         !dismissed.has(id)
       ) {
-        const target = new Date(
-          new Date(prev.scheduled_at).getTime() +
-            (eff.min_interval_hours || 0) * 3600000,
-        );
-        const at = new Date(d.scheduled_at);
-        if (
-          target.getHours() * 60 + target.getMinutes() >
-          at.getHours() * 60 + at.getMinutes()
-        )
-          target.setDate(target.getDate() + 1);
-        target.setHours(at.getHours(), at.getMinutes(), 0, 0);
+        const earliest = Date.parse(prev.scheduled_at) + eff.min_interval_hours * 3600000;
+        const at = localInput(d.scheduled_at, zone);
+        const time = at.slice(11);
+        const day = dayKey(earliest, zone);
+        const target = hm(earliest, zone) > time
+          ? new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10)
+          : day;
         notes.push({
           key: id,
           account: a,
           text: `${md(at)} 与上一篇间隔 ${gap} 小时，低于设置的最小间隔 ${
             eff.min_interval_hours
           } 小时`,
-          fix: { draft: d, target, id },
+          fix: { draft: d, target: target + "T" + time, id },
         });
       }
     }
@@ -15442,7 +15565,7 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
         key: "dev:" + a.id,
         account: a,
         text: `未绑定手机，${md(
-          new Date(mine[0].scheduled_at),
+          dayKey(mine[0].scheduled_at, zone),
         )} 的发布无法执行`,
         bind: true,
       });
@@ -15517,12 +15640,13 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
         h(Button, { onClick: () => setOffset(offset + 1) }, "下一周"),
         offset !== 0 &&
           h(Button, { onClick: () => setOffset(0) }, "回到本周"),
+        h("span", { className: "xhs-meta" }, zone),
       ),
       h(Table, {
         head: [
           "账号",
           ...days.map((d, i) =>
-            sameDay(today.toISOString(), d)
+            today === d
               ? h(
                   "span",
                   null,
@@ -15536,7 +15660,7 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
           h("b", null, a.name || a.id),
           ...days.map((day) => {
             const cellKey = `${a.id}:${md(day)}`;
-            const isToday = sameDay(today.toISOString(), day);
+            const isToday = today === day;
             return h(
               "div",
               {
@@ -15576,18 +15700,22 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
                 )
                 .map((d) =>
                   h(
-                    "div",
+                    "button",
                     {
+                      type: "button",
                       key: d.id,
+                      "data-xhs-open": d.id,
                       className: `xhs-chip nat-${d.nature || "none"}`,
                       draggable:
-                        !readOnly && !lockedForPublish(d.review_status),
+                        !readOnly && allowed("plan") && !lockedForPublish(draftStatus(snapshot, d)),
                       onDragStart: () => setDrag(d),
                       onDragEnd: () => {
                         setDrag(null);
                         setOverCell("");
                       },
-                      onClick: () => go("content", "editor", d.id),
+                      onClick: () => allowed("editor")
+                        ? go("editor", d.id)
+                        : go("runs", { draftId: d.id }),
                       title: d.title,
                     },
                     h("b", null, NATURE_MARK[d.nature] || "·"),
@@ -15605,8 +15733,19 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
       h(
         "div",
         { className: "xhs-meta", style: { marginTop: 8 } },
-        "不要求每个账号每天发帖。拖动卡片可以改时间；同一手机上的发布按顺序执行。",
+        allowed("plan") && !readOnly
+          ? "拖动笔记可以改日期，也可在任务列表直接输入排期时间。"
+          : "点击笔记可查看记录。",
       ),
+      allowed("plan") && unscheduled.length > 0 &&
+        h("details", { className: "xhs-subcard" },
+          h("summary", null, `待排期 · ${unscheduled.length} 篇`),
+          unscheduled.map((d) => h(Row, {
+            key: d.id,
+            title: d.title || "未命名草稿",
+            sub: accountName(snapshot, d.account_id),
+          }, h(Button, { openId: d.id, onClick: () => go("editor", d.id) }, "查看笔记"))),
+        ),
     ),
     h(
       Card,
@@ -15615,7 +15754,7 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
         h(
           Row,
           { key: n.key, title: n.account.name || n.account.id, sub: n.text },
-          n.fix &&
+          n.fix && allowed("plan") &&
             h(
               Button,
               {
@@ -15625,7 +15764,7 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
                   await send(host, "plan.update", {
                     action: "schedule",
                     ids: [n.fix.draft.id],
-                    scheduled_at: n.fix.target.toISOString(),
+                    scheduled_at: scheduleIso(n.fix.target, zone),
                   });
                   await refresh();
                 },
@@ -15645,7 +15784,7 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
               "保持",
             ),
           n.bind &&
-            h(Button, { onClick: () => go("build", "accounts") }, "去绑定"),
+            h(Button, { onClick: () => go("accounts", n.account.id) }, "去绑定"),
           n.ok != null &&
             pill(n.ok ? "正常" : "注意", n.ok ? "ok" : "warn", true),
         ),
@@ -15659,11 +15798,10 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
 // ---- 笔记维护 ----
 const CONTACT_RE = /(微信|vx|v信|加我|私信|电话|手机号|\d{7,})/i;
 const PROMISE_RE = /(\d+\s*元|¥|保证|包邮|最低价|一定)/;
-function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
+function UpkeepPanel({ snapshot, host, readOnly, refresh, guard }) {
   const data = snapshot.data;
   const zone = tz(snapshot);
   const items = rows(data.reply_items);
-  const leads = rows(data.leads);
   const eff = data.effective_policy || {};
   const mine = data.member_settings || {};
   const accounts = rows(data.accounts);
@@ -15673,8 +15811,6 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
     status: "pending",
   });
   const [edits, setEdits] = useState({});
-  const [lead, setLead] = useState(null);
-  const [phrases, setPhrases] = useState(null);
   const dayAgo = Date.now() - 86400000;
   const recent = items.filter(
     (i) => new Date(i.created_at).getTime() >= dayAgo,
@@ -15686,6 +15822,7 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
       ["sent", "sending", "auto_queued", "unknown", "held"].includes(i.status),
   );
   const pendingAll = items.filter(isPending);
+  useLeaveGuard(guard, pendingAll.some((i) => edits[i.id] !== undefined && edits[i.id] !== (i.draft || "")));
   const statusOf = (i) =>
     isPending(i)
       ? "pending"
@@ -15749,28 +15886,6 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
     ks
       .map(([k, l]) => `${l} ${list.filter((i) => i.kind === k).length}`)
       .join(" · ");
-  const leadStatus = (l) =>
-    pill(
-      {
-        new: "新",
-        transferred: `已转交${l.assignee ? " · " + l.assignee : ""}`,
-        contacted: "已联系",
-        closed: "已关闭",
-      }[l.status],
-      l.status === "new" ? "warn" : "ok",
-      true,
-    );
-  const when = (iso) => {
-    const d = new Date(iso);
-    const today = new Date();
-    const y = new Date(Date.now() - 86400000);
-    const same = (a, b) => a.toDateString() === b.toDateString();
-    return same(d, today)
-      ? `今天 ${hm(iso, zone)}`
-      : same(d, y)
-      ? `昨天 ${hm(iso, zone)}`
-      : fmt(iso, zone, { month: "2-digit", day: "2-digit" });
-  };
   return h(
     "div",
     { className: "xhs-stack" },
@@ -16119,281 +16234,167 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
         h("div", { className: "xhs-empty" }, "没有符合条件的评论"),
     ),
     h(
-      "div",
-      { className: "xhs-2", style: { gap: 12, alignItems: "start" } },
+      Card,
+      {
+        title: "已自动回复 · 今天",
+        tip: "闲聊类按规则直接发送，这里是事后清单。发得不合适可以删除回复，或改回“等我通过”。",
+      },
+      h(Table, {
+        head: ["评论", "自动回复", "账号", "时间", "状态", ""],
+        body: autoToday.map((i) => [
+          `“${i.text}”`,
+          i.sent_text || i.draft,
+          accountName(snapshot, i.account_id),
+          i.sent_at ? hm(i.sent_at, zone) : "—",
+          pill(
+            i.status === "sent"
+              ? "已发送"
+              : i.status === "auto_queued" || i.status === "sending"
+              ? "排队中"
+              : i.status === "unknown"
+              ? "结果待确认"
+              : "未发送 · 账号已暂停",
+            i.status === "sent" ? "ok" : "warn",
+            true,
+          ),
+          i.status === "sent"
+            ? h(
+                Button,
+                {
+                  disabled: readOnly,
+                  onClick: async () => {
+                    await send(host, "reply.delete", { id: i.id });
+                    await refresh();
+                  },
+                },
+                "删除回复",
+              )
+            : h(
+                Button,
+                {
+                  disabled: readOnly,
+                  onClick: async () => {
+                    await send(host, "reply.ignore", { id: i.id });
+                    await refresh();
+                  },
+                },
+                "忽略",
+              ),
+        ]),
+        empty: eff.auto_reply
+          ? "今天还没有自动回复"
+          : "闲聊类自动回复未开启",
+      }),
       h(
         "div",
-        { className: "xhs-stack" },
+        { className: "xhs-actions" },
         h(
-          Card,
+          Button,
           {
-            title: "已自动回复 · 今天",
-            tip: "闲聊类按规则直接发送，这里是事后清单。发得不合适可以删除回复，或改回“等我通过”。",
+            disabled: readOnly || mine.small_talk !== "auto",
+            onClick: () =>
+              set({ auto_reply_paused: !mine.auto_reply_paused }),
           },
-          h(Table, {
-            head: ["评论", "自动回复", "账号", "时间", "状态", ""],
-            body: autoToday.map((i) => [
-              `“${i.text}”`,
-              i.sent_text || i.draft,
-              accountName(snapshot, i.account_id),
-              i.sent_at ? hm(i.sent_at, zone) : "—",
-              pill(
-                i.status === "sent"
-                  ? "已发送"
-                  : i.status === "auto_queued" || i.status === "sending"
-                  ? "排队中"
-                  : i.status === "unknown"
-                  ? "结果待确认"
-                  : "未发送 · 账号已暂停",
-                i.status === "sent" ? "ok" : "warn",
-                true,
-              ),
-              i.status === "sent"
-                ? h(
-                    Button,
-                    {
-                      disabled: readOnly,
-                      onClick: async () => {
-                        await send(host, "reply.delete", { id: i.id });
-                        await refresh();
-                      },
-                    },
-                    "删除回复",
-                  )
-                : h(
-                    Button,
-                    {
-                      disabled: readOnly,
-                      onClick: async () => {
-                        await send(host, "reply.ignore", { id: i.id });
-                        await refresh();
-                      },
-                    },
-                    "忽略",
-                  ),
-            ]),
-            empty: eff.auto_reply
-              ? "今天还没有自动回复"
-              : "闲聊类自动回复未开启",
-          }),
-          h(
-            "div",
-            { className: "xhs-actions" },
-            h(
-              Button,
-              {
-                disabled: readOnly || mine.small_talk !== "auto",
-                onClick: () =>
-                  set({ auto_reply_paused: !mine.auto_reply_paused }),
-              },
-              mine.auto_reply_paused ? "恢复自动回复" : "暂停自动回复",
-            ),
-            h(
-              Button,
-              {
-                disabled: readOnly || mine.small_talk !== "auto",
-                onClick: () =>
-                  set({ small_talk: "review", auto_reply_paused: false }),
-              },
-              "改回等我通过",
-            ),
-          ),
+          mine.auto_reply_paused ? "恢复自动回复" : "暂停自动回复",
         ),
         h(
-          Card,
+          Button,
           {
-            title: "意向线索",
-            tip: "只记录公开评论内容和昵称，不采集个人信息；跟进由同事在平台内完成。",
+            disabled: readOnly || mine.small_talk !== "auto",
+            onClick: () =>
+              set({ small_talk: "review", auto_reply_paused: false }),
           },
-          h(Table, {
-            head: ["评论", "来源笔记", "账号", "时间", "状态", ""],
-            body: leads.map((l) => [
-              `“${l.comment}”`,
-              l.note_title,
-              accountName(snapshot, l.account_id),
-              when(l.created_at),
-              leadStatus(l),
-              l.status === "new"
-                ? h(
-                    Button,
-                    {
-                      disabled: readOnly,
-                      onClick: () =>
-                        setLead({ ...l, status: "transferred", assignee: "" }),
-                    },
-                    "转交同事",
-                  )
-                : h(Button, { onClick: () => setLead({ ...l }) }, "查看"),
-            ]),
-            empty: "还没有线索",
-          }),
-          h(
-            "div",
-            { className: "xhs-actions" },
-            h(
-              Button,
-              {
-                disabled: !leads.length,
-                onClick: () =>
-                  download(
-                    "意向线索.csv",
-                    csv([
-                      [
-                        "评论",
-                        "昵称",
-                        "来源笔记",
-                        "账号",
-                        "时间",
-                        "状态",
-                        "跟进人",
-                      ],
-                      ...leads.map((l) => [
-                        l.comment,
-                        l.author,
-                        l.note_title,
-                        accountName(snapshot, l.account_id),
-                        fmt(l.created_at, zone),
-                        {
-                          new: "新",
-                          transferred: "已转交",
-                          contacted: "已联系",
-                          closed: "已关闭",
-                        }[l.status],
-                        l.assignee || "",
-                      ]),
-                    ]),
-                  ),
-              },
-              "导出线索表",
-            ),
-          ),
+          "改回等我通过",
         ),
       ),
+    ),
+  );
+}
+
+function LeadsPanel({ snapshot, host, readOnly, refresh }) {
+  const leads = rows(snapshot.data.leads);
+  const zone = tz(snapshot);
+  const [lead, setLead] = useState(null);
+  const leadStatus = (l) =>
+    pill(
+      {
+        new: "新",
+        transferred: `已转交${l.assignee ? " · " + l.assignee : ""}`,
+        contacted: "已联系",
+        closed: "已关闭",
+      }[l.status],
+      l.status === "new" ? "warn" : "ok",
+      true,
+    );
+  return h(
+    "div",
+    { className: "xhs-stack" },
+    h(
+      Card,
+      {
+        title: "意向线索",
+        tip: "只记录公开评论内容和昵称，不采集个人信息；跟进由同事在平台内完成。",
+      },
+      h(Table, {
+        head: ["评论", "来源笔记", "账号", "时间", "状态", ""],
+        body: leads.map((l) => [
+          `“${l.comment}”`,
+          l.note_title,
+          accountName(snapshot, l.account_id),
+          fmt(l.created_at, zone),
+          leadStatus(l),
+          l.status === "new"
+            ? h(
+                Button,
+                {
+                  disabled: readOnly,
+                  onClick: () =>
+                    setLead({ ...l, status: "transferred", assignee: "" }),
+                },
+                "转交同事",
+              )
+            : h(Button, { onClick: () => setLead({ ...l }) }, "查看"),
+        ]),
+        empty: "还没有线索",
+      }),
       h(
-        Card,
-        {
-          title: "回复规则",
-          tip: "只有闲聊类可以自动发送，并且需要平台许可、企业规则和你的设置都允许。",
-        },
+        "div",
+        { className: "xhs-actions" },
         h(
-          "div",
-          { className: "xhs-2" },
-          h(Select, {
-            label: "闲聊类回复",
-            value: mine.small_talk || "review",
-            disabled: readOnly,
-            onChange: (v) => set({ small_talk: v }),
-            options: [
-              ...(eff.auto_reply_enterprise
-                ? [["auto", "自动发送，事后通知我"]]
-                : []),
-              ["review", "起草后等我通过"],
-            ],
-          }),
-          h(Select, {
-            label: "自动回复用语",
-            value: mine.reply_wording || "phrases",
-            disabled: readOnly,
-            onChange: (v) => set({ reply_wording: v }),
-            options: [
-              [
-                "phrases",
-                `只用我审核过的短句（${rows(mine.reply_phrases).length} 条）`,
-              ],
-              ["ai", "AI 自拟，15 字以内"],
-            ],
-          }),
-        ),
-        h(
-          "div",
-          { className: "xhs-2" },
-          h(Blur, {
-            label: "每个账号每小时最多自动回复",
-            type: "number",
-            suffix: "条",
-            value: mine.auto_reply_hourly ?? 5,
-            disabled: readOnly,
-            onCommit: (v) => set({ auto_reply_hourly: Number(v) }),
-          }),
-          h(Blur, {
-            label: `每个账号每天最多自动回复${
-              eff.caps &&
-              snapshot.license?.policy?.rules?.auto_reply_daily_cap != null
-                ? `（企业上限 ${snapshot.license.policy.rules.auto_reply_daily_cap} 条）`
-                : ""
-            }`,
-            type: "number",
-            suffix: "条",
-            value: mine.auto_reply_daily ?? 20,
-            disabled: readOnly,
-            onCommit: (v) => set({ auto_reply_daily: Number(v) }),
-          }),
-        ),
-        h(
-          "div",
-          { className: "xhs-2" },
-          h(Select, {
-            label: "事后通知",
-            value: mine.notify || "card",
-            disabled: readOnly,
-            onChange: (v) => set({ notify: v }),
-            options: [
-              ["card", "每次检查后在对话里发一张卡片"],
-              ["daily", "每天汇总一次"],
-            ],
-          }),
-          h(Select, {
-            label: "回复口吻",
-            value: mine.reply_tone || "persona",
-            disabled: readOnly,
-            onChange: (v) => set({ reply_tone: v }),
-            options: [
-              ["persona", "跟随账号人设"],
-              ["service", "统一客服口吻"],
-            ],
-          }),
-        ),
-        h(Select, {
-          label: "检查新评论（维护计划）",
-          value: mine.inbox_cadence || "after_publish",
-          disabled: readOnly,
-          onChange: (v) => set({ inbox_cadence: v }),
-          options: [
-            ["after_publish", "发布后 24 小时内每 2 小时一次，之后每天一次"],
-            ["daily", "每天一次"],
-            ["manual", "只在我打开时"],
-          ],
-        }),
-        h(
-          Row,
+          Button,
           {
-            title: "什么算闲聊",
-            sub: "没有提问，不涉及价格、购买、效果和联系方式，也不是负面情绪",
+            disabled: !leads.length,
+            onClick: () =>
+              download(
+                "意向线索.csv",
+                csv([
+                  [
+                    "评论",
+                    "昵称",
+                    "来源笔记",
+                    "账号",
+                    "时间",
+                    "状态",
+                    "跟进人",
+                  ],
+                  ...leads.map((l) => [
+                    l.comment,
+                    l.author,
+                    l.note_title,
+                    accountName(snapshot, l.account_id),
+                    fmt(l.created_at, zone),
+                    {
+                      new: "新",
+                      transferred: "已转交",
+                      contacted: "已联系",
+                      closed: "已关闭",
+                    }[l.status],
+                    l.assignee || "",
+                  ]),
+                ]),
+              ),
           },
-          h(
-            Button,
-            {
-              disabled: readOnly,
-              onClick: () => setPhrases(rows(mine.reply_phrases).join("\n")),
-            },
-            "管理短句",
-          ),
-        ),
-        h(Row, { title: "咨询、意向", sub: "起草后等你通过" }, h(Lock)),
-        h(Row, { title: "负面与投诉", sub: "不起草，转人工" }, h(Lock)),
-        h(
-          Row,
-          { title: "分类拿不准或命中敏感词", sub: "不自动发，转为待你审核" },
-          h(Lock),
-        ),
-        h(Row, { title: "账号有异常或已暂停", sub: "停止自动回复" }, h(Lock)),
-        h(
-          Row,
-          {
-            title: "不留联系方式，不承诺效果",
-            sub: "AI 人设账号不以亲身体验的口吻回答效果类问题",
-          },
-          h(Lock),
+          "导出线索表",
         ),
       ),
     ),
@@ -16450,6 +16451,144 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
           onChange: (v) => setLead({ ...lead, assignee: v }),
         }),
       ),
+  );
+}
+
+function ReplyRulesPanel({ snapshot, host, readOnly, refresh }) {
+  const eff = snapshot.data.effective_policy || {};
+  const mine = snapshot.data.member_settings || {};
+  const [phrases, setPhrases] = useState(null);
+  const set = (patch) => saveSettings(host, snapshot, refresh, patch);
+  return h(
+    "div",
+    { className: "xhs-stack" },
+    h(
+      Card,
+      {
+        title: "回复规则",
+        tip: "只有闲聊类可以自动发送，并且需要平台许可、企业规则和你的设置都允许。",
+      },
+      h(
+        "div",
+        { className: "xhs-2" },
+        h(Select, {
+          label: "闲聊类回复",
+          value: mine.small_talk || "review",
+          disabled: readOnly,
+          onChange: (v) => set({ small_talk: v }),
+          options: [
+            ...(eff.auto_reply_enterprise
+              ? [["auto", "自动发送，事后通知我"]]
+              : []),
+            ["review", "起草后等我通过"],
+          ],
+        }),
+        h(Select, {
+          label: "自动回复用语",
+          value: mine.reply_wording || "phrases",
+          disabled: readOnly,
+          onChange: (v) => set({ reply_wording: v }),
+          options: [
+            [
+              "phrases",
+              `只用我审核过的短句（${rows(mine.reply_phrases).length} 条）`,
+            ],
+            ["ai", "AI 自拟，15 字以内"],
+          ],
+        }),
+      ),
+      h(
+        "div",
+        { className: "xhs-2" },
+        h(Blur, {
+          label: "每个账号每小时最多自动回复",
+          type: "number",
+          suffix: "条",
+          value: mine.auto_reply_hourly ?? 5,
+          disabled: readOnly,
+          onCommit: (v) => set({ auto_reply_hourly: Number(v) }),
+        }),
+        h(Blur, {
+          label: `每个账号每天最多自动回复${
+            eff.caps &&
+            snapshot.license?.policy?.rules?.auto_reply_daily_cap != null
+              ? `（企业上限 ${snapshot.license.policy.rules.auto_reply_daily_cap} 条）`
+              : ""
+          }`,
+          type: "number",
+          suffix: "条",
+          value: mine.auto_reply_daily ?? 20,
+          disabled: readOnly,
+          onCommit: (v) => set({ auto_reply_daily: Number(v) }),
+        }),
+      ),
+      h(
+        "div",
+        { className: "xhs-2" },
+        h(Select, {
+          label: "事后通知",
+          value: mine.notify || "card",
+          disabled: readOnly,
+          onChange: (v) => set({ notify: v }),
+          options: [
+            ["card", "每次检查后在对话里发一张卡片"],
+            ["daily", "每天汇总一次"],
+          ],
+        }),
+        h(Select, {
+          label: "回复口吻",
+          value: mine.reply_tone || "persona",
+          disabled: readOnly,
+          onChange: (v) => set({ reply_tone: v }),
+          options: [
+            ["persona", "跟随账号人设"],
+            ["service", "统一客服口吻"],
+          ],
+        }),
+      ),
+      h(Select, {
+        label: "检查新评论（维护计划）",
+        value: mine.inbox_cadence || "after_publish",
+        disabled: readOnly,
+        onChange: (v) => set({ inbox_cadence: v }),
+        options: [
+          ["after_publish", "发布后 24 小时内每 2 小时一次，之后每天一次"],
+          ["daily", "每天一次"],
+          ["manual", "只在我打开时"],
+        ],
+      }),
+      h(
+        Row,
+        {
+          title: "什么算闲聊",
+          sub: "没有提问，不涉及价格、购买、效果和联系方式，也不是负面情绪",
+        },
+        h(
+          Button,
+          {
+            disabled: readOnly,
+            onClick: () => setPhrases(rows(mine.reply_phrases).join("\n")),
+          },
+          "管理短句",
+        ),
+      ),
+      h(Row, { title: "咨询、意向", sub: "起草后等你通过" }, h(Lock)),
+      h(Row, { title: "负面与投诉", sub: "不起草，转人工" }, h(Lock)),
+      h(
+        Row,
+        { title: "分类拿不准或命中敏感词", sub: "不自动发，转为待你审核" },
+        h(Lock),
+      ),
+      h(Row, { title: "账号有异常或已暂停", sub: "停止自动回复" }, h(Lock)),
+      h(
+        Row,
+        {
+          title: "不留联系方式，不承诺效果",
+          sub: "AI 人设账号不以亲身体验的口吻回答效果类问题",
+        },
+        h(Lock),
+      ),
+    ),
     phrases !== null &&
       h(
         Dialog,
@@ -16596,7 +16735,7 @@ function SettingsPanel({ snapshot, host, readOnly, refresh, go }) {
       ),
       h(
         Button,
-        { onClick: () => go("settings", "entitlement") },
+        { onClick: () => go("entitlement") },
         "查看能力与配额",
       ),
     ),
@@ -17525,10 +17664,10 @@ function ConsentPanel({ snapshot, host, readOnly, refresh, go }) {
               {
                 onClick: () => {
                   setView(null);
-                  go("publish", "runs");
+                  go("runs");
                 },
               },
-              "去发布与历史",
+              "查看运行历史",
             ),
           ),
         ),
@@ -17548,7 +17687,7 @@ const FEATURE_INFO = [
   [
     "xhs.publish",
     "内容发布",
-    ["排期日历", "批量发布", "发布与历史", "执行队列"],
+    ["排期日历", "发布管理", "执行中心"],
   ],
   [
     "xhs.ops",
@@ -17563,9 +17702,9 @@ const FEATURE_INFO = [
       "异常与告警",
     ],
   ],
-  ["xhs.comment", "评论互动", ["评论审核", "笔记维护（回复评论）· 意向线索"]],
+  ["xhs.comment", "评论互动", ["收到的评论", "主动评论", "意向线索", "回复规则"]],
   ["xhs.takeover", "账号托管", ["老号接管", "账号审计", "诊断", "资料变更单"]],
-  ["xhs.analytics", "数据分析", ["复盘报表", "内容表现", "数据回收"]],
+  ["xhs.analytics", "数据分析", ["养号复盘", "内容表现", "数据回收"]],
 ];
 const REQUEST_KINDS = {
   posts: "更多内容额度",
@@ -17912,14 +18051,12 @@ const IMAGE_GROUPS = {
   virtual: "虚拟人物素材",
   scene: "场景图",
 };
-function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
+function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus, allowed, guard, canLeave }) {
   const data = snapshot.data;
   const accounts = rows(data.accounts);
   const sources = data.persona_sources || {};
   const [id, setId] = useState(
-    focus && accounts.some((a) => a.id === focus)
-      ? focus
-      : accounts[0]?.id || "",
+    focus || accounts[0]?.id || "",
   );
   const [form, setForm] = useState(null);
   const [transferring, setTransferring] = useState(false);
@@ -17929,12 +18066,14 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
     if (focus && accounts.some((a) => a.id === focus)) setId(focus);
   }, [focus]);
   useEffect(() => {
+    if (readOnly) return;
     // Pick up transfers decided while the page was closed; a desktop without an enterprise has none.
     send(host, "transfer.sync", {})
       .then(refresh)
       .catch(() => undefined);
-  }, []);
-  const account = accounts.find((a) => a.id === id) || accounts[0];
+  }, [readOnly]);
+  const account = accounts.find((a) => a.id === id);
+  useLeaveGuard(guard, Boolean(form));
   useEffect(() => setForm(null), [account?.id, account?.version]);
   const incoming = h(IncomingTransfers, {
     snapshot,
@@ -17971,6 +18110,7 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
               primary: true,
               disabled: readOnly,
               onClick: () => {
+                if (!canLeave()) return;
                 setId(o.account_id);
                 setTransferring(true);
               },
@@ -17993,7 +18133,7 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
             ? "品牌素材"
             : "虚拟形象"
         } ${n} 张`
-      : "—";
+      : "暂无形象素材";
   };
   const persona = account?.persona || {};
   const pool = account?.interest_pool || {};
@@ -18039,55 +18179,29 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
     h(
       Card,
       {
-        title: "号设档案库",
-        right: h(
-          "div",
-          { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
-          h(
-            Button,
-            {
-              primary: true,
-              disabled: readOnly,
-              onClick: () => go("build", "personas"),
-            },
-            "批量生成账号人设",
-          ),
-          h(
-            Button,
-            { disabled: readOnly, onClick: () => go("build", "accounts") },
-            "添加自定义角色",
-          ),
+        title: "账号档案",
+        right: h("div", { className: "xhs-head-actions" },
+          h(Button, { disabled: readOnly, onClick: () => go("personas", account?.project_id) }, "批量生成账号人设"),
+          account && h(Button, { onClick: () => go("runs", { accountId: account.id }) }, "运营记录"),
         ),
       },
-      h(Table, {
-        rowClass: (i) => (accounts[i]?.id === account?.id ? "is-selected" : ""),
-        head: [
-          "账号",
-          "年龄 / 性别 / 地区",
-          "职业",
-          "垂直标签",
-          "泛兴趣标签",
-          "角色来源",
-          "形象素材",
-          "",
-        ],
-        body: accounts.map((a) => {
-          const p = a.persona || {};
-          const [label, tone] =
-            SOURCE_KIND[(sources[a.id] || {}).kind] || SOURCE_KIND.ai;
-          return [
-            h("b", null, a.name || a.id),
-            [p.age, p.gender, p.region].filter(Boolean).join(" / ") || "—",
-            p.occupation || "—",
-            tags(a.interest_pool?.core),
-            tags(a.interest_pool?.general),
-            pill(label, tone, tone === "ok"),
-            imageText(a),
-            h(Button, { onClick: () => setId(a.id) }, "查看档案"),
-          ];
+      accounts.length ? h("div", { className: "xhs-toolbar", style: { marginBottom: 0 } },
+        h(Select, {
+          ariaLabel: "查看账号档案", value: account?.id || "",
+          options: [["", "选择账号"], ...accounts.map((a) => [a.id, a.name || a.id])],
+          style: { maxWidth: 260 },
+          onChange: (value) => { if (canLeave()) setId(value); },
         }),
-        empty: "还没有账号",
-      }),
+        account && h(React.Fragment, null,
+          pill(SOURCE_KIND[source.kind]?.[0] || "角色待确认"),
+          pill(imageText(account)),
+          h("span", { className: "xhs-meta" }, "核心兴趣 · ", tags(pool.core)),
+          account.entry_mode === "new"
+            ? h(Button, { onClick: () => go("profiles", account.id) }, "新号资料")
+            : allowed("audits") && h(Button, { onClick: () => go("audits", account.id) }, "老号接管"),
+          h(Button, { onClick: () => go("operations", { accountId: account.id, projectId: account.project_id }) }, "查看养号计划"),
+        ),
+      ) : h("div", { className: "xhs-empty is-compact" }, "还没有账号"),
     ),
     account &&
       h(
@@ -18202,6 +18316,7 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
                       extended: split(f.extended),
                       general: split(f.general),
                     });
+                    setForm(null);
                     toast("已保存");
                     await refresh();
                   },
@@ -18416,12 +18531,12 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
               { className: "xhs-actions" },
               h(
                 Button,
-                { onClick: () => go("settings", "consent") },
+                { onClick: () => go("consent") },
                 "上传授权书",
               ),
               h(
                 Button,
-                { onClick: () => go("settings", "consent") },
+                { onClick: () => go("consent") },
                 "调整使用范围",
               ),
             ),
@@ -18949,16 +19064,162 @@ function IncomingTransfers({ snapshot, host, readOnly, refresh, onImported }) {
   );
 }
 
+// The leaf IDs double as destinations for existing chat cards and #tab links.
+const WORKBENCH_GROUPS = [
+  {
+    label: "工作台",
+    tabs: [
+      { label: "总览", pages: ["overview"] },
+      { label: "执行中心", pages: ["queue", "runs"] },
+      { label: "异常与告警", pages: ["alerts"] },
+    ],
+  },
+  {
+    label: "账号与养号",
+    tabs: [
+      { label: "项目管理", pages: ["projects", "personas", "bizdocs"] },
+      { label: "账号管理", pages: ["accounts", "profile", "profiles", "audits"] },
+      { label: "养号计划", pages: ["operations", "coldstart"] },
+    ],
+  },
+  {
+    label: "内容与发布",
+    tabs: [
+      { label: "内容计划", pages: ["plan", "calendar", "editor"] },
+      { label: "发布管理", pages: ["publish", "batches"] },
+      { label: "素材库", pages: ["materials"] },
+      { label: "内容母版", pages: ["templates"] },
+      { label: "评论互动", pages: ["upkeep", "comments", "leads", "replies"] },
+    ],
+  },
+  {
+    label: "复盘",
+    tabs: [
+      { label: "养号复盘", pages: ["reports"] },
+      { label: "内容表现", pages: ["performance"] },
+    ],
+  },
+  {
+    label: "设置",
+    tabs: [
+      { label: "自动化与风控", pages: ["settings"] },
+      { label: "授权台账", pages: ["consent"] },
+      { label: "能力与配额", pages: ["entitlement"] },
+    ],
+  },
+];
+const VIEW_LABELS = {
+  queue: "今日队列",
+  runs: "运行历史",
+  projects: "项目与画像",
+  personas: "人设规划",
+  accounts: "账号与设备",
+  profile: "账号档案",
+  profiles: "新号资料",
+  audits: "老号接管",
+  operations: "日常运营",
+  coldstart: "冷启动方案",
+  bizdocs: "业务资料",
+  plan: "任务列表",
+  calendar: "排期日历",
+  publish: "单篇发布",
+  batches: "批量发布",
+  upkeep: "收到的评论",
+  comments: "主动评论",
+  leads: "意向线索",
+  replies: "回复规则",
+};
+const PAGE_FEATURES = {
+  runs: ["xhs.publish", "xhs.ops", "xhs.takeover", "xhs.analytics", "xhs.comment"],
+  projects: ["xhs.ops", "xhs.content"],
+  personas: ["xhs.ops"],
+  accounts: ["xhs.ops", "xhs.takeover"],
+  profile: ["xhs.ops"],
+  profiles: ["xhs.ops"],
+  audits: ["xhs.takeover"],
+  operations: ["xhs.ops"],
+  coldstart: ["xhs.ops"],
+  plan: ["xhs.content"],
+  editor: ["xhs.content"],
+  materials: ["xhs.content"],
+  templates: ["xhs.content"],
+  bizdocs: ["xhs.content"],
+  calendar: ["xhs.publish"],
+  publish: ["xhs.publish"],
+  batches: ["xhs.publish"],
+  upkeep: ["xhs.comment"],
+  leads: ["xhs.comment"],
+  replies: ["xhs.comment"],
+  comments: ["xhs.comment"],
+  reports: ["xhs.analytics"],
+  performance: ["xhs.analytics"],
+};
+function workbenchRoute() {
+  const id = new URLSearchParams(window.location.hash.slice(1)).get("tab");
+  const known = WORKBENCH_GROUPS.some((g) => g.tabs.some((t) => t.pages.includes(id)));
+  return { page: known ? id : "overview" };
+}
+function useLeaveGuard(guard, dirty) {
+  React.useLayoutEffect(() => {
+    if (!dirty) return;
+    guard.current = true;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      guard.current = false;
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [guard, dirty]);
+}
 function XhsOpsPage({ host, license }) {
   useStyle();
   const [textModels, setTextModels] = useState([]);
   const [modelRef, setModelRef] = useState("");
   const [snapshot, setSnapshot] = useState(null);
   const effectiveLicense = snapshot?.license || license;
-  const [tab, setTab] = useState(
-    () => /#tab=([a-z]+)/.exec(window.location.hash || "")?.[1] || "overview",
-  );
-  const [focus, setFocus] = useState("");
+  const [route, setRoute] = useState(workbenchRoute);
+  const { page, focus } = route;
+  const root = React.useRef(null);
+  const guard = React.useRef(false);
+  const canLeave = () =>
+    !guard.current || window.confirm("还有未保存的修改，确定放弃修改并离开吗？");
+  const go = (id, target) => {
+    if (id === page && target === focus) return;
+    if (!canLeave()) return;
+    const back = id === "editor" && page !== "editor"
+      ? { page, focus, scroll: root.current.parentElement.scrollTop }
+      : undefined;
+    setRoute({ page: id, focus: target, back });
+  };
+  const closeEditor = () => {
+    if (!canLeave()) return;
+    const back = route.back || { page: "plan" };
+    setRoute({ ...back, restore: focus?.templateId || focus || "new" });
+  };
+  React.useLayoutEffect(() => {
+    const app = root.current;
+    if (!app) return;
+    const restore = route.restore;
+    if (restore) {
+      const button = [...app.querySelectorAll("[data-xhs-open]")].find(
+        (el) => el.dataset.xhsOpen === restore,
+      );
+      (button || app.querySelector(".xhs-tab.active"))?.focus({ preventScroll: true });
+    } else if (page === "editor") {
+      app.querySelector(".xhs-editor-back")?.focus({ preventScroll: true });
+    }
+    app.parentElement.scrollTop = route.scroll || 0;
+  }, [route]);
+  useEffect(() => {
+    const onHash = () => {
+      if (canLeave()) setRoute(workbenchRoute());
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   useEffect(() => {
@@ -18981,10 +19242,20 @@ function XhsOpsPage({ host, license }) {
     ["expired", "revoked", "read_only"].includes(
       String(effectiveLicense.status || "").toLowerCase(),
     );
+  const serverZone = React.useRef(null);
   const refresh = async () => {
     try {
       const value = await host.request("/plugin-apps/xhs-ops/snapshot");
-      setSnapshot(value);
+      // Content and publishing grants can omit the operations clock.
+      if (!value.data.operation_clock && !value.data.comment_clock && !value.data.reports?.timezone) {
+        if (!serverZone.current) {
+          const settings = await host.request("/settings/timezone").catch(() => null);
+          serverZone.current = settings?.timezone;
+        }
+        setSnapshot({ ...value, serverTimezone: serverZone.current });
+      } else {
+        setSnapshot(value);
+      }
       setError("");
       const currentLicense = value.license || license;
       if (
@@ -19027,67 +19298,6 @@ function XhsOpsPage({ host, license }) {
     const timer = setInterval(refresh, active ? 5000 : 15000);
     return () => clearInterval(timer);
   }, [snapshot && snapshot.data.version]);
-  const groups = useMemo(
-    () => [
-      {
-        id: "home",
-        label: "工作台",
-        tabs: [
-          { id: "overview", label: "总览" },
-          { id: "queue", label: "执行队列" },
-          { id: "alerts", label: "异常与告警" },
-        ],
-      },
-      {
-        id: "accounts",
-        label: "账号与养号",
-        tabs: [
-          { id: "projects", label: "项目" },
-          { id: "personas", label: "人设规划", feature: "xhs.ops" },
-          { id: "accounts", label: "账号与设备", feature: "xhs.ops" },
-          { id: "profile", label: "账号档案", feature: "xhs.ops" },
-          { id: "profiles", label: "新号资料", feature: "xhs.ops" },
-          { id: "audits", label: "老号接管", feature: "xhs.takeover" },
-          { id: "operations", label: "日常运营", feature: "xhs.ops" },
-          { id: "coldstart", label: "冷启动方案", feature: "xhs.ops" },
-          { id: "comments", label: "评论审核", feature: "xhs.comment" },
-        ],
-      },
-      {
-        id: "content",
-        label: "内容与发布",
-        tabs: [
-          { id: "plan", label: "内容计划", feature: "xhs.content" },
-          { id: "editor", label: "创作编辑器", feature: "xhs.content" },
-          { id: "materials", label: "素材库", feature: "xhs.content" },
-          { id: "templates", label: "内容母版", feature: "xhs.content" },
-          { id: "bizdocs", label: "业务资料", feature: "xhs.content" },
-          { id: "calendar", label: "排期日历", feature: "xhs.publish" },
-          { id: "batches", label: "批量发布", feature: "xhs.publish" },
-          { id: "runs", label: "发布与历史", feature: "runs" },
-          { id: "upkeep", label: "笔记维护", feature: "xhs.comment" },
-        ],
-      },
-      {
-        id: "review",
-        label: "复盘",
-        tabs: [
-          { id: "reports", label: "复盘报表", feature: "xhs.analytics" },
-          { id: "performance", label: "内容表现", feature: "xhs.analytics" },
-        ],
-      },
-      {
-        id: "settings",
-        label: "设置",
-        tabs: [
-          { id: "settings", label: "自动化与风控" },
-          { id: "consent", label: "授权台账" },
-          { id: "entitlement", label: "能力与配额" },
-        ],
-      },
-    ],
-    [],
-  );
   if (!effectiveLicense)
     return h(
       "div",
@@ -19123,48 +19333,54 @@ function XhsOpsPage({ host, license }) {
       { className: "xhs-app" },
       h("div", { className: "xhs-empty" }, "正在加载应用数据…"),
     );
-  const runAvailable = [
-    "xhs.publish",
-    "xhs.ops",
-    "xhs.takeover",
-    "xhs.analytics",
-    "xhs.comment",
-  ].some((item) => hasFeature(effectiveLicense, item));
-  const allowed = (item) =>
-    !item.feature ||
-    (item.feature === "runs"
-      ? runAvailable
-      : hasFeature(effectiveLicense, item.feature));
-  const group =
-    groups.find((g) => g.tabs.some((item) => item.id === tab)) || groups[0];
-  const current = group.tabs.find((item) => item.id === tab) || group.tabs[0];
-  const go = (_group, id, target) => {
-    setFocus(target || "");
-    setTab(id);
+  const scope = readOnly && effectiveLicense.read_features
+    ? effectiveLicense.read_features
+    : rows(effectiveLicense.features);
+  const allowed = (id) =>
+    !PAGE_FEATURES[id] || PAGE_FEATURES[id].some((f) => scope.includes(f)) ||
+    // Legacy read-only snapshots exposed scoped history without read_features.
+    (readOnly && effectiveLicense.read_features == null && scope.length === 0 &&
+      ((id === "operations" && rows(snapshot.data.operation_days).length > 0) ||
+        (id === "runs" && rows(snapshot.data.runs).length > 0)));
+  const entry = (item) => item.pages.find(allowed) || item.pages[0];
+  const group = WORKBENCH_GROUPS.find((g) => g.tabs.some((t) => t.pages.includes(page)));
+  const current = group.tabs.find((item) => item.pages.includes(page));
+  const managingProject = current.pages.includes("projects");
+  const managingAccount = current.pages.includes("accounts");
+  const projects = rows(snapshot.data.projects);
+  const projectId = managingProject && (focus === "__shared__" || projects.some((p) => p.id === focus))
+    ? focus
+    : projects.length === 1 && focus !== "" ? projects[0].id : "";
+  const views = current.pages.filter((id) => id !== "editor" && allowed(id));
+  const common = {
+    snapshot, host, readOnly, refresh, modelRef, go, focus, page, guard, canLeave,
+    license: effectiveLicense, allowed,
   };
-  const common = { snapshot, host, readOnly, refresh, modelRef, go, focus };
   const panels = {
     overview: () => h(OverviewPanel, common),
     queue: () => h(QueuePanel, common),
     alerts: () => h(AlertsPanel, common),
-    projects: () => h(ProjectPanel, { ...common, license: effectiveLicense }),
-    personas: () => h(PersonaPanel, common),
+    projects: () => h(ProjectPanel, { ...common, key: projectId, projectId }),
+    personas: () => h(PersonaPanel, { ...common, key: projectId, projectId }),
     accounts: () => h(AccountPanel, common),
     profile: () => h(AccountProfilePanel, common),
     profiles: () => h(ProfilePanel, common),
-    audits: () => h(AuditPanel, common),
-    operations: () => h(OperationsPanel, common),
+    audits: () => h(AuditPanel, { ...common, key: focus }),
+    operations: () => h(OperationsPanel, { ...common, key: focus?.accountId }),
     coldstart: () => h(ColdStartPanel, common),
     comments: () => h(CommentsPanel, common),
-    plan: () => h(PlanPanel, common),
-    editor: () => h(EditorPanel, common),
+    plan: () => h(ContentPlan, common),
+    editor: () => h(ContentPlan, { ...common, closeEditor, origin: route.back?.page }),
     materials: () => h(MaterialsPanel, common),
     templates: () => h(TemplatesPanel, common),
-    bizdocs: () => h(BizDocsPanel, common),
-    calendar: () => h(CalendarPanel, common),
-    batches: () => h(BatchPanel, { ...common, license: effectiveLicense }),
-    runs: () => h(RunPanel, { ...common, license: effectiveLicense }),
+    bizdocs: () => h(BizDocsPanel, { ...common, key: projectId, projectId }),
+    calendar: () => h(ContentPlan, common),
+    publish: () => h(RunPanel, { ...common, key: "publish", kind: "publish" }),
+    batches: () => h(BatchPanel, common),
+    runs: () => h(RunPanel, common),
     upkeep: () => h(UpkeepPanel, common),
+    leads: () => h(LeadsPanel, common),
+    replies: () => h(ReplyRulesPanel, common),
     reports: () => h(ReportPanel, common),
     performance: () => h(PerformancePanel, common),
     settings: () => h(SettingsPanel, common),
@@ -19177,20 +19393,25 @@ function XhsOpsPage({ host, license }) {
   const hasPendingDraft = rows(snapshot.data.drafts).some(
     (d) => (d.review_status || "pending_review") === "pending_review",
   );
-  const hasPendingReply = rows(snapshot.data.reply_items).some(
+  const replyCount = rows(snapshot.data.reply_items).filter(
     (i) => i.status === "new" || i.status === "failed",
-  );
+  ).length;
+  const commentCount = rows(snapshot.data.comments).filter(
+    (i) => i.status === "pending" || i.status === "approved",
+  ).length;
+  const counts = {
+    upkeep: replyCount,
+    comments: commentCount,
+    leads: rows(snapshot.data.leads).filter((l) => l.status === "new").length,
+  };
   const tabDot = (id) =>
     (id === "alerts" && hasActionAlert) ||
     (id === "plan" && hasPendingDraft) ||
-    (id === "upkeep" && hasPendingReply);
-  const panel =
-    !readOnly && !allowed(current)
-      ? h(FeatureLocked, { locale })
-      : panels[current.id]();
+    (id === "upkeep" && replyCount + commentCount + counts.leads > 0);
+  const panel = allowed(page) ? panels[page]() : h(FeatureLocked, { locale });
   return h(
     "div",
-    { className: "xhs-app" },
+    { className: "xhs-app", ref: root },
     h(
       "div",
       { className: "xhs-head" },
@@ -19258,6 +19479,7 @@ function XhsOpsPage({ host, license }) {
             type: "button",
             className: "xhs-hbtn",
             onClick: () => {
+              if (!canLeave()) return;
               // Same-document navigation: the host router listens for popstate.
               window.history.pushState({}, "", "/apps");
               window.dispatchEvent(new PopStateEvent("popstate"));
@@ -19270,17 +19492,15 @@ function XhsOpsPage({ host, license }) {
     ),
     h(
       "div",
-      { className: "xhs-groups" },
-      groups.map((g) =>
+      { className: "xhs-groups", role: "group", "aria-label": "运营分组" },
+      WORKBENCH_GROUPS.map((g) =>
         h(
           "button",
           {
-            key: g.id,
-            className: `xhs-btn xhs-group${g.id === group.id ? " active" : ""}`,
-            onClick: () => {
-              setFocus("");
-              setTab(g.tabs.find(allowed)?.id || g.tabs[0].id);
-            },
+            key: g.label,
+            "aria-pressed": g === group,
+            className: `xhs-btn xhs-group${g === group ? " active" : ""}`,
+            onClick: () => go(entry(g.tabs.find((t) => t.pages.some(allowed)) || g.tabs[0])),
           },
           g.label,
         ),
@@ -19288,26 +19508,69 @@ function XhsOpsPage({ host, license }) {
     ),
     h(
       "div",
-      { className: "xhs-tabs" },
-      group.tabs.map((item) =>
-        h(
-          "button",
-          {
-            key: item.id,
-            className: `xhs-tab${current.id === item.id ? " active" : ""}`,
-            onClick: () => {
-              setFocus("");
-              setTab(item.id);
+      { className: "xhs-navbar" },
+      h(
+        "div",
+        { className: "xhs-tabs", role: "group", "aria-label": group.label + "导航" },
+        group.tabs.map((item) => {
+          const locked = !item.pages.some(allowed);
+          return h(
+            "button",
+            {
+              key: item.label,
+              "aria-pressed": current === item,
+              className: `xhs-tab${current === item ? " active" : ""}`,
+              onClick: () => go(entry(item)),
+              title: locked ? "未分配给你" : undefined,
             },
-            title: readOnly || allowed(item) ? undefined : "未分配给你",
-          },
-          item.label,
-          tabDot(item.id) &&
-            h("span", { className: "xhs-tab-dot", "aria-hidden": true }),
-          !readOnly &&
-            !allowed(item) &&
-            h("span", { "aria-hidden": true }, " 🔒"),
+            item.label,
+            !locked && tabDot(item.pages[0]) &&
+              h("span", { className: "xhs-tab-dot", "aria-hidden": true }),
+            locked && h("span", { "aria-hidden": true }, " 🔒"),
+          );
+        }),
+      ),
+      page !== "editor" && !managingAccount && allowed(page) && views.length > 1 &&
+        h(
+          "div",
+          { className: "xhs-viewbar" },
+          h(
+            "div",
+            { className: "xhs-views", role: "group", "aria-label": current.label + "视图" },
+            views.map((id) =>
+              h(
+                "button",
+                {
+                  key: id,
+                  type: "button",
+                  "aria-pressed": id === page,
+                  onClick: () => {
+                    if (id === page) return;
+                    if (managingProject) go(id, projectId === "__shared__" ? undefined : projectId);
+                    else if (current.pages.includes("operations")) go(id, focus);
+                    else go(id);
+                  },
+                },
+                VIEW_LABELS[id],
+                counts[id] > 0 && h("span", { className: "xhs-tab-cnt", "aria-hidden": true }, counts[id]),
+              ),
+            ),
+          ),
+          managingProject && h(Select, {
+            ariaLabel: page === "personas" ? "人设所属项目" : "当前项目",
+            value: projectId,
+            style: { width: 242, maxWidth: "100%", margin: 0 },
+            options: [
+              ["", page === "personas" ? "选择项目" : "全部项目"],
+              ...projects.map((p) => [p.id, p.name]),
+              ...(page === "bizdocs" ? [["__shared__", "公共资料（所有项目可用）"]] : []),
+            ],
+            onChange: (id) => go(page, id),
+          }),
         ),
+      managingAccount && page !== "accounts" && allowed("accounts") && h(
+        "div", { className: "xhs-viewbar" },
+        h(Button, { ghost: true, onClick: () => go("accounts") }, "返回账号列表"),
       ),
     ),
     error &&
@@ -19721,7 +19984,7 @@ function AccountAlertCard({
         h(
           Button,
           { key: "q", onClick: () => openWorkbench("queue") },
-          "查看执行队列",
+          "查看执行中心",
         ),
       ],
     },
@@ -20483,7 +20746,7 @@ function XhsChatCard({ host, data }) {
           h(
             "div",
             { className: "xhs-meta" },
-            "新评论读取完成后，待审核的回复会出现在这里和工作台的“笔记维护”。",
+            "新评论读取完成后，待审核的回复会出现在这里和工作台的“收到的评论”。",
           ),
       ),
     ];
@@ -20520,7 +20783,7 @@ function XhsChatCard({ host, data }) {
           h(
             Button,
             { key: "q", onClick: () => openWorkbench("queue") },
-            "查看执行队列",
+            "查看执行中心",
           ),
         ],
         note: "异常账号的自动任务保持暂停，恢复前需要重新核对身份",
@@ -20798,7 +21061,7 @@ function XhsChatCard({ host, data }) {
           h(
             Button,
             { key: "all", onClick: () => openWorkbench("comments") },
-            "去评论审核",
+            "审核主动评论",
           ),
         ],
       },

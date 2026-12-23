@@ -20,6 +20,7 @@ function fixture(features = ["xhs.content", "xhs.ops"]) {
   const snapshot = {
     data: {
       version: 1,
+      operation_clock: { timezone: "Asia/Shanghai" },
       projects: [
         {
           id: "p1",
@@ -442,8 +443,12 @@ describe("XHS content editor through the registered plugin page", () => {
       },
     ];
     try {
-      await openXhsTab("创作编辑器");
-      fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+      await openXhsTab("内容计划");
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: String(snapshot.data.drafts[0].title),
+        }),
+      );
       await waitFor(() =>
         expect(screen.getByRole("img", { name: "预览第1张" })).toHaveAttribute(
           "src",
@@ -487,8 +492,12 @@ describe("XHS content editor through the registered plugin page", () => {
         ],
       },
     ];
-    await openXhsTab("创作编辑器");
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    await openXhsTab("内容计划");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: String(snapshot.data.drafts[0].title),
+      }),
+    );
     expect(
       await screen.findByText("预览第1张 · 图片读取失败"),
     ).toBeInTheDocument();
@@ -518,8 +527,12 @@ describe("XHS content editor through the registered plugin page", () => {
         images: [image("封面.png"), image("第二张.png")],
       },
     ];
-    await openXhsTab("创作编辑器");
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    await openXhsTab("内容计划");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: String(snapshot.data.drafts[0].title),
+      }),
+    );
     fireEvent.change(screen.getByLabelText("标题（4/20）"), {
       target: { value: "双打训练" },
     });
@@ -579,8 +592,12 @@ describe("XHS content editor through the registered plugin page", () => {
         images: [{ ...image("封面.png"), origin: "ai" }, image("第二张.png")],
       },
     ];
-    await openXhsTab("创作编辑器");
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    await openXhsTab("内容计划");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: String(snapshot.data.drafts[0].title),
+      }),
+    );
     const preview = await screen.findByRole("article", { name: "图文预览" });
     expect(preview).toHaveTextContent("仓储小王");
     expect(preview).toHaveTextContent("关注");
@@ -623,8 +640,12 @@ describe("XHS content editor through the registered plugin page", () => {
         images: [image("原图.png")],
       },
     ];
-    await openXhsTab("创作编辑器");
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    await openXhsTab("内容计划");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: String(snapshot.data.drafts[0].title),
+      }),
+    );
     fireEvent.change(screen.getByLabelText("内容主题与文案要求"), {
       target: { value: "双打步法" },
     });
@@ -659,8 +680,12 @@ describe("XHS content editor through the registered plugin page", () => {
         images: [image("第一张.png"), image("第二张.png")],
       },
     ];
-    await openXhsTab("创作编辑器");
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    await openXhsTab("内容计划");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: String(snapshot.data.drafts[0].title),
+      }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "移除第1张" }));
     expect(
       screen.queryByRole("img", { name: "第一张.png" }),
@@ -754,7 +779,8 @@ describe("XHS batch publish confirmation", () => {
 
   it("keeps batch publishing locked without the publish entitlement", async () => {
     const { request } = fixture(["xhs.content"]);
-    await openXhsTab("批量发布");
+    await openXhsTab("发布管理");
+    expect(screen.getByText(/当前授权未包含此功能/)).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "新建发布批次" }),
     ).not.toBeInTheDocument();
@@ -886,10 +912,10 @@ describe("XHS new-account public profile through the registered page", () => {
     snapshot.data.accounts = [
       { ...newPublicAccount(), entry_mode: "existing" },
     ];
-    await openXhsTab("新号资料");
+    await openXhsTab("账号与设备");
     expect(
-      await screen.findByText(/已有账号的资料修改请使用诊断与变更/),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "新号资料" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "确认应用到新号" }),
     ).not.toBeInTheDocument();
@@ -914,7 +940,7 @@ describe("XHS independent profile evidence", () => {
       account_id: account.id,
     });
     try {
-      await openXhsTab("发布与历史");
+      await openXhsTab("运行历史");
       fireEvent.click(
         await screen.findByRole("button", { name: "确认手机任务已停止" }),
       );
