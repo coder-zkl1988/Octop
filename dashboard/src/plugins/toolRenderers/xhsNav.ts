@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 
 /** Workbench group that holds each tab of the 小红薯运营 page. */
 const GROUP_OF: Record<string, string> = {
@@ -35,5 +35,8 @@ export async function openXhsTab(name: string): Promise<void> {
   const group = GROUP_OF[name];
   if (!group) throw new Error(`Unknown workbench tab ${name}`);
   fireEvent.click(await screen.findByRole("button", { name: group }));
-  fireEvent.click(await screen.findByRole("button", { name }));
+  const tab = await screen.findByRole("button", { name });
+  await act(async () => {
+    fireEvent.click(tab);
+  });
 }

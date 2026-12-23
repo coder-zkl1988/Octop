@@ -13,6 +13,9 @@ import i18n from "../i18n";
 import { markNavigatingAway } from "../utils/reloadOnStaleChunk";
 
 const AUTH_TOKEN_KEY = "auth_token";
+// Only an explicit login or logout starts a new session. A sliding token
+// rotation stays in the same session as other in-flight requests.
+let sessionEpoch = 0;
 /** sessionStorage handoff for SSO redirects / popups (default = remember). */
 const AUTH_REMEMBER_PREF_KEY = "auth_remember_pref";
 
@@ -82,6 +85,12 @@ export function isSessionOnlyAuth(): boolean {
  * post the token back to the opener — ``sessionStorage`` is not shared.
  */
 export function setAuthToken(token: string, remember: boolean = true) {
+  sessionEpoch++;
+  _redirectingToLogin = false;
+  storeAuthToken(token, remember);
+}
+
+function storeAuthToken(token: string, remember: boolean) {
   if (remember) {
     localStorage.setItem(AUTH_TOKEN_KEY, token);
     sessionStorage.removeItem(AUTH_TOKEN_KEY);
@@ -103,6 +112,7 @@ export function getAuthToken(): string {
 
 /** Remove JWT token from both storages. */
 export function clearAuthToken() {
+  sessionEpoch++;
   localStorage.removeItem(AUTH_TOKEN_KEY);
   sessionStorage.removeItem(AUTH_TOKEN_KEY);
   sessionStorage.removeItem(AUTH_REMEMBER_PREF_KEY);
@@ -111,10 +121,13 @@ export function clearAuthToken() {
 }
 
 /** Persist a sliding-renewed access token from an API response, if present. */
-export function applyRenewedAccessToken(response: Response): void {
+export function applyRenewedAccessToken(
+  response: Response,
+  epoch = sessionEpoch,
+): void {
   const renewed = response.headers.get(ACCESS_TOKEN_RESPONSE_HEADER);
-  if (renewed) {
-    setAuthToken(renewed, !isSessionOnlyAuth());
+  if (renewed && epoch === sessionEpoch && getAuthToken()) {
+    storeAuthToken(renewed, !isSessionOnlyAuth());
   }
 }
 
@@ -369,11 +382,13 @@ async function errorCodeOf(response: Response): Promise<string | undefined> {
 async function throwIfUnauthorized(
   path: string,
   response: Response,
+  epoch: number,
 ): Promise<void> {
   if (response.status !== 401 || path.startsWith("/auth/")) {
     return;
   }
   const code = await errorCodeOf(response);
+  if (epoch !== sessionEpoch) return;
   // Business 401s (peer login, etc.) are not a dead local session.
   if (
     code &&
@@ -413,8 +428,9 @@ async function retryWithDesktopSession(
   url: string,
   options: RequestInit,
   response: Response,
+  epoch: number,
 ): Promise<Response | null> {
-  if (response.status !== 401) return null;
+  if (response.status !== 401 || path === "/auth/logout") return null;
   // A rejected login is a credential problem, not an expired session.
   if (path.startsWith("/auth/login") || path.startsWith("/auth/device/")) {
     return null;
@@ -425,12 +441,18 @@ async function retryWithDesktopSession(
   const current = getAuthToken();
   // A password account's expired token must land on the login page. Only the
   // desktop local user is renewed in place.
-  if (current && !isLocalDesktopUser(current)) return null;
+  if (epoch !== sessionEpoch || !current || !isLocalDesktopUser(current))
+    return null;
   const issued = await renewDesktopSession();
-  if (!issued?.access_token || !isLocalDesktopUser(issued.access_token)) {
+  if (
+    epoch !== sessionEpoch ||
+    current !== getAuthToken() ||
+    !issued?.access_token ||
+    !isLocalDesktopUser(issued.access_token)
+  ) {
     return null;
   }
-  setAuthToken(issued.access_token, !isSessionOnlyAuth());
+  storeAuthToken(issued.access_token, !isSessionOnlyAuth());
   return fetch(url, {
     ...options,
     headers: buildHeaders(path, options.headers),
@@ -442,6 +464,7 @@ export async function request<T = unknown>(
   options: RequestInit = {},
 ): Promise<T> {
   assertNotSetupLocked(path);
+  const epoch = sessionEpoch;
 
   const url = getApiUrl(path);
 
@@ -452,15 +475,21 @@ export async function request<T = unknown>(
     headers,
   });
 
-  const retried = await retryWithDesktopSession(path, url, options, response);
+  const retried = await retryWithDesktopSession(
+    path,
+    url,
+    options,
+    response,
+    epoch,
+  );
   if (retried) response = retried;
 
   if (await check503ForSetupRequired(path, response)) {
     throw new SetupRequiredError();
   }
 
-  await throwIfUnauthorized(path, response);
-  applyRenewedAccessToken(response);
+  await throwIfUnauthorized(path, response, epoch);
+  applyRenewedAccessToken(response, epoch);
   // Desktop: bind the shell's device credential the first chance we get, so the
   // next cold start can renew instead of landing on /login.
   if (response.ok) void registerDeviceSession(getAuthToken());
@@ -499,6 +528,7 @@ export async function requestBlob(
   onProgress?: (loaded: number, total: number) => void,
 ): Promise<Blob> {
   assertNotSetupLocked(path);
+  const epoch = sessionEpoch;
 
   const url = getApiUrl(path);
   const headers = buildAuthHeaders(path);
@@ -511,8 +541,8 @@ export async function requestBlob(
     throw new SetupRequiredError();
   }
 
-  await throwIfUnauthorized(path, response);
-  applyRenewedAccessToken(response);
+  await throwIfUnauthorized(path, response, epoch);
+  applyRenewedAccessToken(response, epoch);
 
   if (!response.ok) {
     throw await responseError(response);
@@ -547,6 +577,7 @@ export async function requestBlobWithHeaders(
   options: RequestInit = {},
 ): Promise<{ blob: Blob; headers: Headers }> {
   assertNotSetupLocked(path);
+  const epoch = sessionEpoch;
 
   const url = getApiUrl(path);
   const headers = buildAuthHeaders(path);
@@ -559,8 +590,8 @@ export async function requestBlobWithHeaders(
     throw new SetupRequiredError();
   }
 
-  await throwIfUnauthorized(path, response);
-  applyRenewedAccessToken(response);
+  await throwIfUnauthorized(path, response, epoch);
+  applyRenewedAccessToken(response, epoch);
 
   if (!response.ok) {
     throw await responseError(response);
@@ -579,6 +610,7 @@ export async function probeAuthResource(
   options: RequestInit = {},
 ): Promise<void> {
   assertNotSetupLocked(path);
+  const epoch = sessionEpoch;
 
   const url = getApiUrl(path);
   const headers = buildAuthHeaders(path);
@@ -591,8 +623,8 @@ export async function probeAuthResource(
     throw new SetupRequiredError();
   }
 
-  await throwIfUnauthorized(path, response);
-  applyRenewedAccessToken(response);
+  await throwIfUnauthorized(path, response, epoch);
+  applyRenewedAccessToken(response, epoch);
 
   if (!response.ok) {
     throw await responseError(response);
@@ -614,6 +646,7 @@ export async function requestStream(
   options: RequestInit = {},
 ): Promise<{ contentType: string; body: ReadableStream<Uint8Array> }> {
   assertNotSetupLocked(path);
+  const epoch = sessionEpoch;
 
   const url = getApiUrl(path);
   const headers = buildAuthHeaders(path);
@@ -626,8 +659,8 @@ export async function requestStream(
     throw new SetupRequiredError();
   }
 
-  await throwIfUnauthorized(path, response);
-  applyRenewedAccessToken(response);
+  await throwIfUnauthorized(path, response, epoch);
+  applyRenewedAccessToken(response, epoch);
 
   if (!response.ok) {
     throw await responseError(response);
@@ -656,6 +689,7 @@ export async function requestUpload<T = unknown>(
   onProgress?: UploadProgressHandler,
 ): Promise<T> {
   assertNotSetupLocked(path);
+  const epoch = sessionEpoch;
 
   const url = getApiUrl(path);
   const headers = buildAuthHeaders(path);
@@ -740,13 +774,13 @@ export async function requestUpload<T = unknown>(
         }
 
         try {
-          await throwIfUnauthorized(path, response);
+          await throwIfUnauthorized(path, response, epoch);
         } catch (err) {
           reject(err);
           return;
         }
 
-        applyRenewedAccessToken(response);
+        applyRenewedAccessToken(response, epoch);
 
         if (!response.ok) {
           reject(await responseError(response));

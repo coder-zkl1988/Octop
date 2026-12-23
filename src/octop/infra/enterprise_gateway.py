@@ -407,14 +407,14 @@ def refresh_address(provider_repo: Any, config: Any) -> bool:
     return True
 
 
-async def _notify(server: Any) -> None:
+async def _notify(server: Any, *, defer_reload: bool = False) -> None:
     runtime = getattr(server, "app_runtime", None)
     hub = getattr(runtime, "companion_hub", None)
     if hub is not None:
         await hub.refresh_credentials()
     registry = getattr(runtime, "agent_registry", None)
     if registry is not None:
-        await registry.on_provider_changed(provider_name=PROVIDER_NAME)
+        await registry.on_provider_changed(provider_name=PROVIDER_NAME, defer_reload=defer_reload)
 
 
 async def sync_provider(
@@ -543,7 +543,9 @@ async def _remove_managed_rows(server: Any, user_id: int | None) -> None:
     if row is None or (user_id is not None and owner_user_id(row) not in {None, user_id}):
         return
     await asyncio.to_thread(repo.delete, row.id)
-    await _notify(server)
+    # Phone credentials and the factory change now. Reconnecting every agent's
+    # external tools can take minutes and must not hold up the logout response.
+    await _notify(server, defer_reload=True)
 
 
 # ---------------------------------------------------------------------------

@@ -140,6 +140,61 @@ describe("desktop device session", () => {
     expect(replace).toHaveBeenCalledWith("/login");
   });
 
+  it("clears local state before the server responds and keeps the login form open", async () => {
+    const session = installBridge(tokenFor("local"));
+    mod.setAuthToken(tokenFor("local"), false);
+    const { authApi } = await import("./modules/auth");
+    const { desktopLocalAutoLoginHeld } = await import("./desktopSession");
+    let finish!: (r: Response) => void;
+    fetchMock.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const leaving = authApi.logout();
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
+      "Bearer " + tokenFor("local"),
+    );
+    expect(mod.getAuthToken()).toBe("");
+    expect(desktopLocalAutoLoginHeld()).toBe(true);
+    finish(tokenExpiredResponse());
+    await leaving;
+    expect(mod.getAuthToken()).toBe("");
+    expect(session.renew).not.toHaveBeenCalled();
+  });
+
+  it("ignores an old renewal and an old 401 after a different login", async () => {
+    mod.setAuthToken(tokenFor("member"));
+    const renewal = new Response(null, {
+      headers: { "X-Octop-Access-Token": "old-rotation" },
+    });
+    fetchMock
+      .mockResolvedValueOnce(renewal)
+      .mockResolvedValueOnce(tokenExpiredResponse());
+    const responses = Promise.allSettled([
+      mod.request("/agents"),
+      mod.request("/enterprise/snapshot"),
+    ]);
+    mod.clearAuthToken();
+    mod.setAuthToken(tokenFor("new-member"), false);
+    await responses;
+    expect(mod.getAuthToken()).toBe(tokenFor("new-member"));
+    expect(mod.isSessionOnlyAuth()).toBe(true);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("never revives an explicitly cleared session from an in-flight request", async () => {
+    const session = installBridge(tokenFor("local"));
+    mod.setAuthToken(tokenFor("member"));
+    fetchMock.mockResolvedValueOnce(tokenExpiredResponse());
+    const pending = mod.request("/enterprise/snapshot");
+    mod.clearAuthToken();
+    await Promise.allSettled([pending]);
+    expect(mod.getAuthToken()).toBe("");
+    expect(session.renew).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("does not retry a rejected login", async () => {
     const session = installBridge("renewed-token");
     const unauthorized = new Response(

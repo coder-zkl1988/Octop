@@ -988,6 +988,24 @@ async def test_impact_ids_needing_model_excludes_running(
 
 
 @pytest.mark.asyncio
+async def test_provider_signout_schedules_impacted_agents_without_waiting_for_reload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = _make_services(tmp_path)
+    fake_hm = _make_fake_hm()
+    registry = _attach_registry(services, fake_hm=fake_hm)
+    _bootstrap_factory_from_db(registry, fake_hm)
+    scheduled: list[str] = []
+    monkeypatch.setattr(registry, "_provider_reload_impact_ids", lambda **kw: ["one", "two"])
+    monkeypatch.setattr(registry, "_schedule_reload", scheduled.append)
+    reload_mock = AsyncMock()
+    monkeypatch.setattr(registry, "_reload_agents", reload_mock)
+    await registry.on_provider_changed(provider_name="enterprise", defer_reload=True)
+    assert scheduled == ["one", "two"]
+    reload_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_on_provider_changed_reloads_all_when_factory_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

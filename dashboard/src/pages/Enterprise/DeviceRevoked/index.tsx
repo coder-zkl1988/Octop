@@ -3,11 +3,9 @@ import { Button } from "antd";
 import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { clearAuthToken } from "../../../api";
 import { authApi } from "../../../api/modules/auth";
 import { accountApi } from "../../../enterprise/api/account";
 import { useEnterprise } from "../../../enterprise/EnterpriseContext";
-import { applyGuestLocale } from "../../../utils/locale";
 import { publicUrl } from "../../../utils/publicUrl";
 import styles from "./index.module.less";
 
@@ -33,13 +31,11 @@ export default function DeviceRevokedPage() {
     };
   }, []);
 
-  const signInAgain = async () => {
+  const signInAgain = () => {
     setLeaving(true);
-    await authApi.logout();
-    clearAuthToken();
+    void authApi.logout();
     // Signing in again re-registers the device, so the removal no longer applies.
     setSimulation({ revoked: false });
-    await applyGuestLocale();
     navigate("/login", { replace: true });
   };
 

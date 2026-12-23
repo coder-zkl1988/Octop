@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from octop.api.common.client_ip import resolve_client_ip
 from octop.api.deps import ACCESS_TOKEN_RESPONSE_HEADER, current_user, get_server, sign_token
-from octop.infra import enterprise_gateway
+from octop.infra import enterprise_client, enterprise_gateway
 from octop.infra.auth.captcha import current_env, ensure_captcha, load_effective, public_config
 from octop.infra.auth.mfa import MfaService
 from octop.infra.auth.tokens import PURPOSE_ACCESS
@@ -749,14 +749,24 @@ async def logout(user: Any = Depends(current_user), server: Any = Depends(get_se
     back. A failure here is logged and never blocks signing out.
     """
     server.services.audit_repo.write(actor=user.username, action="auth.logout")
+    user_id = int(user.id)
+    try:
+        entry = enterprise_client.session_entry(server, user_id)
+    except OctopError:
+        entry = None
+    sent_cookie = entry.get("cookies") if entry else None
     presence = getattr(server, "enterprise_lan_presence", None)
     if presence is not None:
         try:
-            await presence.withdraw_user(int(user.id))
+            await presence.withdraw_user(user_id)
         except Exception:
             logger.exception("withdrawing enterprise LAN presence on sign-out failed")
+    # Withdrawal uses the previous session. A new login during withdrawal owns
+    # its own session and provider, which the old response must leave intact.
+    if not enterprise_client.discard_session(server, user_id, entry, sent_cookie):
+        return Response(status_code=204)
     try:
-        await enterprise_gateway.remove_provider(server, int(user.id))
+        await enterprise_gateway.remove_provider(server, user_id)
     except Exception:
         logger.exception("removing enterprise cloud models on sign-out failed")
     return Response(status_code=204)

@@ -49,7 +49,9 @@ def _server(repo: FakeRepo | None = None) -> SimpleNamespace:
     changed: list[str] = []
 
     class Registry:
-        async def on_provider_changed(self, *, provider_name: str | None = None) -> None:
+        async def on_provider_changed(
+            self, *, provider_name: str | None = None, defer_reload: bool = False
+        ) -> None:
             changed.append(str(provider_name))
 
     return SimpleNamespace(
@@ -447,6 +449,55 @@ def test_logout_succeeds_even_if_removal_fails(monkeypatch: pytest.MonkeyPatch) 
     server.services.audit_repo = SimpleNamespace(write=lambda **kw: None)
     response = asyncio.run(logout(user=SimpleNamespace(id=7, username="u"), server=server))
     assert response.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_logout_clears_only_its_session_and_defers_agent_reload() -> None:
+    from octop.api.routers.auth import logout
+
+    server = _server()
+    eg.upsert_provider(server.services.provider_repo, CONFIG, 7, MODELS)
+    persisted = {"enterprise:session:7": b'{"cookies":"example"}', "enterprise:session:8": b"{}"}
+    server.services.secret_repo = SimpleNamespace(get=persisted.get, delete=persisted.pop)
+    server.services.audit_repo = SimpleNamespace(write=lambda **kw: None)
+    server._enterprise_auth_sessions = {8: {"cookies": "other"}}
+    notifications = []
+
+    async def changed(*, provider_name: str, defer_reload: bool = False) -> None:
+        notifications.append((provider_name, defer_reload))
+
+    async def withdraw(uid: int) -> None:
+        assert eg.enterprise_client.session_entry(server, uid)["cookies"] == "example"
+
+    server.enterprise_lan_presence = SimpleNamespace(withdraw_user=withdraw)
+    server.app_runtime.agent_registry.on_provider_changed = changed
+    response = await logout(user=SimpleNamespace(id=7, username="member"), server=server)
+    assert response.status_code == 204
+    assert notifications == [("enterprise", True)]
+    assert set(server._enterprise_auth_sessions) == {8}
+    assert set(persisted) == {"enterprise:session:8"}
+    with pytest.raises(OctopError) as exc:
+        eg.enterprise_client.session_entry(server, 7)
+    assert exc.value.code == ErrorCode.TOKEN_EXPIRED
+
+
+@pytest.mark.asyncio
+async def test_slow_logout_cannot_remove_the_next_login() -> None:
+    from octop.api.routers.auth import logout
+
+    server = _server()
+    server.services.audit_repo = SimpleNamespace(write=lambda **kw: None)
+    server._enterprise_auth_sessions = {7: {"cookies": "previous"}}
+    eg.upsert_provider(server.services.provider_repo, CONFIG, 7, MODELS)
+
+    async def withdraw(uid: int) -> None:
+        server._enterprise_auth_sessions[uid] = {"cookies": "new"}
+
+    server.enterprise_lan_presence = SimpleNamespace(withdraw_user=withdraw)
+    response = await logout(user=SimpleNamespace(id=7, username="member"), server=server)
+    assert response.status_code == 204
+    assert eg.enterprise_client.session_entry(server, 7)["cookies"] == "new"
+    assert eg.managed_row(server.services.provider_repo) is not None
 
 
 def test_logout_of_another_local_user_keeps_the_members_row() -> None:

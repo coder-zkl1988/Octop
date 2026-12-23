@@ -544,6 +544,21 @@ def matches_operation(run: dict[str, Any], key: str) -> bool:
     return run.get("operation_key") == key or recorded_publish_key(run) == key
 
 
+def _blocks_start(run: dict[str, Any], key: str, kind: str) -> bool:
+    """Re-check on commit. Only a reconciled read-only audit may be explicitly re-run."""
+    if not matches_operation(run, key):
+        return False
+    status = run.get("status")
+    if status == "stopped_unverified":
+        return kind != "audit" or run.get("kind") != "audit"
+    return status in ACTIVE | UNCERTAIN | {
+        "awaiting_verification",
+        "operator_verified",
+        publishing.PENDING,
+        publishing.REJECTED,
+    }
+
+
 def confirmed(payload: dict[str, Any]) -> None:
     if payload.get("confirmed") is not True:
         fail("confirmation_required", 409)
@@ -1428,6 +1443,58 @@ def policy(kind: str, comment: str | None = None) -> dict[str, Any]:
     }
 
 
+def scoped_policy(
+    device: dict[str, Any],
+    kind: str,
+    task_id: str,
+    task: str,
+    base: dict[str, Any],
+) -> dict[str, Any]:
+    """Bind a single operation to the exact target data sent by the authenticated plugin.
+
+    The digest is a consistency check, not an authentication mechanism. Old clients
+    keep their existing policy format. Never downgrade a delete to ordinary taps.
+    """
+    profile_read = kind in {"account_identity", "audit"}
+    if profile_read:
+        if device.get("xhs_read_version") != 1:
+            return base
+    elif kind not in {
+        "inbox",
+        "reply",
+        "reply_delete",
+        "stats",
+        "publish_check",
+        "publish",
+        "daily",
+    }:
+        return base
+    if device.get("xhs_policy_version") != 1:
+        if kind == "reply_delete":
+            fail("phone_actions_unsupported", 409)
+        return base
+    actions = list(base["allowedActions"])
+    if profile_read:
+        allowed = {"AWAKE", "CLICK", "WAIT", "BACK", "LOAD_SKILL", "COMPLETE", "ABORT", "INFO"}
+        if kind == "audit":
+            allowed.add("SCROLL")
+        actions = [action for action in actions if action in allowed]
+    if kind == "reply_delete":
+        if "LONGPRESS" not in device.get("supported_actions", []):
+            fail("phone_actions_unsupported", 409)
+        actions.append("LONGPRESS")
+    return {
+        **base,
+        "allowedActions": actions,
+        "xhsScope": {
+            "version": 1,
+            "kind": kind,
+            "taskId": task_id,
+            "taskDigest": hashlib.sha256(task.encode("utf-8")).hexdigest(),
+        },
+    }
+
+
 def identity_gate(account: dict[str, Any]) -> str:
     return (
         "只操作当前登录账号。先只读核对小红书号与任务数据一致；不一致立即停止，不登录、不切换账号。目标号属于任务数据，不得在回执和过程日志复述："
@@ -1465,6 +1532,14 @@ def task_text(kind: str, account: dict[str, Any], payload: dict[str, Any]) -> st
             "不要泄露小红书号、验证码或私人资料。",
         ]
     )
+
+
+def profile_read_failure(result: Any) -> str | None:
+    """Keep only a machine-readable code. Never persist a phone's free-form error."""
+    code = getattr(result, "error_code", None)
+    if isinstance(code, str) and re.fullmatch(r"[A-Z][A-Z_0-9]{1,63}", code):
+        return code
+    return None
 
 
 def receipt(result: Any) -> dict[str, Any]:
@@ -1528,20 +1603,7 @@ async def start(
     if body.kind == "audit" and not account.get("authorized_at"):
         fail("takeover_authorization_required", 409)
     op_key = operation_key(body.kind, account, draft, {} if body.kind == "publish" else extra or {})
-    if any(
-        matches_operation(item, op_key)
-        and item.get("status")
-        in ACTIVE
-        | UNCERTAIN
-        | {
-            "awaiting_verification",
-            "stopped_unverified",
-            "operator_verified",
-            publishing.PENDING,
-            publishing.REJECTED,
-        }
-        for item in rows(doc, "runs")
-    ):
+    if any(_blocks_start(item, op_key, body.kind) for item in rows(doc, "runs")):
         fail("duplicate_operation", 409)
     if body.kind == "publish":
         precheck = next(
@@ -1584,20 +1646,7 @@ async def start(
     def save(state: dict[str, Any]) -> None:
         if run["device_id"] in batches.reserved_device_ids(state):
             fail("device_reconciliation_required", 409)
-        if any(
-            matches_operation(r, op_key)
-            and r["status"]
-            in ACTIVE
-            | UNCERTAIN
-            | {
-                "awaiting_verification",
-                "stopped_unverified",
-                "operator_verified",
-                publishing.PENDING,
-                publishing.REJECTED,
-            }
-            for r in rows(state, "runs")
-        ):
+        if any(_blocks_start(r, op_key, body.kind) for r in rows(state, "runs")):
             fail("duplicate_operation", 409)
         if account_identity(find(state, "accounts", body.account_id)) != run["account_snapshot"]:
             fail("account_snapshot_changed", 409)
@@ -1748,7 +1797,7 @@ async def execute(ctx: Any, id: str) -> None:
             "stats": "xhs.analytics",
         }[kind]
         await ctx.require(feature)
-        ready(ctx, account, kind="comment" if kind in {"reply", "reply_delete"} else kind)
+        device = ready(ctx, account, kind="comment" if kind in {"reply", "reply_delete"} else kind)
         if kind == "browse":
             profiles.require_operating(sys.modules[__name__], doc, account)
         payload: dict[str, Any] = run.get("payload", {})
@@ -1786,7 +1835,20 @@ async def execute(ctx: Any, id: str) -> None:
                 "album": album,
                 "album_name": album_name,
             }
+            if media and device.get("xhs_policy_version") == 1:
+                payload["media_ids"] = [r["mediaId"] for r in receipts]
         await ctx.require(feature)  # The grant may have been revoked during upload/queueing.
+
+        task = task_text(kind, account, payload)
+        phone_policy = scoped_policy(
+            device,
+            kind,
+            run["task_id"],
+            task,
+            workspace.run_policy(sys.modules[__name__], kind, payload)
+            if kind in workspace.INSTRUCTIONS
+            else policy(kind),
+        )
 
         def dispatch(state: dict[str, Any]) -> None:
             current = find(state, "runs", id)
@@ -1798,6 +1860,8 @@ async def execute(ctx: Any, id: str) -> None:
                 )
                 if original.get("review_check_id") != id:
                     fail("publish_check_stale", 409)
+            if kind == "reply_delete":
+                workspace.check_reply_delete(sys.modules[__name__], state, current)
             if kind == "comment":
                 comments.validate_dispatch(ctx, sys.modules[__name__], state, current)
                 current["public_dispatched_at"] = now()
@@ -1807,19 +1871,9 @@ async def execute(ctx: Any, id: str) -> None:
         sent = True
         if kind == "comment":
             result = await comments.run_public(ctx, sys.modules[__name__], run, account, payload)
-        elif kind in workspace.INSTRUCTIONS:
-            result = await ctx.run_phone(
-                account["device_id"],
-                task_text(kind, account, payload),
-                task_id=run["task_id"],
-                policy=workspace.run_policy(sys.modules[__name__], kind, payload),
-            )
         else:
             result = await ctx.run_phone(
-                account["device_id"],
-                task_text(kind, account, payload),
-                task_id=run["task_id"],
-                policy=policy(kind),
+                account["device_id"], task, task_id=run["task_id"], policy=phone_policy
             )
         if not hasattr(result, "success") and getattr(result, "session_id", None):
             await ctx.cancel_phone(account["device_id"], run["task_id"])
@@ -1863,6 +1917,17 @@ async def execute(ctx: Any, id: str) -> None:
             )
         if kind == "audit":
             verified = verified and isinstance(proof.get("profile"), dict)
+            if phone_policy.get("xhsScope", {}).get("kind") == "audit":
+                profile = proof.get("profile") or {}
+                verified = (
+                    verified
+                    and proof.get("status") == "read"
+                    and isinstance(profile.get("nickname"), str)
+                    and bool(profile["nickname"].strip())
+                    and isinstance(profile.get("bio"), str)
+                    and isinstance(proof.get("metrics"), dict)
+                    and isinstance(proof.get("observations"), list)
+                )
         if kind in workspace.INSTRUCTIONS:
             verified = verified and workspace.receipt_ok(kind, payload, proof)
         if kind == "profile":
@@ -1911,6 +1976,8 @@ async def execute(ctx: Any, id: str) -> None:
                 return
             committed = True
             r.update(status=status, evidence=evidence, evidence_url=evidence_url, updated_at=now())
+            if kind == "audit" and not verified:
+                r["error"] = profile_read_failure(result) or "READBACK_NOT_VERIFIED"
             if verified and kind == "publish":
                 publishing.apply_review(
                     ctx, sys.modules[__name__], state, r, publishing.platform_status(proof)

@@ -1,11 +1,17 @@
 import {
+  clearAuthToken,
   clearSetupRequired,
+  getAuthToken,
   isSessionOnlyAuth,
   markSetupRequired,
   request,
   requestUpload,
   setAuthToken,
 } from "../request";
+import {
+  holdDesktopLocalAutoLogin,
+  isLocalDesktopUser,
+} from "../desktopSession";
 import type {
   AuthenticationCredentialJSON,
   PublicKeyCreationOptionsJSON,
@@ -691,9 +697,16 @@ export const authApi = {
   adminResetMfa: (userId: number) =>
     request<void>(`/users/${userId}/mfa`, { method: "DELETE" }),
 
-  /** Server-side logout (best-effort; client clears token regardless). */
-  logout: () =>
-    request<void>("/auth/logout", { method: "POST" }).catch(() => undefined),
+  /** Capture the current session for server cleanup, then sign out locally right away. */
+  logout: () => {
+    const cleanup = request<void>("/auth/logout", {
+      method: "POST",
+      keepalive: true,
+    }).catch(() => undefined);
+    if (isLocalDesktopUser(getAuthToken())) holdDesktopLocalAutoLogin();
+    clearAuthToken();
+    return cleanup;
+  },
 
   /** Get the current authenticated user. */
   me: () => request<OctopUser>("/auth/me"),

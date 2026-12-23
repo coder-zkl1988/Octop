@@ -57,28 +57,29 @@ const C = {
 
 const css = `
   .xhs-app { color: ${C.ink}; font-size: 13px; min-height: 100%; overflow-wrap:anywhere; }
-  .xhs-tabs { display:flex; gap:6px; overflow:auto; border-bottom:1px solid ${C.line}; margin-bottom:16px; }
-  .xhs-tab { border:0; background:transparent; color:${C.muted}; padding:9px 12px; cursor:pointer; white-space:nowrap; border-bottom:2px solid transparent; }
+  .xhs-tabs { display:flex; gap:4px; overflow:auto; border-bottom:1px solid ${C.line}; margin-bottom:16px; scrollbar-width:none; }
+  .xhs-tab { border:0; background:transparent; color:${C.muted}; padding:9px 12px; cursor:pointer; white-space:nowrap; border-bottom:2px solid transparent; border-radius:7px 7px 0 0; transition:background-color .15s ease, color .15s ease; }
   .xhs-tab.active { color:${C.red}; border-bottom-color:${C.red}; font-weight:700; }
   .xhs-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
-  .xhs-card { background:${C.surface}; border:1px solid ${C.line}; border-radius:10px; padding:14px; min-width:0; box-sizing:border-box; }
-  .xhs-card h3 { margin:0 0 9px; font-size:15px; }
+  .xhs-card { background:${C.surface}; border:1px solid ${C.line}; border-radius:12px; padding:16px 18px; min-width:0; box-sizing:border-box; box-shadow:0 1px 2px rgba(15,23,42,.03); }
+  .xhs-card h3 { margin:0 0 12px; font-size:15px; font-weight:600; letter-spacing:-0.01em; }
   .xhs-meta { color:${C.muted}; font-size:12px; }
-  .xhs-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid ${C.line}; }
+  .xhs-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 8px; margin:0 -8px; border-radius:8px; border-bottom:1px solid ${C.line}; transition:background-color .14s ease; }
   .xhs-row:last-child { border-bottom:0; }
-  .xhs-btn { border:1px solid ${C.line}; border-radius:7px; background:${C.surface}; color:${C.ink}; padding:7px 11px; cursor:pointer; }
-  .xhs-btn.primary { background:${C.red}; border-color:${C.red}; color:#fff; }
+  .xhs-btn { border:1px solid ${C.line}; border-radius:8px; background:${C.surface}; color:${C.ink}; min-height:32px; padding:6px 12px; cursor:pointer; font-size:12.5px; font-weight:500; box-sizing:border-box; transition:background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease; }
+  .xhs-btn.primary { background:${C.red}; border-color:${C.red}; color:#fff; box-shadow:0 1px 2px rgba(255,36,66,.2); }
   .xhs-btn:disabled { opacity:.45; cursor:not-allowed; }
-  .xhs-input, .xhs-textarea, .xhs-select { width:100%; box-sizing:border-box; border:1px solid ${C.line}; border-radius:7px; padding:8px; background:${C.surface}; color:${C.ink}; margin-top:5px; }
+  .xhs-input, .xhs-textarea, .xhs-select { width:100%; box-sizing:border-box; border:1px solid ${C.line}; border-radius:8px; padding:6px 10px; background:${C.surface}; color:${C.ink}; margin-top:5px; transition:border-color .15s ease, box-shadow .15s ease; }
+  .xhs-input, .xhs-select { min-height:34px; }
   .xhs-textarea { min-height:130px; resize:vertical; }
-  .xhs-field { margin:9px 0; }
-  .xhs-label { color:${C.muted}; font-size:12px; }
+  .xhs-field { margin:10px 0; }
+  .xhs-label { color:${C.muted}; font-size:12px; font-weight:500; }
   .xhs-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
-  .xhs-pill { display:inline-flex; border-radius:999px; padding:3px 8px; background:${C.soft}; color:${C.muted}; font-size:11px; }
+  .xhs-pill { display:inline-flex; align-items:center; gap:4px; border-radius:999px; padding:3px 9px; background:${C.soft}; color:${C.muted}; font-size:11.5px; font-weight:500; line-height:1.4; }
   .xhs-danger { color:${C.red}; }
-  .xhs-empty { color:${C.muted}; text-align:center; padding:28px 10px; }
+  .xhs-empty { color:${C.muted}; text-align:center; padding:32px 16px; line-height:1.6; }
   .xhs-preview { max-width:92px; max-height:92px; object-fit:cover; border-radius:6px; border:1px solid ${C.line}; margin:4px; }
-  @media (max-width:640px) { .xhs-grid { grid-template-columns:1fr; } .xhs-card { padding:12px; } }
+  @media (max-width:640px) { .xhs-grid { grid-template-columns:1fr; } .xhs-card { padding:14px; } }
 `;
 
 function useStyle() {
@@ -182,6 +183,22 @@ function runStatus(run) {
 function operationError(error, locale) {
   const raw = error instanceof Error ? error.message : String(error || "");
   const messages = {
+    XHS_LAUNCH_CONFIRMATION: "手机仍在等待系统确认打开小红书，请在手机上处理后重试。",
+    XHS_ACCESSIBILITY_UNAVAILABLE: "手机无障碍服务断开，请检查 Tabby 无障碍状态。",
+    XHS_SCREEN_PROTECTED: "手机已锁屏或正在显示受保护的输入区域，读取已停止。",
+    XHS_FOREGROUND_CHANGED: "手机前台应用已变化，读取已停止。",
+    XHS_TARGET_EXPIRED: "原控件已变化，手机没有重复点击。",
+    XHS_NAVIGATION_FAILED: "未能确认手机页面切换，请检查小红书当前页面。",
+    XHS_SCREEN_UNAVAILABLE: "未能稳定读取小红书，请检查屏幕是否解锁、应用是否在前台。",
+    XHS_PROFILE_UNAVAILABLE: "未读到完整个人主页，请在小红书打开「我」后再核对。",
+    XHS_ID_UNAVAILABLE: "没有读到唯一的小红书号，请在手机上核对「编辑资料」。",
+    XHS_LOGIN_REQUIRED: "请先在手机上完成小红书登录或验证。",
+    XHS_STEP_LIMIT: "本次只读任务已达到步骤上限，未完成核验。",
+    ACCOUNT_MISMATCH: "手机小红书号与绑定账号不同，已停止。",
+    EVIDENCE_NOT_AUTHORIZED: "未开启目标应用截图共享，请在手机的桌面控制中检查。",
+    EVIDENCE_UNAVAILABLE: "未能获取本次目标应用的截图。",
+    EVIDENCE_NOT_VERIFIED: "截图与本次读取内容未通过核对。",
+    READBACK_NOT_VERIFIED: "没有收到完整的手机回执，请先核对手机任务记录。",
     quota_exceeded: "企业模型额度已用尽，请联系管理员调整配额。",
     insufficient_balance: "企业点数余额不足，请联系企业管理员。",
     wallet_frozen: "企业账户已冻结，请联系企业管理员。",
@@ -380,29 +397,34 @@ function operationError(error, locale) {
   );
 }
 
-function Button({ children, onClick, disabled, primary, danger }) {
+function Button({ children, onClick, disabled, primary, danger, ghost }) {
   const [pending, setPending] = useState(false);
   const run = async () => {
     if (!onClick || pending) return;
-    setPending(true);
     try {
-      await onClick();
+      const result = onClick();
+      if (result?.then) {
+        setPending(true);
+        try {
+          await result;
+        } finally {
+          setPending(false);
+        }
+      }
     } catch (error) {
       window.dispatchEvent(
         new CustomEvent("octop:xhs-error", {
           detail: error,
         }),
       );
-    } finally {
-      setPending(false);
     }
   };
   return h(
     "button",
     {
       className: `xhs-btn${primary ? " primary" : ""}${
-        danger ? " xhs-danger" : ""
-      }`,
+        danger ? " danger xhs-danger" : ""
+      }${ghost ? " is-ghost" : ""}`,
       onClick: run,
       disabled: disabled || pending,
     },
@@ -416,6 +438,7 @@ function Field({
   value,
   onChange,
   multiline,
+  tall,
   placeholder,
   type = "text",
   disabled,
@@ -426,7 +449,7 @@ function Field({
     h("div", { className: "xhs-label" }, label),
     multiline
       ? h("textarea", {
-          className: "xhs-textarea",
+          className: tall ? "xhs-textarea is-tall" : "xhs-textarea",
           value: value || "",
           onChange: (e) => onChange(e.target.value),
           placeholder,
@@ -444,7 +467,54 @@ function Field({
 }
 
 function Badge({ value }) {
-  return h("span", { className: "xhs-pill" }, statusLabel(value));
+  const tone = [
+    "completed",
+    "success",
+    "operator_verified",
+    "auto_verified",
+    "approved",
+    "active",
+    "confirmed",
+    "sent",
+    "applied",
+    "人设已审核",
+  ].includes(value)
+    ? "ok"
+    : [
+        "failed",
+        "error",
+        "blocked",
+        "paused",
+        "platform_rejected",
+        "cancelled",
+        "withdrawn",
+        "rejected",
+        "stale",
+      ].includes(value)
+    ? "bad"
+    : [
+        "pending",
+        "pending_review",
+        "awaiting_verification",
+        "awaiting_confirmation",
+        "platform_reviewing",
+        "unknown",
+        "interrupted",
+        "stopped_unverified",
+        "returned",
+        "draft",
+        "reviewing",
+        "cancelling",
+        "人设待审核",
+      ].includes(value)
+    ? "warn"
+    : "";
+  return h(
+    "span",
+    { className: `xhs-pill${tone ? " " + tone : ""}` },
+    tone ? h("i", { className: "xhs-dot" }) : null,
+    statusLabel(value),
+  );
 }
 function hasFeature(license, feature) {
   return Boolean(
@@ -776,8 +846,7 @@ function ProjectFlow({ snapshot, host, project, readOnly, refresh }) {
     h(
       "div",
       {
-        className: "xhs-steps",
-        style: { gridTemplateColumns: "repeat(5, minmax(0, 1fr))" },
+        className: "xhs-steps xhs-steps-5",
       },
       steps.map(([label, done, sub], index) =>
         h(
@@ -977,14 +1046,25 @@ function ProjectPanel({
       }),
     ),
     h(
-      "section",
-      { className: "xhs-card" },
-      h("h3", null, "项目与目标画像"),
+      Card,
+      {
+        title: "项目与目标画像",
+        right: h(
+          Button,
+          {
+            primary: true,
+            onClick: () =>
+              open({ name: "", business: {}, audience: {}, ops_notes: {} }),
+            disabled: !canEditProject,
+          },
+          "新建项目",
+        ),
+      },
       projects.length
         ? projects.map((project) =>
             h(
-              React.Fragment,
-              { key: project.id },
+              "div",
+              { className: "xhs-subcard", key: project.id },
               h(
                 "div",
                 { className: "xhs-row" },
@@ -1013,15 +1093,7 @@ function ProjectPanel({
                 ),
                 h(
                   "div",
-                  {
-                    style: {
-                      display: "flex",
-                      gap: 7,
-                      flexWrap: "wrap",
-                      justifyContent: "flex-end",
-                      alignItems: "center",
-                    },
-                  },
+                  { className: "xhs-row-acts" },
                   h(
                     Button,
                     { onClick: () => open(project), disabled: !canEditProject },
@@ -1051,7 +1123,7 @@ function ProjectPanel({
                 { className: "xhs-row" },
                 h(
                   "div",
-                  null,
+                  { style: { minWidth: 0, flex: 1 } },
                   h(
                     "label",
                     { className: "xhs-check" },
@@ -1077,8 +1149,8 @@ function ProjectPanel({
                     h(
                       "div",
                       {
-                        className: "xhs-meta xhs-warning",
-                        style: { marginTop: 4 },
+                        className: "xhs-callout warn",
+                        style: { marginTop: 6 },
                       },
                       "旧采样计划已停止自动执行。请先保存账号预算，再明确启用定时运营。",
                     ),
@@ -1127,26 +1199,11 @@ function ProjectPanel({
             ),
           )
         : h("div", { className: "xhs-empty" }, "还没有项目"),
-      h(
-        "div",
-        { className: "xhs-actions" },
-        h(
-          Button,
-          {
-            primary: true,
-            onClick: () =>
-              open({ name: "", business: {}, audience: {}, ops_notes: {} }),
-            disabled: !canEditProject,
-          },
-          "新建项目",
-        ),
-      ),
     ),
     editing &&
       h(
-        "div",
-        { className: "xhs-card" },
-        h("h3", null, editing.id ? "编辑客户资料" : "新建项目"),
+        Card,
+        { title: editing.id ? "编辑客户资料" : "新建项目" },
         h(Field, {
           label: "项目名称",
           value: editing.name,
@@ -1159,10 +1216,6 @@ function ProjectPanel({
             {
               key: section.key,
               disabled: readOnly,
-              style: {
-                border: "1px solid var(--fn-border, #e5e7eb)",
-                marginTop: 12,
-              },
             },
             h("legend", null, section.title),
             typeof editing[section.key] === "string"
@@ -1193,17 +1246,21 @@ function ProjectPanel({
                     "填写结构化" + section.title,
                   ),
                 )
-              : section.fields.map(([key, label, multiple]) =>
-                  h(Field, {
-                    key,
-                    label,
-                    value:
-                      multiple && Array.isArray(editing[section.key]?.[key])
-                        ? editing[section.key][key].join("，")
-                        : editing[section.key]?.[key] || "",
-                    onChange: (value) => updateField(section.key, key, value),
-                    disabled: readOnly,
-                  }),
+              : h(
+                  "div",
+                  { className: "xhs-2" },
+                  section.fields.map(([key, label, multiple]) =>
+                    h(Field, {
+                      key,
+                      label,
+                      value:
+                        multiple && Array.isArray(editing[section.key]?.[key])
+                          ? editing[section.key][key].join("，")
+                          : editing[section.key]?.[key] || "",
+                      onChange: (value) => updateField(section.key, key, value),
+                      disabled: readOnly,
+                    }),
+                  ),
                 ),
             editing["legacy_" + section.key] &&
               h(
@@ -1302,40 +1359,51 @@ function PersonaEditor({
     onClose();
   };
   return h(
-    "div",
-    { className: "xhs-card" },
-    h("h3", null, "编辑新号人设"),
-    h(Field, {
-      label: "定位名",
-      value: label,
-      onChange: setLabel,
-      disabled: readOnly,
-    }),
-    h(Field, {
-      label: "内容方向与风格",
-      value: positioning,
-      onChange: setPositioning,
-      disabled: readOnly,
-    }),
-    personaFields.map(([key, title]) =>
+    Card,
+    { title: "编辑新号人设" },
+    h(
+      "div",
+      { className: "xhs-2" },
       h(Field, {
-        key,
-        label: title,
-        value: identity[key],
+        label: "定位名",
+        value: label,
+        onChange: setLabel,
         disabled: readOnly,
-        onChange: (value) =>
-          setIdentity((current) => ({ ...current, [key]: value })),
+      }),
+      h(Field, {
+        label: "内容方向与风格",
+        value: positioning,
+        onChange: setPositioning,
+        disabled: readOnly,
       }),
     ),
-    personaLists.map(([group, key, title]) =>
-      h(Field, {
-        key: group + key,
-        label: title,
-        value: lists[group + "." + key],
-        disabled: readOnly,
-        onChange: (value) =>
-          setLists((current) => ({ ...current, [group + "." + key]: value })),
-      }),
+    h(
+      "div",
+      { className: "xhs-3" },
+      personaFields.map(([key, title]) =>
+        h(Field, {
+          key,
+          label: title,
+          value: identity[key],
+          disabled: readOnly,
+          onChange: (value) =>
+            setIdentity((current) => ({ ...current, [key]: value })),
+        }),
+      ),
+    ),
+    h(
+      "div",
+      { className: "xhs-2" },
+      personaLists.map(([group, key, title]) =>
+        h(Field, {
+          key: group + key,
+          label: title,
+          value: lists[group + "." + key],
+          disabled: readOnly,
+          onChange: (value) =>
+            setLists((current) => ({ ...current, [group + "." + key]: value })),
+        }),
+      ),
     ),
     h(
       "p",
@@ -1629,46 +1697,38 @@ function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef }) {
     .join("；");
   return h(
     "div",
-    { className: "xhs-grid" },
+    { className: "xhs-stack" },
     h(
-      "div",
-      { className: "xhs-card" },
-      h("h3", null, "人设规划与分布审核"),
+      Card,
+      { title: "人设规划与分布审核" },
       h(
-        "label",
-        { className: "xhs-field" },
-        h("div", { className: "xhs-label" }, "人设所属项目"),
+        "div",
+        { className: "xhs-2" },
         h(
-          "select",
-          {
-            className: "xhs-select",
-            value: projectId,
-            disabled: readOnly,
-            onChange: (event) => {
-              setProjectId(event.target.value);
-              setSelected([]);
-              setReviewed(false);
-              setNote("");
-              setEditing(null);
+          "label",
+          { className: "xhs-field" },
+          h("div", { className: "xhs-label" }, "人设所属项目"),
+          h(
+            "select",
+            {
+              className: "xhs-select",
+              value: projectId,
+              disabled: readOnly,
+              onChange: (event) => {
+                setProjectId(event.target.value);
+                setSelected([]);
+                setReviewed(false);
+                setNote("");
+                setEditing(null);
+              },
             },
-          },
-          h("option", { value: "" }, "选择项目"),
-          projects.map((item) =>
-            h("option", { key: item.id, value: item.id }, item.name),
+            h("option", { value: "" }, "选择项目"),
+            projects.map((item) =>
+              h("option", { key: item.id, value: item.id }, item.name),
+            ),
           ),
         ),
-      ),
-      project &&
-        h(
-          React.Fragment,
-          null,
-          h(
-            "p",
-            { className: "xhs-meta" },
-            project.profile?.confirmed_at
-              ? "目标受众画像已确认"
-              : "请先在项目页确认目标受众画像",
-          ),
+        project &&
           h(Field, {
             label: "候选人设数量",
             type: "number",
@@ -1676,63 +1736,98 @@ function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef }) {
             onChange: setCount,
             disabled: readOnly,
           }),
+      ),
+      project &&
+        h(
+          React.Fragment,
+          null,
           h(
-            Button,
+            "div",
             {
-              primary: true,
-              onClick: generate,
-              disabled:
-                readOnly ||
-                !project.profile?.confirmed_at ||
-                !Number.isInteger(Number(count)) ||
-                Number(count) < 1 ||
-                Number(count) > 30,
+              className: `xhs-callout${
+                project.profile?.confirmed_at ? "" : " warn"
+              }`,
+              style: { marginTop: 6 },
             },
-            "生成候选人设",
+            project.profile?.confirmed_at
+              ? "目标受众画像已确认"
+              : "请先在项目页确认目标受众画像",
           ),
-          draftCandidates.length > 0 &&
+          h(
+            "div",
+            { className: "xhs-actions" },
             h(
               Button,
               {
-                onClick: adoptAll,
-                disabled: readOnly || !draftCandidates.length,
+                primary: true,
+                onClick: generate,
+                disabled:
+                  readOnly ||
+                  !project.profile?.confirmed_at ||
+                  !Number.isInteger(Number(count)) ||
+                  Number(count) < 1 ||
+                  Number(count) > 30,
               },
-              "一键采用全部草稿人设",
+              "生成候选人设",
             ),
-          distribution && h("p", null, "候选分布 " + distribution),
-          candidates.map((candidate) =>
-            h(
-              "div",
-              { className: "xhs-card", key: candidate.id },
-              h("strong", null, candidate.label),
-              h(Badge, { value: candidate.status }),
-              h("p", null, candidate.positioning),
-              h(
-                "p",
-                { className: "xhs-meta" },
-                personaFields
-                  .map(([key]) => candidate.persona?.[key])
-                  .filter(Boolean)
-                  .join(" · "),
-              ),
-              h(
-                "p",
-                { className: "xhs-meta" },
-                "核心兴趣 " + rows(candidate.interest_pool?.core).join("、"),
-              ),
+            draftCandidates.length > 0 &&
               h(
                 Button,
                 {
-                  onClick: () => adopt(candidate),
-                  disabled:
-                    readOnly ||
-                    candidate.status !== "draft" ||
-                    candidate.project_version !== project.version,
+                  onClick: adoptAll,
+                  disabled: readOnly || !draftCandidates.length,
                 },
-                "采用为新号",
+                "一键采用全部草稿人设",
+              ),
+          ),
+          distribution &&
+            h(
+              "p",
+              { className: "xhs-meta", style: { marginTop: 8 } },
+              "候选分布 " + distribution,
+            ),
+          candidates.length > 0 &&
+            h(
+              "div",
+              { className: "xhs-grid", style: { marginTop: 10 } },
+              candidates.map((candidate) =>
+                h(
+                  "div",
+                  { className: "xhs-subcard", key: candidate.id },
+                  h(
+                    "div",
+                    { className: "xhs-split-top" },
+                    h("strong", null, candidate.label),
+                    h(Badge, { value: candidate.status }),
+                  ),
+                  h("p", { style: { margin: "6px 0" } }, candidate.positioning),
+                  h(
+                    "p",
+                    { className: "xhs-meta", style: { margin: "4px 0" } },
+                    personaFields
+                      .map(([key]) => candidate.persona?.[key])
+                      .filter(Boolean)
+                      .join(" · "),
+                  ),
+                  h(
+                    "p",
+                    { className: "xhs-meta", style: { margin: "4px 0 8px" } },
+                    "核心兴趣 " + rows(candidate.interest_pool?.core).join("、"),
+                  ),
+                  h(
+                    Button,
+                    {
+                      onClick: () => adopt(candidate),
+                      disabled:
+                        readOnly ||
+                        candidate.status !== "draft" ||
+                        candidate.project_version !== project.version,
+                    },
+                    "采用为新号",
+                  ),
+                ),
               ),
             ),
-          ),
         ),
     ),
     project &&
@@ -1747,41 +1842,46 @@ function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef }) {
       }),
     project &&
       h(
-        "div",
-        { className: "xhs-card" },
-        h("h3", null, "账号人设"),
+        Card,
+        { title: "账号人设" },
         accounts.map((account) =>
           h(
             "div",
             { className: "xhs-row", key: account.id },
             h(
               "label",
-              null,
+              { className: "xhs-check", style: { margin: 0 } },
               h("input", {
                 type: "checkbox",
                 checked: selected.some((item) => item.id === account.id),
                 disabled: readOnly || !project.profile?.confirmed_at,
                 onChange: (event) => choose(account, event.target.checked),
               }),
-              " " + account.name,
+              h("span", null, account.name),
             ),
-            h(Badge, {
-              value: account.persona_reviewed_at ? "人设已审核" : "人设待审核",
-            }),
             h(
-              Button,
-              {
-                onClick: () =>
-                  setEditing({
-                    account: JSON.parse(JSON.stringify(account)),
-                    version: project.version,
-                  }),
-                disabled:
-                  readOnly ||
-                  account.entry_mode !== "new" ||
-                  !project.profile?.confirmed_at,
-              },
-              "编辑人设",
+              "div",
+              { className: "xhs-row-acts" },
+              h(Badge, {
+                value: account.persona_reviewed_at
+                  ? "人设已审核"
+                  : "人设待审核",
+              }),
+              h(
+                Button,
+                {
+                  onClick: () =>
+                    setEditing({
+                      account: JSON.parse(JSON.stringify(account)),
+                      version: project.version,
+                    }),
+                  disabled:
+                    readOnly ||
+                    account.entry_mode !== "new" ||
+                    !project.profile?.confirmed_at,
+                },
+                "编辑人设",
+              ),
             ),
           ),
         ),
@@ -1794,14 +1894,14 @@ function PersonaPanel({ snapshot, host, readOnly, refresh, modelRef }) {
         }),
         h(
           "label",
-          null,
+          { className: "xhs-check" },
           h("input", {
             type: "checkbox",
             checked: reviewed,
             disabled: readOnly || !selected.length,
             onChange: (event) => setReviewed(event.target.checked),
           }),
-          " 已核对选中账号的年龄、性别、地区分布和人设差异",
+          h("span", null, "已核对选中账号的年龄、性别、地区分布和人设差异"),
         ),
         h(
           "div",
@@ -1906,13 +2006,6 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
     const raw = String(value || "");
     return raw.length > 8 ? raw.slice(0, 4) + "****" + raw.slice(-2) : raw;
   };
-  const deviceLine = (account) => {
-    const device = devices.find((item) => item.device_id === account.device_id);
-    if (!account.device_id) return "未选择设备";
-    return [device?.name || account.device_id, device?.online ? "在线" : "离线"]
-      .filter(Boolean)
-      .join(" · ");
-  };
   const sources = accounts.some((item) => item.device_id);
   const field = (label, control) =>
     h(
@@ -1925,33 +2018,34 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
     "div",
     { className: "xhs-stack" },
     h(
-      "section",
-      { className: "xhs-card" },
-      h("h3", null, "账号与设备"),
-      h(
-        "div",
-        {
-          style: {
-            display: "flex",
-            gap: 6,
-            flexWrap: "wrap",
-            alignItems: "center",
-            marginBottom: 4,
-          },
-        },
-        pill(
-          limits.accounts
-            ? `我的账号 ${accounts.length} / ${limits.accounts} 个`
-            : `我的账号 ${accounts.length} 个`,
+      Card,
+      {
+        title: "账号与设备",
+        tip: "一台手机同一时间只登录一个账号",
+        right: h(
+          "span",
+          { className: "xhs-queue-card-right" },
+          pill(
+            limits.accounts
+              ? `我的账号 ${accounts.length} / ${limits.accounts} 个`
+              : `我的账号 ${accounts.length} 个`,
+          ),
+          pill(`我的手机 ${devices.length} 台`),
         ),
-        pill(`我的手机 ${devices.length} 台`),
-        h("span", { className: "xhs-meta" }, "一台手机同一时间只登录一个账号"),
-      ),
+      },
       accounts.length
-        ? accounts.map((account) =>
-            h(
+        ? accounts.map((account) => {
+            const dev = devices.find(
+              (item) => item.device_id === account.device_id,
+            );
+            return h(
               "div",
-              { className: "xhs-row", key: account.id },
+              {
+                className: `xhs-row${
+                  editing?.id === account.id ? " is-active" : ""
+                }`,
+                key: account.id,
+              },
               h(
                 "div",
                 { style: { minWidth: 0 } },
@@ -1969,21 +2063,23 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
                 ),
                 h(
                   "div",
-                  { className: "xhs-meta" },
-                  "设备就绪状态：" + deviceLine(account),
+                  { className: "xhs-mix-pills", style: { marginTop: 4 } },
+                  h(
+                    "span",
+                    { className: "xhs-meta" },
+                    "设备：" + (dev?.name || account.device_id || "未选择设备"),
+                  ),
+                  account.device_id &&
+                    pill(
+                      dev?.online ? "在线" : "离线",
+                      dev?.online ? "ok" : "bad",
+                      true,
+                    ),
                 ),
               ),
               h(
                 "div",
-                {
-                  style: {
-                    display: "flex",
-                    gap: 7,
-                    flexWrap: "wrap",
-                    justifyContent: "flex-end",
-                    alignItems: "center",
-                  },
-                },
+                { className: "xhs-row-acts" },
                 account.device_id
                   ? pill("已配置设备", "ok", true)
                   : pill("待配置", "warn", true),
@@ -2006,14 +2102,13 @@ function AccountPanel({ snapshot, host, readOnly, refresh }) {
                   "迁移已有设备",
                 ),
               ),
-            ),
-          )
+            );
+          })
         : h("div", { className: "xhs-empty" }, "还没有账号"),
     ),
     h(
-      "section",
-      { className: "xhs-card" },
-      h("h3", null, editing ? "绑定现有账号的手机" : "添加账号"),
+      Card,
+      { title: editing ? "绑定现有账号的手机" : "添加账号" },
       h(
         "div",
         { className: "xhs-3" },
@@ -2270,8 +2365,7 @@ function OnboardingFlow({ account, host, readOnly, refresh }) {
     h(
       "div",
       {
-        className: "xhs-steps",
-        style: { gridTemplateColumns: "repeat(7, minmax(0, 1fr))" },
+        className: "xhs-steps xhs-steps-7",
       },
       steps.map(([label, done, sub], index) =>
         h(
@@ -2546,14 +2640,18 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
   );
   return h(
     "div",
-    { className: "xhs-grid" },
+    { className: "xhs-stack" },
     h(
-      "div",
-      { className: "xhs-card" },
-      h("h3", null, "新号公开资料"),
+      Card,
+      {
+        title: "新号公开资料",
+        right:
+          account &&
+          h(Button, { onClick: () => open(account) }, "重新载入资料"),
+      },
       h(
         "label",
-        { className: "xhs-field" },
+        { className: "xhs-field", style: { maxWidth: 340 } },
         "选择新号",
         h(
           "select",
@@ -2585,17 +2683,16 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
           ),
           stale &&
             h(
-              "p",
-              { className: "xhs-danger" },
+              "div",
+              { className: "xhs-callout bad", style: { marginTop: 8 } },
               "账号已有更新，请重新载入后核对。",
             ),
           dirty &&
             h(
-              "p",
-              { className: "xhs-meta" },
+              "div",
+              { className: "xhs-callout warn", style: { marginTop: 8 } },
               "有未保存的资料，请先保存再检查或审核。",
             ),
-          h(Button, { onClick: () => open(account) }, "重新载入资料"),
           h(OnboardingFlow, { account, host, readOnly, refresh }),
           h("h3", { style: { marginTop: 18 } }, "手机准备与身份"),
           h(
@@ -2697,10 +2794,13 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
           account.paused &&
             h(
               "div",
-              null,
+              {
+                className: "xhs-callout bad",
+                style: { marginTop: 10, justifyContent: "space-between" },
+              },
               h(
-                "p",
-                { className: "xhs-danger" },
+                "span",
+                null,
                 "账号处于安全暂停，冷却结束并重新检查后才能恢复。",
               ),
               h(
@@ -2735,33 +2835,47 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
     account &&
       h(
         "div",
-        { className: "xhs-card" },
-        h("h3", null, "填写与审核资料"),
-        !account.persona_reviewed_at &&
-          h(
-            "p",
-            { className: "xhs-meta" },
-            "请先审核账号人设，再生成或审核公开资料。",
-          ),
+        { className: "xhs-even" },
         h(
-          Button,
+          Card,
           {
-            onClick: () => generate("text"),
-            disabled: disabled || !account.persona_reviewed_at,
+            title: "填写与审核资料",
+            right: h(
+              Button,
+              {
+                onClick: () => generate("text"),
+                disabled: disabled || !account.persona_reviewed_at,
+              },
+              "生成文字资料",
+            ),
           },
-          "生成文字资料",
-        ),
-        ["nickname", "bio", "occupation", "birthday", "region"].map((key) =>
+          !account.persona_reviewed_at &&
+            h(
+              "div",
+              { className: "xhs-callout warn", style: { marginBottom: 8 } },
+              "请先审核账号人设，再生成或审核公开资料。",
+            ),
+          h(
+            "div",
+            { className: "xhs-2" },
+            ["nickname", "occupation", "birthday", "region"].map((key) =>
+              h(Field, {
+                key,
+                label: PUBLIC_PROFILE_FIELDS.find(([field]) => field === key)[1],
+                value: draft[key],
+                onChange: (value) => change(key, value),
+                type: key === "birthday" ? "date" : "text",
+                disabled,
+              }),
+            ),
+          ),
           h(Field, {
-            key,
-            label: PUBLIC_PROFILE_FIELDS.find(([field]) => field === key)[1],
-            value: draft[key],
-            onChange: (value) => change(key, value),
-            multiline: key === "bio",
-            type: key === "birthday" ? "date" : "text",
+            label: PUBLIC_PROFILE_FIELDS.find(([field]) => field === "bio")[1],
+            value: draft.bio,
+            onChange: (value) => change("bio", value),
+            multiline: true,
             disabled,
           }),
-        ),
         h(
           "div",
           { className: "xhs-actions", style: { marginTop: 0 } },
@@ -2846,7 +2960,7 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
         ["avatar", "cover"].map((part) =>
           h(
             "section",
-            { className: "xhs-card", key: part, style: { marginTop: 12 } },
+            { className: "xhs-subcard", key: part },
             h("h3", null, part === "avatar" ? "头像候选" : "背景图候选"),
             h(Select, {
               label: part === "avatar" ? "头像预设" : "背景图预设",
@@ -2873,17 +2987,34 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
               `生成${part === "avatar" ? "头像" : "背景图"}候选（每组 3 张）`,
             ),
             h(
-              "label",
-              { className: "xhs-field" },
-              `上传${part === "avatar" ? "头像" : "背景图"}候选`,
-              h("input", {
-                type: "file",
-                accept: "image/png,image/jpeg,image/webp",
-                multiple: true,
-                disabled:
-                  disabled || rows(draft[`${part}_candidates`]).length >= 3,
-                onChange: (event) => upload(part, event),
-              }),
+              "div",
+              { className: "xhs-file-row" },
+              h(
+                "label",
+                {
+                  className: `xhs-btn${
+                    disabled || rows(draft[`${part}_candidates`]).length >= 3
+                      ? " is-disabled"
+                      : ""
+                  }`,
+                },
+                ic(`上传${part === "avatar" ? "头像" : "背景图"}候选`),
+                `上传${part === "avatar" ? "头像" : "背景图"}候选`,
+                h("input", {
+                  type: "file",
+                  accept: "image/png,image/jpeg,image/webp",
+                  multiple: true,
+                  style: { display: "none" },
+                  disabled:
+                    disabled || rows(draft[`${part}_candidates`]).length >= 3,
+                  onChange: (event) => upload(part, event),
+                }),
+              ),
+              h(
+                "span",
+                { className: "xhs-meta" },
+                `${rows(draft[`${part}_candidates`]).length}/3 张`,
+              ),
             ),
             rows(draft[`${part}_candidates`]).map((image, index) =>
               h(
@@ -2940,31 +3071,38 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
             "保存公开资料草稿",
           ),
         ),
+        h("div", { className: "xhs-section-divider" }),
         h(
           "label",
-          null,
+          { className: "xhs-check" },
           h("input", {
             type: "checkbox",
             checked: reviewed,
             disabled: disabled || dirty || !ready,
             onChange: (event) => setReviewed(event.target.checked),
           }),
-          "我已逐项核对文字、生日、性别、地区与选中的头像和背景图",
+          h(
+            "span",
+            null,
+            "我已逐项核对文字、生日、性别、地区与选中的头像和背景图",
+          ),
         ),
         h(
-          Button,
-          {
-            onClick: () => act("account_profile.review", { confirmed: true }),
-            disabled: disabled || dirty || !ready || !reviewed,
-          },
-          "确认公开资料审核",
+          "div",
+          { className: "xhs-actions" },
+          h(
+            Button,
+            {
+              onClick: () => act("account_profile.review", { confirmed: true }),
+              disabled: disabled || dirty || !ready || !reviewed,
+            },
+            "确认公开资料审核",
+          ),
         ),
       ),
-    account &&
       h(
-        "div",
-        { className: "xhs-card" },
-        h("h3", null, "逐项比较与应用"),
+        Card,
+        { title: "逐项比较与应用" },
         h(PrivateEvidence, {
           host,
           url: account.profile_readback?.evidence_url,
@@ -3005,28 +3143,35 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
           ),
         ),
         h(
-          Button,
-          {
-            onClick: async () => {
-              const result = await act("account_profile.precheck", {
-                fields: selectedFields,
-              });
-              const current = rows(result.data?.accounts).find(
-                (item) => item.id === accountId,
-              );
-              setPreview(JSON.parse(JSON.stringify(current.profile_precheck)));
+          "div",
+          { className: "xhs-actions" },
+          h(
+            Button,
+            {
+              onClick: async () => {
+                const result = await act("account_profile.precheck", {
+                  fields: selectedFields,
+                });
+                const current = rows(result.data?.accounts).find(
+                  (item) => item.id === accountId,
+                );
+                setPreview(JSON.parse(JSON.stringify(current.profile_precheck)));
+              },
+              disabled:
+                phoneDisabled ||
+                !selectedFields.length ||
+                !account.profile_draft?.reviewed_at,
             },
-            disabled:
-              phoneDisabled ||
-              !selectedFields.length ||
-              !account.profile_draft?.reviewed_at,
-          },
-          "预检所选资料变更",
+            "预检所选资料变更",
+          ),
         ),
         preview &&
           h(
             "section",
-            { "aria-label": "新号资料应用确认", className: "xhs-card" },
+            {
+              "aria-label": "新号资料应用确认",
+              className: "xhs-subcard xhs-card-warn",
+            },
             h("h3", null, "核对本次应用"),
             h(
               "p",
@@ -3048,26 +3193,30 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
             ),
             h(
               "label",
-              null,
+              { className: "xhs-check" },
               h("input", {
                 type: "checkbox",
                 checked: applyConfirmed,
                 onChange: (event) => setApplyConfirmed(event.target.checked),
               }),
-              "我确认仅应用以上所选字段",
+              h("span", null, "我确认仅应用以上所选字段"),
             ),
             h(
-              Button,
-              {
-                primary: true,
-                onClick: () =>
-                  act("account_profile.apply", {
-                    confirmed: true,
-                    confirm_digest: preview.digest,
-                  }),
-                disabled: phoneDisabled || !applyConfirmed,
-              },
-              "确认应用到新号",
+              "div",
+              { className: "xhs-actions" },
+              h(
+                Button,
+                {
+                  primary: true,
+                  onClick: () =>
+                    act("account_profile.apply", {
+                      confirmed: true,
+                      confirm_digest: preview.digest,
+                    }),
+                  disabled: phoneDisabled || !applyConfirmed,
+                },
+                "确认应用到新号",
+              ),
             ),
           ),
         account.profile_draft?.apply_status &&
@@ -3077,21 +3226,25 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
             `应用回报：${account.profile_draft.apply_status}，仍需独立核验。`,
           ),
         h(
-          Button,
-          {
-            onClick: () => act("account_profile.check", { confirmed: true }),
-            disabled: phoneDisabled || !applying,
-          },
-          "重新独立核验",
-        ),
-        h(
-          Button,
-          {
-            onClick: () =>
-              act("account_profile.mark_manual_done", { confirmed: true }),
-            disabled: readOnly || !account.profile_draft,
-          },
-          "已手动在手机完成",
+          "div",
+          { className: "xhs-actions" },
+          h(
+            Button,
+            {
+              onClick: () => act("account_profile.check", { confirmed: true }),
+              disabled: phoneDisabled || !applying,
+            },
+            "重新独立核验",
+          ),
+          h(
+            Button,
+            {
+              onClick: () =>
+                act("account_profile.mark_manual_done", { confirmed: true }),
+              disabled: readOnly || !account.profile_draft,
+            },
+            "已手动在手机完成",
+          ),
         ),
         proof &&
           h(
@@ -3123,7 +3276,7 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
             }),
             h(
               "label",
-              null,
+              { className: "xhs-check" },
               h("input", {
                 type: "checkbox",
                 checked: imagesConfirmed,
@@ -3132,53 +3285,62 @@ function ProfilePanel({ snapshot, host, readOnly, refresh, modelRef }) {
                   evidenceViewed !== proof.evidence_url,
                 onChange: (event) => setImagesConfirmed(event.target.checked),
               }),
-              "我已对照手机、选中候选图和截图核对全部八项资料",
+              h("span", null, "我已对照手机、选中候选图和截图核对全部八项资料"),
             ),
             h(
-              Button,
-              {
-                onClick: () =>
-                  act("account_profile.verify", {
-                    run_id: proof.run_id,
-                    evidence_url: proof.evidence_url,
-                    reference,
-                    images_confirmed: true,
-                    confirmed: true,
-                  }),
-                disabled:
-                  stale ||
-                  dirty ||
-                  proof.status !== "verified" ||
-                  !imagesConfirmed ||
-                  !reference.trim() ||
-                  evidenceViewed !== proof.evidence_url,
-              },
-              "记录人工核验完成",
+              "div",
+              { className: "xhs-actions" },
+              h(
+                Button,
+                {
+                  onClick: () =>
+                    act("account_profile.verify", {
+                      run_id: proof.run_id,
+                      evidence_url: proof.evidence_url,
+                      reference,
+                      images_confirmed: true,
+                      confirmed: true,
+                    }),
+                  disabled:
+                    stale ||
+                    dirty ||
+                    proof.status !== "verified" ||
+                    !imagesConfirmed ||
+                    !reference.trim() ||
+                    evidenceViewed !== proof.evidence_url,
+                },
+                "记录人工核验完成",
+              ),
             ),
           ),
         applying &&
           h(
-            Button,
-            {
-              danger: true,
-              onClick: async () => {
-                const note = window.prompt(
-                  "请先确认手机任务已经停止，并记录本次对账情况；这不会把结果标为成功。",
-                );
-                if (note)
-                  await act("account_profile.reconcile", {
-                    run_id: applying,
-                    version: account.version,
-                    confirmed: true,
-                    reference: note,
-                  });
+            "div",
+            { className: "xhs-actions" },
+            h(
+              Button,
+              {
+                danger: true,
+                onClick: async () => {
+                  const note = window.prompt(
+                    "请先确认手机任务已经停止，并记录本次对账情况；这不会把结果标为成功。",
+                  );
+                  if (note)
+                    await act("account_profile.reconcile", {
+                      run_id: applying,
+                      version: account.version,
+                      confirmed: true,
+                      reference: note,
+                    });
+                },
               },
-            },
-            "确认手机已停止，返回编辑",
+              "确认手机已停止，返回编辑",
+            ),
           ),
         account.profile_draft?.verified_at &&
           account.profile_draft?.verified_version === account.version &&
           h("p", { className: "xhs-meta" }, "该版本公开资料已完成人工核验。"),
+      ),
       ),
   );
 }
@@ -3272,29 +3434,30 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
   };
   return h(
     "div",
-    { className: "xhs-grid" },
+    { className: "xhs-stack" },
     h(
-      "div",
-      { className: "xhs-card" },
-      h("h3", null, "批量发布"),
-      h(
-        "p",
-        { className: "xhs-meta" },
-        "每篇指定草稿与账号，同一手机按顺序执行。结果待核验或不明确时，先核对手机再继续。",
-      ),
-      h(
-        Button,
-        { onClick: () => open({}), disabled: !canPublish },
-        "新建发布批次",
-      ),
+      Card,
+      {
+        title: "批量发布",
+        tip: "每篇指定草稿与账号，同一手机按顺序执行。结果待核验或不明确时，先核对手机再继续。",
+        right: h(
+          Button,
+          { primary: true, onClick: () => open({}), disabled: !canPublish },
+          "新建发布批次",
+        ),
+      },
       !rows(data.batches).length &&
         h("div", { className: "xhs-empty" }, "还没有发布批次"),
       rows(data.batches).map((batch) =>
         h(
           "section",
-          { key: batch.id, className: "xhs-card", style: { marginTop: 12 } },
-          h("h3", null, batch.name),
-          h(Badge, { value: batch.status || "draft" }),
+          { key: batch.id, className: "xhs-subcard" },
+          h(
+            "div",
+            { className: "xhs-split-top" },
+            h("h4", { style: { margin: 0 } }, batch.name),
+            h(Badge, { value: batch.status || "draft" }),
+          ),
           rows(batch.items).map((item, index) => {
             const draft = rows(data.drafts).find(
               (entry) => entry.id === item.draft_id,
@@ -3379,101 +3542,116 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
     ),
     editing &&
       h(
-        "div",
-        { className: "xhs-card" },
-        h("h3", null, "编辑发布批次"),
-        h(Field, {
-          label: "批次名称",
-          value: name,
-          onChange: setName,
-          disabled: !canPublish,
-        }),
+        Card,
+        { title: "编辑发布批次" },
         h(
-          "label",
-          { className: "xhs-field" },
-          "批次所属项目",
+          "div",
+          { className: "xhs-2" },
+          h(Field, {
+            label: "批次名称",
+            value: name,
+            onChange: setName,
+            disabled: !canPublish,
+          }),
           h(
-            "select",
-            {
-              className: "xhs-select",
-              value: projectId,
-              disabled: !canPublish,
-              onChange: (event) => {
-                setProjectId(event.target.value);
-                setItems([]);
+            "label",
+            { className: "xhs-field" },
+            h("span", { className: "xhs-label" }, "批次所属项目"),
+            h(
+              "select",
+              {
+                className: "xhs-select",
+                value: projectId,
+                disabled: !canPublish,
+                onChange: (event) => {
+                  setProjectId(event.target.value);
+                  setItems([]);
+                },
               },
-            },
-            h("option", { value: "" }, "选择项目"),
-            rows(data.projects).map((project) =>
-              h("option", { key: project.id, value: project.id }, project.name),
+              h("option", { value: "" }, "选择项目"),
+              rows(data.projects).map((project) =>
+                h(
+                  "option",
+                  { key: project.id, value: project.id },
+                  project.name,
+                ),
+              ),
             ),
           ),
         ),
         items.map((item, index) =>
           h(
             "div",
-            { className: "xhs-card", key: item.id },
-            h("h3", null, `第 ${index + 1} 篇`),
+            { className: "xhs-subcard", key: item.id },
             h(
-              "label",
-              { className: "xhs-field" },
-              `第${index + 1}篇草稿`,
+              "div",
+              { className: "xhs-split-top" },
+              h("h4", { style: { margin: 0 } }, `第 ${index + 1} 篇`),
               h(
-                "select",
+                Button,
                 {
-                  className: "xhs-select",
-                  value: item.draft_id,
-                  disabled: !canPublish,
-                  onChange: (event) =>
-                    update(item.id, { draft_id: event.target.value }),
-                },
-                h("option", { value: "" }, "选择草稿"),
-                rows(data.drafts)
-                  .filter((draft) => draft.project_id === projectId)
-                  .map((draft) =>
-                    h(
-                      "option",
-                      { key: draft.id, value: draft.id },
-                      `${draft.title} · v${draft.version}`,
+                  onClick: () =>
+                    setItems((current) =>
+                      current.filter((entry) => entry.id !== item.id),
                     ),
-                  ),
+                  disabled: !canPublish,
+                },
+                `移除第${index + 1}篇`,
               ),
             ),
             h(
-              "label",
-              { className: "xhs-field" },
-              `第${index + 1}篇账号`,
+              "div",
+              { className: "xhs-2", style: { marginTop: 8 } },
               h(
-                "select",
-                {
-                  className: "xhs-select",
-                  value: item.account_id,
-                  disabled: !canPublish,
-                  onChange: (event) =>
-                    update(item.id, { account_id: event.target.value }),
-                },
-                h("option", { value: "" }, "选择账号与手机"),
-                rows(data.accounts)
-                  .filter((account) => account.project_id === projectId)
-                  .map((account) =>
-                    h(
-                      "option",
-                      { key: account.id, value: account.id },
-                      `${account.name} · ${account.device_id || "未绑定手机"}`,
+                "label",
+                { className: "xhs-field" },
+                h("span", { className: "xhs-label" }, `第${index + 1}篇草稿`),
+                h(
+                  "select",
+                  {
+                    className: "xhs-select",
+                    value: item.draft_id,
+                    disabled: !canPublish,
+                    onChange: (event) =>
+                      update(item.id, { draft_id: event.target.value }),
+                  },
+                  h("option", { value: "" }, "选择草稿"),
+                  rows(data.drafts)
+                    .filter((draft) => draft.project_id === projectId)
+                    .map((draft) =>
+                      h(
+                        "option",
+                        { key: draft.id, value: draft.id },
+                        `${draft.title} · v${draft.version}`,
+                      ),
                     ),
-                  ),
+                ),
               ),
-            ),
-            h(
-              Button,
-              {
-                onClick: () =>
-                  setItems((current) =>
-                    current.filter((entry) => entry.id !== item.id),
-                  ),
-                disabled: !canPublish,
-              },
-              `移除第${index + 1}篇`,
+              h(
+                "label",
+                { className: "xhs-field" },
+                h("span", { className: "xhs-label" }, `第${index + 1}篇账号`),
+                h(
+                  "select",
+                  {
+                    className: "xhs-select",
+                    value: item.account_id,
+                    disabled: !canPublish,
+                    onChange: (event) =>
+                      update(item.id, { account_id: event.target.value }),
+                  },
+                  h("option", { value: "" }, "选择账号与手机"),
+                  rows(data.accounts)
+                    .filter((account) => account.project_id === projectId)
+                    .map((account) =>
+                      h(
+                        "option",
+                        { key: account.id, value: account.id },
+                        `${account.name} · ${account.device_id || "未绑定手机"}`,
+                      ),
+                    ),
+                ),
+              ),
             ),
           ),
         ),
@@ -3521,7 +3699,7 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
     prechecked &&
       h(
         "section",
-        { className: "xhs-card", "aria-label": "批次发布确认" },
+        { className: "xhs-card xhs-card-warn", "aria-label": "批次发布确认" },
         h("h3", null, "核对本次发布"),
         h(
           "p",
@@ -3542,7 +3720,7 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
             rows(data.accounts).find((entry) => entry.id === item.account_id);
           return h(
             "div",
-            { className: "xhs-card", key: item.id },
+            { className: "xhs-subcard", key: item.id },
             h("strong", null, draft?.title || item.draft_id),
             h("p", { style: { whiteSpace: "pre-wrap" } }, draft?.content),
             h(
@@ -3565,7 +3743,7 @@ function BatchPanel({ snapshot, host, readOnly, refresh, license }) {
         }),
         h(
           "label",
-          null,
+          { className: "xhs-check" },
           h("input", {
             type: "checkbox",
             checked: acknowledged,
@@ -3700,14 +3878,14 @@ function OperationRules({
           h("legend", null, prefix + label),
           h(
             "label",
-            null,
+            { className: "xhs-check", style: { margin: 0 } },
             h("input", {
               type: "checkbox",
               checked: Boolean(rule.enabled),
               disabled,
               onChange: (event) => change("enabled", event.target.checked),
             }),
-            " 启用" + label,
+            "启用" + label,
           ),
           h(OperationNumber, {
             label: prefix + label + "每日上限",
@@ -3769,46 +3947,60 @@ function OperationPlanEditor({ plan, index, onChange, disabled }) {
     keywords.map((row, position) =>
       h(
         "div",
-        { className: "xhs-card", key: position },
-        h(Field, {
-          label: title + "关键词" + (position + 1),
-          value: row.keyword,
-          disabled,
-          onChange: (item) => changeKeyword(position, "keyword", item),
-        }),
-        h(OperationNumber, {
-          label: title + "关键词" + (position + 1) + "篇数",
-          value: row.count,
-          min: 1,
-          max: 8,
-          disabled,
-          onChange: (item) => changeKeyword(position, "count", item),
-        }),
+        { className: "xhs-subcard", key: position },
         h(
-          Button,
-          {
+          "div",
+          { className: "xhs-2" },
+          h(Field, {
+            label: title + "关键词" + (position + 1),
+            value: row.keyword,
             disabled,
-            onClick: () =>
-              onChange({
-                ...plan,
-                keywords: keywords.filter((_, current) => current !== position),
-              }),
-          },
-          "移除关键词",
+            onChange: (item) => changeKeyword(position, "keyword", item),
+          }),
+          h(OperationNumber, {
+            label: title + "关键词" + (position + 1) + "篇数",
+            value: row.count,
+            min: 1,
+            max: 8,
+            disabled,
+            onChange: (item) => changeKeyword(position, "count", item),
+          }),
+        ),
+        h(
+          "div",
+          { className: "xhs-actions" },
+          h(
+            Button,
+            {
+              disabled,
+              onClick: () =>
+                onChange({
+                  ...plan,
+                  keywords: keywords.filter(
+                    (_, current) => current !== position,
+                  ),
+                }),
+            },
+            "移除关键词",
+          ),
         ),
       ),
     ),
     h(
-      Button,
-      {
-        disabled: disabled || keywords.length >= 8,
-        onClick: () =>
-          onChange({
-            ...plan,
-            keywords: [...keywords, { keyword: "", count: 1 }],
-          }),
-      },
-      "添加关键词",
+      "div",
+      { className: "xhs-actions" },
+      h(
+        Button,
+        {
+          disabled: disabled || keywords.length >= 8,
+          onClick: () =>
+            onChange({
+              ...plan,
+              keywords: [...keywords, { keyword: "", count: 1 }],
+            }),
+        },
+        "添加关键词",
+      ),
     ),
     h(
       "div",
@@ -3999,51 +4191,59 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
     (!todayPlan || ["planned", "completed"].includes(todayPlan.status));
   return h(
     "div",
-    null,
+    { className: "xhs-stack" },
     h(
-      "p",
-      { className: "xhs-meta" },
-      "服务器日期 " +
-        text(clock.date) +
-        " · 时区 " +
-        text(clock.timezone) +
-        "。每段先只读核对小红薯号；同一手机串行，登录或账号不符时停止，不自动切换账号。",
-    ),
-    h(
-      "label",
-      { className: "xhs-field" },
-      "运营账号",
+      Card,
+      {
+        title: "日常运营",
+        tip:
+          "服务器日期 " +
+          text(clock.date) +
+          " · 时区 " +
+          text(clock.timezone) +
+          "。每段先只读核对小红薯号；同一手机串行，登录或账号不符时停止，不自动切换账号。",
+      },
       h(
-        "select",
-        {
-          className: "xhs-select",
-          value: accountId,
-          onChange: (event) => setAccountId(event.target.value),
-        },
-        h("option", { value: "" }, "选择运营账号"),
-        accounts.map((item) =>
-          h("option", { key: item.id, value: item.id }, item.name || item.id),
+        "div",
+        { className: "xhs-toolbar", style: { marginBottom: 0 } },
+        h(
+          "label",
+          { className: "xhs-field", style: { maxWidth: 340, flex: "1 1 220px" } },
+          h("span", { className: "xhs-label" }, "运营账号"),
+          h(
+            "select",
+            {
+              className: "xhs-select",
+              value: accountId,
+              onChange: (event) => setAccountId(event.target.value),
+            },
+            h("option", { value: "" }, "选择运营账号"),
+            accounts.map((item) =>
+              h(
+                "option",
+                { key: item.id, value: item.id },
+                item.name || item.id,
+              ),
+            ),
+          ),
         ),
       ),
     ),
     !account
       ? h(
           "p",
-          { className: "xhs-empty" },
+          { className: "xhs-card xhs-empty" },
           "选择已绑定手机并完成准备或接管的账号。",
         )
       : h(
           React.Fragment,
           null,
           h(
-            "div",
-            { className: "xhs-card" },
-            h("h3", null, "账号日常预算"),
-            h(
-              "p",
-              { className: "xhs-meta" },
-              "先保存预算，再生成计划。每段互动上限同时受账号日预算和已用量约束；评论仅在评论页审核后发送。",
-            ),
+            Card,
+            {
+              title: "账号日常预算",
+              tip: "先保存预算，再生成计划。每段互动上限同时受账号日预算和已用量约束；评论仅在评论页审核后发送。",
+            },
             h(
               "div",
               { className: "xhs-grid" },
@@ -4075,6 +4275,7 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
             ),
             h(Select, {
               label: "预算来源",
+              style: { maxWidth: 320 },
               value: account.operation_settings?.source || "account",
               disabled: readOnly,
               onChange: async (source) => {
@@ -4093,6 +4294,7 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                 ["project", "沿用项目默认"],
               ],
             }),
+            h("div", { className: "xhs-section-divider" }),
             h(OperationRules, {
               prefix: "账号",
               value: settings.interaction,
@@ -4100,6 +4302,12 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
               disabled: readOnly,
               onChange: (interaction) => editSettings({ interaction }),
             }),
+            settingsDirty &&
+              h(
+                "div",
+                { className: "xhs-callout warn", style: { marginTop: 10 } },
+                "预算有未保存的修改。",
+              ),
             h(
               "div",
               { className: "xhs-actions" },
@@ -4137,8 +4345,6 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                   : "生成今日计划",
               ),
             ),
-            settingsDirty &&
-              h("p", { className: "xhs-meta" }, "预算有未保存的修改。"),
           ),
           h(
             Card,
@@ -4227,75 +4433,92 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
             }),
           ),
           h(
-            "label",
-            { className: "xhs-field" },
-            "日常计划",
+            "section",
+            { className: "xhs-card" },
             h(
-              "select",
-              {
-                className: "xhs-select",
-                value: selectedId,
-                onChange: (event) => {
-                  setSelectedId(event.target.value);
-                  clearCheck();
+              "label",
+              { className: "xhs-field", style: { maxWidth: 380 } },
+              h("span", { className: "xhs-label" }, "日常计划"),
+              h(
+                "select",
+                {
+                  className: "xhs-select",
+                  value: selectedId,
+                  onChange: (event) => {
+                    setSelectedId(event.target.value);
+                    clearCheck();
+                  },
                 },
-              },
-              h("option", { value: "" }, "选择计划"),
-              [...days]
-                .reverse()
-                .map((item) =>
-                  h(
-                    "option",
-                    { key: item.id, value: item.id },
-                    item.date +
-                      " · 第" +
-                      (item.round || 1) +
-                      "轮 · " +
-                      operationLabel(item.status),
+                h("option", { value: "" }, "选择计划"),
+                [...days]
+                  .reverse()
+                  .map((item) =>
+                    h(
+                      "option",
+                      { key: item.id, value: item.id },
+                      item.date +
+                        " · 第" +
+                        (item.round || 1) +
+                        "轮 · " +
+                        operationLabel(item.status),
+                    ),
                   ),
-                ),
+              ),
             ),
           ),
           day &&
             h(
-              "div",
-              { className: "xhs-card" },
-              h("h3", null, day.date + " · 第" + (day.round || 1) + "轮"),
+              Card,
+              {
+                title: day.date + " · 第" + (day.round || 1) + "轮",
+                tip: "恢复只继续未派发的分段或块；已完成块不重放，结果不明先对账。",
+                right: h(
+                  "span",
+                  { className: "xhs-queue-card-right" },
+                  h(Badge, { value: day.status }),
+                  day.status === "completed" &&
+                    pill(
+                      day.target_met ? "达到计划" : "未达到计划",
+                      day.target_met ? "ok" : "warn",
+                      true,
+                    ),
+                ),
+              },
               h(
                 "p",
-                null,
+                { className: "xhs-meta", style: { marginTop: 0 } },
                 "目标小红薯号：" +
                   text(day.account_snapshot?.platform_account_id) +
                   " · 手机：" +
                   text(day.account_snapshot?.device_id),
               ),
               h(
-                "p",
-                null,
-                operationLabel(day.status) +
-                  (day.status === "completed"
-                    ? day.target_met
-                      ? " · 达到计划"
-                      : " · 未达到计划"
-                    : ""),
+                "div",
+                { className: "xhs-stack-sm" },
+                plans.map((plan, index) =>
+                  h(OperationPlanEditor, {
+                    key: index,
+                    plan,
+                    index,
+                    disabled: !editable,
+                    onChange: (item) => {
+                      setPlans(
+                        plans.map((row, position) =>
+                          position === index ? item : row,
+                        ),
+                      );
+                      setPlanDirty(true);
+                      clearCheck();
+                    },
+                  }),
+                ),
               ),
-              plans.map((plan, index) =>
-                h(OperationPlanEditor, {
-                  key: index,
-                  plan,
-                  index,
-                  disabled: !editable,
-                  onChange: (item) => {
-                    setPlans(
-                      plans.map((row, position) =>
-                        position === index ? item : row,
-                      ),
-                    );
-                    setPlanDirty(true);
-                    clearCheck();
-                  },
-                }),
-              ),
+              planDirty &&
+                h(
+                  "div",
+                  { className: "xhs-callout warn", style: { marginTop: 10 } },
+                  "计划有未保存修改，先保存再预检。",
+                ),
               h(
                 "div",
                 { className: "xhs-actions" },
@@ -4313,22 +4536,11 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                   !active &&
                   h(Button, { onClick: reconcile }, "确认本日手机任务已停止"),
               ),
-              planDirty &&
-                h(
-                  "p",
-                  { className: "xhs-meta" },
-                  "计划有未保存修改，先保存再预检。",
-                ),
-              h(
-                "p",
-                { className: "xhs-meta" },
-                "恢复只继续未派发的分段或块；已完成块不重放，结果不明先对账。",
-              ),
             ),
           prechecked?.precheck &&
             h(
-              "div",
-              { className: "xhs-card", style: { borderColor: C.red } },
+              "section",
+              { className: "xhs-card xhs-card-warn" },
               h("h3", null, "确认日常运营"),
               h(
                 "p",
@@ -4356,7 +4568,7 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                 ),
               h(
                 "label",
-                null,
+                { className: "xhs-check" },
                 h("input", {
                   type: "checkbox",
                   checked: acknowledged,
@@ -4381,16 +4593,12 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
             ),
           dayRuns.map((run) =>
             h(
-              "div",
-              { className: "xhs-card", key: run.id },
-              h(
-                "h3",
-                null,
-                "分段 " +
-                  (run.segment?.index || 1) +
-                  " · " +
-                  operationLabel(runStatus(run)),
-              ),
+              Card,
+              {
+                key: run.id,
+                title: "分段 " + (run.segment?.index || 1),
+                right: h(Badge, { value: runStatus(run) }),
+              },
               run.error &&
                 h("p", { className: "xhs-danger" }, statusLabel(run.error)),
               run.identity_evidence_url &&
@@ -4402,19 +4610,22 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
               rows(run.chunks).map((chunk) =>
                 h(
                   "div",
-                  { className: "xhs-card", key: chunk.index },
+                  { className: "xhs-subcard", key: chunk.index },
                   h(
-                    "strong",
-                    null,
-                    (chunk.mode === "home"
-                      ? "首页推荐流"
-                      : "搜索「" + text(chunk.keyword) + "」") +
-                      " · " +
-                      operationLabel(chunk.status),
+                    "div",
+                    { className: "xhs-split-top" },
+                    h(
+                      "strong",
+                      null,
+                      chunk.mode === "home"
+                        ? "首页推荐流"
+                        : "搜索「" + text(chunk.keyword) + "」",
+                    ),
+                    h(Badge, { value: chunk.status }),
                   ),
                   h(
                     "p",
-                    null,
+                    { style: { margin: "6px 0 4px" } },
                     "计划 " +
                       chunk.planned +
                       " 篇 · " +
@@ -4425,7 +4636,7 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                   chunk.status === "completed" &&
                     h(
                       "p",
-                      { className: "xhs-meta" },
+                      { className: "xhs-meta", style: { margin: 0 } },
                       "手机回执：点赞 " +
                         (chunk.interactions?.like || 0) +
                         " / 收藏 " +
@@ -4440,7 +4651,7 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                     chunk.quota &&
                     h(
                       "p",
-                      { className: "xhs-meta" },
+                      { className: "xhs-meta", style: { margin: 0 } },
                       "已派发上限仍保留预算，不计作实际互动。",
                     ),
                   chunk.evidence_url &&
@@ -4459,13 +4670,17 @@ function OperationsPanel({ snapshot, host, readOnly, refresh }) {
                 "cancelling",
               ].includes(run.status) &&
                 h(
-                  Button,
-                  {
-                    danger: true,
-                    disabled: run.status === "cancelling",
-                    onClick: () => call("run.cancel", { run_id: run.id }),
-                  },
-                  "停止此分段",
+                  "div",
+                  { className: "xhs-actions" },
+                  h(
+                    Button,
+                    {
+                      danger: true,
+                      disabled: run.status === "cancelling",
+                      onClick: () => call("run.cancel", { run_id: run.id }),
+                    },
+                    "停止此分段",
+                  ),
                 ),
             ),
           ),
@@ -4700,54 +4915,107 @@ function PerformancePanel({ snapshot, host, readOnly, refresh }) {
     leadsByNote.set(lead.note_title, row);
   }
   const canSeeLeads = hasFeature(snapshot.license, "xhs.comment");
+  const ratedNotes = notes.filter((n) => n.rate != null);
+  const avgRate = ratedNotes.length
+    ? ratedNotes.reduce((sum, n) => sum + n.rate, 0) / ratedNotes.length
+    : null;
+  const goodNotes = ratedNotes.filter((n) => n.rate >= GOOD_RATE).length;
+  const hasStats = notes.filter((n) => n.stats).length;
   return h(
     "div",
-    null,
+    { className: "xhs-stack" },
     h(
-      "div",
-      {
-        style: {
-          display: "flex",
-          gap: 10,
-          alignItems: "flex-end",
-          flexWrap: "wrap",
-          marginBottom: 10,
+      "section",
+      { className: "xhs-card" },
+      h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            gap: 10,
+            alignItems: "flex-end",
+            flexWrap: "wrap",
+          },
         },
-      },
-      h(Select, {
-        label: "最近",
-        value: String(days),
-        onChange: (v) => setDays(Number(v)),
-        options: [
-          ["7", "7 天"],
-          ["30", "30 天"],
-          ["90", "90 天"],
-        ],
-      }),
-      h(Select, {
-        label: "账号",
-        value: accountId,
-        onChange: setAccountId,
-        options: [["", "全部账号"], ...accounts.map((a) => [a.id, a.name])],
-      }),
-      h(Select, {
-        label: "母版",
-        value: templateId,
-        onChange: setTemplateId,
-        options: [
-          ["", "全部母版"],
-          ...templateIds.map((id) => [id, templateName(snapshot, id)]),
-        ],
-      }),
+        h(Select, {
+          label: "最近",
+          style: { minWidth: 110 },
+          value: String(days),
+          onChange: (v) => setDays(Number(v)),
+          options: [
+            ["7", "7 天"],
+            ["30", "30 天"],
+            ["90", "90 天"],
+          ],
+        }),
+        h(Select, {
+          label: "账号",
+          style: { minWidth: 160 },
+          value: accountId,
+          onChange: setAccountId,
+          options: [["", "全部账号"], ...accounts.map((a) => [a.id, a.name])],
+        }),
+        h(Select, {
+          label: "母版",
+          style: { minWidth: 180 },
+          value: templateId,
+          onChange: setTemplateId,
+          options: [
+            ["", "全部母版"],
+            ...templateIds.map((id) => [id, templateName(snapshot, id)]),
+          ],
+        }),
+        (days !== 30 || accountId || templateId) &&
+          h(
+            "button",
+            {
+              type: "button",
+              className: "xhs-bulk-clear",
+              style: { marginBottom: 8 },
+              onClick: () => {
+                setDays(30);
+                setAccountId("");
+                setTemplateId("");
+              },
+            },
+            "重置筛选",
+          ),
+      ),
     ),
-    h(
-      "p",
-      { className: "xhs-meta" },
-      "数据按创作者中心页面原样读取，不推算未显示的数据；新号未开通数据时记为“未知”，不判为差。",
-    ),
+    h(Stats, {
+      items: [
+        {
+          label: "已发布笔记",
+          value: notes.length,
+          sub: `近 ${days} 天`,
+        },
+        {
+          label: "已回读数据",
+          value: hasStats,
+          sub: notes.length
+            ? `覆盖 ${Math.round((hasStats * 100) / notes.length)}%`
+            : "—",
+        },
+        {
+          label: "平均互动率",
+          value: avgRate == null ? "—" : `约 ${Math.round(avgRate)}%`,
+          sub: ratedNotes.length ? `${ratedNotes.length} 篇有数据` : "待读取",
+        },
+        {
+          label: `互动率 ≥ ${GOOD_RATE}%`,
+          value: goodNotes,
+          tone: goodNotes ? "ok" : "",
+          sub: `参考阈值 > ${GOOD_RATE}%`,
+        },
+      ],
+    }),
     h(
       Card,
-      { title: "已发布笔记", icon: "内容表现" },
+      {
+        title: "已发布笔记",
+        icon: "内容表现",
+        tip: "数据按创作者中心页面原样读取，不推算未显示的数据；新号未开通数据时记为“未知”，不判为差。",
+      },
       h(Table, {
         head: [
           "笔记",
@@ -4803,13 +5071,7 @@ function PerformancePanel({ snapshot, host, readOnly, refresh }) {
     ),
     h(
       "div",
-      {
-        className: "xhs-grid",
-        style: {
-          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          marginTop: 12,
-        },
-      },
+      { className: "xhs-even", style: { marginTop: 12 } },
       h(
         Card,
         { title: "按母版", icon: "内容母版" },
@@ -4869,7 +5131,6 @@ function PerformancePanel({ snapshot, host, readOnly, refresh }) {
         ),
         h("textarea", {
           className: "xhs-textarea",
-          style: { minHeight: 60 },
           maxLength: 500,
           value: memo,
           disabled: readOnly,
@@ -5009,131 +5270,64 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
   );
   return h(
     "div",
-    null,
-    h("h3", null, "运营复盘"),
+    { className: "xhs-stack" },
     h(
-      "div",
-      { className: "xhs-card", style: { marginBottom: 12 } },
-      h("h3", null, "同步与历史导入演练"),
-      h(
-        "p",
-        { className: "xhs-meta" },
-        `本地审计 outbox：${
-          rows(snapshot.data?.audit_outbox).length
-        } 条待同步；dry-run 不派发手机任务、不修改平台。`,
-      ),
-      hasFeature(snapshot.license, "xhs.ops") &&
-        h(
+      Card,
+      {
+        title: "运营复盘",
+        tip:
+          report.dates[0] +
+          " — " +
+          report.date +
+          " · " +
+          report.timezone +
+          "。统计来自有效手机回执；独立平台互动核验：未知。未决块不计作实际互动或确定诊断。",
+        right: h(
           "div",
-          null,
-          h("textarea", {
-            className: "xhs-textarea",
-            style: { minHeight: 70 },
-            value: migrationSource,
-            onChange: (event) => setMigrationSource(event.target.value),
-            placeholder:
-              "粘贴 xhs-ops.json（可选；留空会明确报告未发现源文件）",
-            disabled: readOnly,
-          }),
-          h("input", {
-            className: "xhs-input",
-            value: migrationAssetRoot,
-            onChange: (event) => setMigrationAssetRoot(event.target.value),
-            placeholder:
-              "可选素材根目录；源文件移动后按唯一文件名恢复，例如 /Volumes/CloneData/workspace/tabby/.tmp",
-            disabled: readOnly,
-          }),
-          h(
-            "div",
-            { className: "xhs-actions" },
+          { className: "xhs-head-actions" },
+          [7, 14, 30].map((value) =>
             h(
               Button,
               {
-                onClick: pushOutbox,
-                disabled:
-                  readOnly || !hasFeature(snapshot.license, "xhs.analytics"),
+                key: value,
+                primary: days === value,
+                onClick: () => setDays(value),
               },
-              "同步审计 outbox",
-            ),
-            h(
-              Button,
-              { onClick: runMigrationDryRun, disabled: readOnly },
-              "生成导入 dry-run 报告",
+              "最近" + value + "天",
             ),
           ),
         ),
-      migrationReport &&
-        h(
-          "pre",
-          {
-            className: "xhs-meta",
-            style: { whiteSpace: "pre-wrap", marginTop: 8 },
-          },
-          JSON.stringify(
-            {
-              status: migrationReport.status,
-              source_sha256: migrationReport.source_sha256,
-              counts: migrationReport.counts,
-              conflicts: migrationReport.conflicts,
-              will_dispatch: migrationReport.will_dispatch,
-            },
-            null,
-            2,
-          ),
-        ),
-      migrationReport?.source_sha256 &&
-        migrationReport.status !== "source_not_found" &&
-        h(
-          Button,
-          { onClick: runMigrationImport, disabled: readOnly },
-          "确认导入本地历史",
-        ),
-    ),
-    h(
-      "p",
-      { className: "xhs-meta" },
-      report.dates[0] +
-        " — " +
-        report.date +
-        " · " +
-        report.timezone +
-        "。统计来自有效手机回执；独立平台互动核验：未知。未决块不计作实际互动或确定诊断。",
-    ),
-    h(
-      "div",
-      { className: "xhs-actions" },
-      [7, 14, 30].map((value) =>
-        h(
-          Button,
-          {
-            key: value,
-            primary: days === value,
-            onClick: () => setDays(value),
-          },
-          "最近" + value + "天",
-        ),
-      ),
-    ),
-    h(
-      "label",
-      { className: "xhs-field" },
-      "复盘项目",
+      },
       h(
-        "select",
-        {
-          className: "xhs-select",
-          value: projectId,
-          onChange: (event) => setProjectId(event.target.value),
-        },
-        h("option", { value: "" }, "全部项目"),
-        projects.map((id) =>
-          h("option", { key: id, value: id }, projectName(id)),
+        "div",
+        { className: "xhs-toolbar", style: { marginBottom: 0 } },
+        h(
+          "label",
+          { className: "xhs-field", style: { maxWidth: 320, flex: "1 1 200px" } },
+          h("span", { className: "xhs-label" }, "复盘项目"),
+          h(
+            "select",
+            {
+              className: "xhs-select",
+              value: projectId,
+              onChange: (event) => setProjectId(event.target.value),
+            },
+            h("option", { value: "" }, "全部项目"),
+            projects.map((id) =>
+              h("option", { key: id, value: id }, projectName(id)),
+            ),
+          ),
+        ),
+        h(
+          "span",
+          { className: "xhs-meta", style: { alignSelf: "flex-end", paddingBottom: 8 } },
+          `${report.dates[0]} — ${report.date} · ${report.timezone}`,
         ),
       ),
     ),
     h(
       "div",
-      { className: "xhs-grid" },
+      { className: "xhs-stats xhs-report-stats" },
       [
         ["runs", "计划任务数"],
         ["planned", "计划篇数"],
@@ -5142,32 +5336,33 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
         ["collect", "手机回执收藏"],
         ["follow", "手机回执关注"],
         ["unresolved_chunks", "未决块"],
-      ].map(([key, label]) =>
-        h(
+      ].map(([key, label]) => {
+        const val = report.totals[key] ?? 0;
+        const bad = key === "unresolved_chunks" && val > 0;
+        return h(
           "div",
-          { className: "xhs-card", key },
-          h("div", { className: "xhs-meta" }, label),
-          h("strong", null, report.totals[key] ?? 0),
-        ),
-      ),
+          {
+            className: `xhs-card xhs-stat${bad ? " is-bad" : ""}`,
+            key,
+          },
+          h("div", { className: "xhs-stat-top" }, h("span", null, label)),
+          h("div", { className: "xhs-stat-val" }, val),
+        );
+      }),
     ),
     h(
-      "div",
-      { className: "xhs-card", style: { minWidth: 0, marginTop: 12 } },
-      h("h3", null, "账号 × 日期"),
+      Card,
+      {
+        title: "账号 × 日期",
+        tip: "每格为手机回执浏览 / 计划篇数；点击查看该日记录",
+        style: { minWidth: 0 },
+      },
       h(
         "div",
-        { style: { overflowX: "auto" } },
+        { className: "xhs-tbl-wrap" },
         h(
           "table",
-          {
-            style: { minWidth: 680, width: "100%", borderCollapse: "collapse" },
-          },
-          h(
-            "caption",
-            { className: "xhs-meta" },
-            "每格为手机回执浏览 / 计划篇数；点击查看该日记录",
-          ),
+          { className: "xhs-tbl", style: { minWidth: 680 } },
           h(
             "thead",
             null,
@@ -5193,8 +5388,11 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
                   accountName(account.account_id) +
                     (account.exists ? "" : "（历史账号）"),
                 ),
-                rows(account.cells).map((cell) =>
-                  h(
+                rows(account.cells).map((cell) => {
+                  const isActive =
+                    selected?.accountId === account.account_id &&
+                    selected?.date === cell.date;
+                  return h(
                     "td",
                     {
                       key: cell.date,
@@ -5204,7 +5402,10 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
                       ? h(
                           "button",
                           {
-                            className: "xhs-btn",
+                            type: "button",
+                            className: `xhs-btn xhs-matrix-btn${
+                              isActive ? " is-active" : ""
+                            }`,
                             "aria-label":
                               accountName(account.account_id) +
                               " " +
@@ -5219,9 +5420,9 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
                           cell.browsed + " / " + cell.planned,
                           cell.unresolved_chunks ? " · 有未决块" : "",
                         )
-                      : "—",
-                  ),
-                ),
+                      : h("span", { className: "xhs-meta" }, "—"),
+                  );
+                }),
               ),
             ),
           ),
@@ -5230,12 +5431,14 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
     ),
     selectedCell &&
       h(
-        "div",
-        { className: "xhs-card" },
-        h("h3", null, accountName(selected.accountId) + " · " + selected.date),
+        Card,
+        {
+          title: accountName(selected.accountId) + " · " + selected.date,
+          right: h(Button, { onClick: () => setSelected(null) }, "关闭明细"),
+        },
         h(
           "p",
-          { className: "xhs-meta" },
+          { className: "xhs-meta", style: { marginTop: 0 } },
           "未决块 " +
             selectedCell.unresolved_chunks +
             " · 已验证手机回执块 " +
@@ -5251,8 +5454,13 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
           );
           return h(
             "div",
-            { className: "xhs-card", key: runId },
-            h("strong", null, runId + " · " + operationLabel(runStatus(run))),
+            { className: "xhs-subcard", key: runId },
+            h(
+              "div",
+              { className: "xhs-split-top" },
+              h("strong", null, runId),
+              h(Badge, { value: runStatus(run) }),
+            ),
             chunks.map((chunk, index) =>
               h(
                 "div",
@@ -5274,12 +5482,10 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
             }),
           );
         }),
-        h(Button, { onClick: () => setSelected(null) }, "关闭明细"),
       ),
     h(
-      "div",
-      { className: "xhs-card", style: { marginTop: 12 } },
-      h("h3", null, "关键词表现"),
+      Card,
+      { title: "关键词表现" },
       rows(report.keywords).length
         ? rows(report.keywords).map((keyword) =>
             h(
@@ -5291,7 +5497,7 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
                 h("strong", null, keyword.keyword),
                 h(
                   "p",
-                  { className: "xhs-meta" },
+                  { className: "xhs-meta", style: { margin: "2px 0 0" } },
                   "回执浏览 " +
                     keyword.browsed +
                     " / 计划 " +
@@ -5302,19 +5508,25 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
                     keyword.unresolved_chunks,
                 ),
               ),
-              h(
-                "span",
-                { className: "xhs-pill" },
+              pill(
                 {
                   good: "正常",
                   watch: "观察",
                   adjust: "建议调整",
                   unknown: "证据未齐",
                 }[keyword.verdict],
+                keyword.verdict === "good"
+                  ? "ok"
+                  : keyword.verdict === "watch"
+                  ? "warn"
+                  : keyword.verdict === "adjust"
+                  ? "bad"
+                  : "",
+                true,
               ),
             ),
           )
-        : h("p", { className: "xhs-meta" }, "此范围暂无搜索回执。"),
+        : h("p", { className: "xhs-empty is-compact" }, "此范围暂无搜索回执。"),
       h("h3", { style: { marginTop: 14 } }, "首页与异常"),
       h(
         Row,
@@ -5469,6 +5681,126 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
         ),
       ),
     ),
+    h(
+      Card,
+      {
+        title: "同步与历史导入演练",
+        tip: `本地审计 outbox：${
+          rows(snapshot.data?.audit_outbox).length
+        } 条待同步；dry-run 不派发手机任务、不修改平台。`,
+      },
+      hasFeature(snapshot.license, "xhs.ops") &&
+        h(
+          "div",
+          null,
+          h("textarea", {
+            className: "xhs-textarea",
+            value: migrationSource,
+            onChange: (event) => setMigrationSource(event.target.value),
+            placeholder:
+              "粘贴 xhs-ops.json（可选；留空会明确报告未发现源文件）",
+            disabled: readOnly,
+          }),
+          h("input", {
+            className: "xhs-input",
+            value: migrationAssetRoot,
+            onChange: (event) => setMigrationAssetRoot(event.target.value),
+            placeholder:
+              "可选素材根目录；源文件移动后按唯一文件名恢复，例如 /Volumes/CloneData/workspace/tabby/.tmp",
+            disabled: readOnly,
+          }),
+          h(
+            "div",
+            { className: "xhs-actions" },
+            h(
+              Button,
+              {
+                onClick: pushOutbox,
+                disabled:
+                  readOnly || !hasFeature(snapshot.license, "xhs.analytics"),
+              },
+              "同步审计 outbox",
+            ),
+            h(
+              Button,
+              { onClick: runMigrationDryRun, disabled: readOnly },
+              "生成导入 dry-run 报告",
+            ),
+          ),
+        ),
+      migrationReport &&
+        h(
+          "pre",
+          {
+            className: "xhs-meta",
+            style: { whiteSpace: "pre-wrap", marginTop: 8 },
+          },
+          JSON.stringify(
+            {
+              status: migrationReport.status,
+              source_sha256: migrationReport.source_sha256,
+              counts: migrationReport.counts,
+              conflicts: migrationReport.conflicts,
+              will_dispatch: migrationReport.will_dispatch,
+            },
+            null,
+            2,
+          ),
+        ),
+      migrationReport?.source_sha256 &&
+        migrationReport.status !== "source_not_found" &&
+        h(
+          "div",
+          { className: "xhs-actions" },
+          h(
+            Button,
+            { onClick: runMigrationImport, disabled: readOnly },
+            "确认导入本地历史",
+          ),
+        ),
+    ),
+  );
+}
+
+// Electron does not implement window.prompt. Keep the required reference
+// with the failed run and let the server verify the device is idle.
+function ReadStop({ disabled, onClick }) {
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  return h(
+    "div",
+    { className: "xhs-grid" },
+    h("textarea", {
+      className: "xhs-input",
+      "aria-label": "手机任务停止依据",
+      placeholder: "请记录如何确认手机任务已停止。不会记为核验成功。",
+      maxLength: 1000,
+      rows: 2,
+      value: reason,
+      disabled: disabled || saving,
+      onChange: (e) => setReason(e.target.value),
+    }),
+    h(
+      Button,
+      {
+        disabled: disabled || saving || !reason.trim(),
+        onClick: async () => {
+          if (saving || disabled || !reason.trim()) return;
+          setSaving(true);
+          setError("");
+          try {
+            await onClick(reason.trim());
+          } catch (e) {
+            setError(operationError(e, "zh"));
+          } finally {
+            setSaving(false);
+          }
+        },
+      },
+      "确认手机任务已停止",
+    ),
+    error && h("div", { role: "alert" }, error),
   );
 }
 
@@ -5478,6 +5810,7 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
   const drafts = rows(snapshot.data && snapshot.data.drafts);
   const [accountId, setAccountId] = useState("");
   const [draftId, setDraftId] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const kinds = [
     { id: "publish", label: "发布", feature: "xhs.publish" },
     { id: "browse", label: "浏览采样", feature: "xhs.ops" },
@@ -5558,65 +5891,88 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
   const draftOptions = drafts
     .filter((d) => !lockedForPublish(draftStatus(snapshot, d)))
     .map((d) => h("option", { key: d.id, value: d.id }, d.title));
+  const isRunning = (r) =>
+    ["queued", "waiting", "preparing", "running", "cancelling"].includes(
+      r.status,
+    );
+  const isReview = (r) =>
+    ["platform_reviewing", "awaiting_verification", "stopped_unverified"].includes(
+      runStatus(r),
+    );
+  const isIssue = (r) =>
+    ["unknown", "interrupted", "failed", "error"].includes(runStatus(r));
+  const filteredRuns = runs.filter((r) =>
+    statusFilter === "running"
+      ? isRunning(r)
+      : statusFilter === "review"
+      ? isReview(r)
+      : statusFilter === "issue"
+      ? isIssue(r)
+      : true,
+  );
   return h(
     "div",
-    { className: "xhs-grid" },
+    { className: "xhs-stack" },
     h(
-      "div",
-      { className: "xhs-card" },
-      h("h3", null, "发布确认"),
+      Card,
+      {
+        title: kind === "audit" ? "只读盘点" : "发布确认",
+        tip:
+          kind === "audit"
+            ? "只读取指定账号的个人主页和可见作品，不修改资料或互动。结果需另行确认。"
+            : "发布前请确认账号、草稿和设备均已就绪。",
+      },
       h(
         "div",
-        { className: "xhs-meta" },
-        "发布前请确认账号、草稿和设备均已就绪。",
-      ),
-      h(
-        "label",
-        { className: "xhs-field" },
-        h("div", { className: "xhs-label" }, "任务类型"),
+        { className: "xhs-3" },
         h(
-          "select",
-          {
-            className: "xhs-select",
-            value: kind,
-            onChange: (e) => setKind(e.target.value),
-            disabled: readOnly,
-          },
-          kinds.map((item) =>
-            h("option", { key: item.id, value: item.id }, item.label),
+          "label",
+          { className: "xhs-field" },
+          h("div", { className: "xhs-label" }, "任务类型"),
+          h(
+            "select",
+            {
+              className: "xhs-select",
+              value: kind,
+              onChange: (e) => setKind(e.target.value),
+              disabled: readOnly,
+            },
+            kinds.map((item) =>
+              h("option", { key: item.id, value: item.id }, item.label),
+            ),
           ),
         ),
-      ),
-      h(
-        "label",
-        { className: "xhs-field" },
-        h("div", { className: "xhs-label" }, "账号"),
         h(
-          "select",
-          {
-            className: "xhs-select",
-            value: accountId,
-            onChange: (e) => setAccountId(e.target.value),
-            disabled: readOnly,
-          },
-          h("option", { value: "" }, "选择账号"),
-          accountOptions,
+          "label",
+          { className: "xhs-field" },
+          h("div", { className: "xhs-label" }, "账号"),
+          h(
+            "select",
+            {
+              className: "xhs-select",
+              value: accountId,
+              onChange: (e) => setAccountId(e.target.value),
+              disabled: readOnly,
+            },
+            h("option", { value: "" }, "选择账号"),
+            accountOptions,
+          ),
         ),
-      ),
-      h(
-        "label",
-        { className: "xhs-field" },
-        h("div", { className: "xhs-label" }, "草稿"),
         h(
-          "select",
-          {
-            className: "xhs-select",
-            value: draftId,
-            onChange: (e) => setDraftId(e.target.value),
-            disabled: readOnly,
-          },
-          h("option", { value: "" }, "选择草稿"),
-          draftOptions,
+          "label",
+          { className: "xhs-field" },
+          h("div", { className: "xhs-label" }, "草稿"),
+          h(
+            "select",
+            {
+              className: "xhs-select",
+              value: draftId,
+              onChange: (e) => setDraftId(e.target.value),
+              disabled: readOnly,
+            },
+            h("option", { value: "" }, "选择草稿"),
+            draftOptions,
+          ),
         ),
       ),
       h(
@@ -5640,10 +5996,7 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
         consent &&
         h(
           "div",
-          {
-            className: "xhs-card",
-            style: { marginTop: 12, borderColor: C.red },
-          },
+          { className: "xhs-subcard xhs-card-warn" },
           h(
             "strong",
             null,
@@ -5675,17 +6028,57 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
         ),
     ),
     h(
-      "div",
-      { className: "xhs-card" },
-      h("h3", null, "运行记录"),
-      runs.length
-        ? runs.map((r) =>
+      Card,
+      {
+        title: "运行记录",
+        right: pill(`${runs.length} 条记录`),
+      },
+      h(
+        "div",
+        { className: "xhs-toolbar" },
+        h(
+          "div",
+          { className: "xhs-tabs", role: "tablist", style: { marginBottom: 0, borderBottom: 0 } },
+          [
+            ["all", "全部", runs.length],
+            ["running", "进行中", runs.filter(isRunning).length],
+            ["review", "待核验", runs.filter(isReview).length],
+            ["issue", "异常", runs.filter(isIssue).length],
+          ].map(([k, l, n]) =>
+            h(
+              "button",
+              {
+                key: k,
+                type: "button",
+                role: "tab",
+                "aria-selected": statusFilter === k,
+                className: `xhs-tab${statusFilter === k ? " is-active" : ""}`,
+                onClick: () => setStatusFilter(k),
+              },
+              h("span", null, l),
+              " ",
+              h("span", { className: "xhs-tab-cnt" }, n),
+            ),
+          ),
+        ),
+      ),
+      filteredRuns.length
+        ? filteredRuns.map((r) =>
             h(
               "div",
-              { className: "xhs-row", key: r.id },
+              {
+                className: `xhs-row${
+                  isIssue(r)
+                    ? " is-alert-bad"
+                    : isReview(r)
+                    ? " is-alert-warn"
+                    : ""
+                }`,
+                key: r.id,
+              },
               h(
                 "div",
-                null,
+                { className: "xhs-row-body" },
                 h(
                   "strong",
                   null,
@@ -5733,7 +6126,7 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
               ),
               h(
                 "div",
-                { className: "xhs-actions" },
+                { className: "xhs-row-acts" },
                 h(Badge, { value: runStatus(r) }),
                 r.kind === "publish" &&
                   r.status === "platform_reviewing" &&
@@ -5813,15 +6206,16 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
                 ["comment", "comment_check"].includes(r.kind) &&
                   h(
                     "p",
-                    { className: "xhs-meta" },
+                    { className: "xhs-meta", style: { margin: 0 } },
                     "请在评论审核页完成停止对账和实际结果核验。",
                   ),
                 ["unknown", "interrupted"].includes(r.status) &&
                   !["comment", "comment_check"].includes(r.kind) &&
                   h(
-                    Button,
+                    r.kind === "account_identity" ? ReadStop : Button,
                     {
-                      onClick: async () => {
+                      disabled: readOnly,
+                      onClick: async (note) => {
                         const profile = String(r.kind).startsWith("account_");
                         const account = {
                           id: r.account_id,
@@ -5835,7 +6229,9 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
                           (item) => item.id === r.day_id,
                         ) || { id: r.day_id, version: r.day_version };
                         const reference =
-                          profile || daily
+                          r.kind === "account_identity"
+                            ? note
+                            : profile || daily
                             ? window.prompt(
                                 "请记录如何确认手机任务已停止（不会记为资料验收通过）",
                               )
@@ -5872,6 +6268,14 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
                                 },
                           }),
                         });
+                        // A retry needs a new precheck. Only retire the key for
+                        // this audit after the server has accepted its stop.
+                        if (r.kind === "audit" && kind === "audit" &&
+                            r.account_id === accountId && r.idempotency_key === operationKey) {
+                          setOperationKey("");
+                          setConsent(null);
+                          setConfirm(false);
+                        }
                         await refresh();
                       },
                     },
@@ -5880,7 +6284,21 @@ function RunPanel({ snapshot, host, readOnly, refresh, license }) {
               ),
             ),
           )
-        : h("div", { className: "xhs-empty" }, "暂无运行记录"),
+        : h(
+            "div",
+            { className: "xhs-empty" },
+            statusFilter === "all" ? "暂无运行记录" : "当前筛选下暂无运行记录",
+            statusFilter !== "all" &&
+              h(
+                "div",
+                { style: { marginTop: 8 } },
+                h(
+                  Button,
+                  { onClick: () => setStatusFilter("all") },
+                  "查看全部",
+                ),
+              ),
+          ),
     ),
   );
 }
@@ -5977,13 +6395,18 @@ function CommentCard({ item, account, snapshot, host, readOnly, refresh }) {
       className: "xhs-card",
       "aria-label": `评论 ${item.post?.title || item.id}`,
     },
-    h("h3", null, item.post?.title || "已记录链接的笔记"),
+    h(
+      "div",
+      { className: "xhs-split-top" },
+      h("h3", { style: { margin: 0, fontSize: 15 } }, item.post?.title || "已记录链接的笔记"),
+      h(Badge, { value: item.status }),
+    ),
     h(
       "p",
-      { className: "xhs-meta" },
+      { className: "xhs-meta", style: { margin: "4px 0 0" } },
       `${account?.name || item.account_id} · ${
         item.post?.author || "作者待核对"
-      } · ${commentStatuses[item.status] || item.status}`,
+      }`,
     ),
     item.post?.summary && h("p", null, item.post.summary),
     item.post_url && h("p", { className: "xhs-meta" }, item.post_url),
@@ -6315,25 +6738,22 @@ function CommentsPanel({ snapshot, host, readOnly, refresh, modelRef }) {
   };
   return h(
     "div",
-    null,
+    { className: "xhs-stack" },
     h(
-      "section",
-      { className: "xhs-card" },
-      h("h3", null, "评论审核"),
-      h(
-        "p",
-        { className: "xhs-meta" },
-        `${clock?.date || "服务器日期未读取"} · ${
+      Card,
+      {
+        title: "评论审核",
+        tip: `${clock?.date || "服务器日期未读取"} · ${
           clock?.timezone || "服务器时区未读取"
         }；发送时段 08:00–23:00，浏览结束后至少间隔10分钟。`,
-      ),
+      },
       h(
         "div",
-        { className: "xhs-grid" },
+        { className: "xhs-2" },
         h(
           "label",
           { className: "xhs-field" },
-          "筛选账号",
+          h("span", { className: "xhs-label" }, "筛选账号"),
           h(
             "select",
             {
@@ -6353,7 +6773,7 @@ function CommentsPanel({ snapshot, host, readOnly, refresh, modelRef }) {
         h(
           "label",
           { className: "xhs-field" },
-          "筛选状态",
+          h("span", { className: "xhs-label" }, "筛选状态"),
           h(
             "select",
             {
@@ -6368,62 +6788,75 @@ function CommentsPanel({ snapshot, host, readOnly, refresh, modelRef }) {
           ),
         ),
       ),
-      ...rows(snapshot.data.comment_quotas)
-        .filter((q) => !accountId || q.account_id === accountId)
-        .map((q) =>
-          h(
-            "p",
-            { key: q.account_id, className: "xhs-meta" },
-            `${
-              accounts.find((a) => a.id === q.account_id)?.name || q.account_id
-            }：今日有效浏览 ${q.today_browsed} 篇；评论额度 ${q.cap}，已核验 ${
-              q.sent_today
-            }，审核/待核验占用 ${q.approved_pending}，可再审核 ${
-              q.remaining
-            }。${q.enabled ? "" : "评论开关未开启。"}`,
-          ),
+      rows(snapshot.data.comment_quotas).filter(
+        (q) => !accountId || q.account_id === accountId,
+      ).length > 0 &&
+        h(
+          "div",
+          { className: "xhs-stack-sm", style: { marginTop: 10 } },
+          ...rows(snapshot.data.comment_quotas)
+            .filter((q) => !accountId || q.account_id === accountId)
+            .map((q) =>
+              h(
+                "div",
+                { key: q.account_id, className: "xhs-callout" },
+                `${
+                  accounts.find((a) => a.id === q.account_id)?.name ||
+                  q.account_id
+                }：今日有效浏览 ${q.today_browsed} 篇；评论额度 ${q.cap}，已核验 ${
+                  q.sent_today
+                }，审核/待核验占用 ${q.approved_pending}，可再审核 ${
+                  q.remaining
+                }。${q.enabled ? "" : "评论开关未开启。"}`,
+              ),
+            ),
         ),
     ),
     h(
       "div",
-      { className: "xhs-grid", style: { marginTop: 12 } },
+      { className: "xhs-2", style: { gap: 12, alignItems: "start" } },
       h(
-        "section",
-        { className: "xhs-card" },
-        h("h3", null, "从已完成浏览生成候选"),
-        h(
-          "p",
-          { className: "xhs-meta" },
-          "只使用有完整回执且适合评论的帖子；一次最多选择10篇，生成后仍需人工审核。",
-        ),
-        ...sources
-          .filter((source) => !accountId || source.account_id === accountId)
-          .map((source) =>
-            h(
-              "label",
-              { key: source.id, style: { display: "block", marginTop: 8 } },
-              h("input", {
-                type: "checkbox",
-                checked: selected.includes(source.id),
-                disabled:
-                  readOnly ||
-                  (!selected.includes(source.id) && selected.length >= 10),
-                onChange: (event) =>
-                  setSelected(
-                    event.target.checked
-                      ? [...selected, source.id]
-                      : selected.filter((id) => id !== source.id),
+        Card,
+        {
+          title: "从已完成浏览生成候选",
+          tip: "只使用有完整回执且适合评论的帖子；一次最多选择10篇，生成后仍需人工审核。",
+        },
+        sources.filter((source) => !accountId || source.account_id === accountId)
+          .length > 0
+          ? h(
+              "div",
+              { className: "xhs-check-grid" },
+              ...sources
+                .filter(
+                  (source) => !accountId || source.account_id === accountId,
+                )
+                .map((source) =>
+                  h(
+                    "label",
+                    { key: source.id, className: "xhs-check" },
+                    h("input", {
+                      type: "checkbox",
+                      checked: selected.includes(source.id),
+                      disabled:
+                        readOnly ||
+                        (!selected.includes(source.id) &&
+                          selected.length >= 10),
+                      onChange: (event) =>
+                        setSelected(
+                          event.target.checked
+                            ? [...selected, source.id]
+                            : selected.filter((id) => id !== source.id),
+                        ),
+                    }),
+                    `${source.post.title} · ${source.post.author}`,
                   ),
-              }),
-              ` ${source.post.title} · ${source.post.author}`,
+                ),
+            )
+          : h(
+              "p",
+              { className: "xhs-empty is-compact" },
+              "暂无符合条件的帖子，请先完成日常浏览并核对回执。",
             ),
-          ),
-        !sources.length &&
-          h(
-            "p",
-            { className: "xhs-meta" },
-            "暂无符合条件的帖子，请先完成日常浏览并核对回执。",
-          ),
         h(
           "div",
           { className: "xhs-actions" },
@@ -6435,50 +6868,59 @@ function CommentsPanel({ snapshot, host, readOnly, refresh, modelRef }) {
         ),
       ),
       h(
-        "section",
-        { className: "xhs-card" },
-        h("h3", null, "手写评论草稿"),
+        Card,
+        {
+          title: "手写评论草稿",
+          tip: "先选择账号，并记录唯一目标笔记的标题和作者；保存不会发送。",
+        },
         h(
-          "p",
-          { className: "xhs-meta" },
-          "先选择账号，并记录唯一目标笔记的标题和作者；保存不会发送。",
-        ),
-        h(
-          "label",
-          { className: "xhs-field" },
-          "评论账号",
+          "div",
+          { className: "xhs-2" },
           h(
-            "select",
-            {
-              className: "xhs-select",
-              value: manualAccountId,
-              disabled: readOnly,
-              onChange: (event) => setManualAccountId(event.target.value),
-            },
-            h("option", { value: "" }, "选择评论账号"),
-            ...accounts.map((account) =>
-              h("option", { key: account.id, value: account.id }, account.name),
+            "label",
+            { className: "xhs-field" },
+            h("span", { className: "xhs-label" }, "评论账号"),
+            h(
+              "select",
+              {
+                className: "xhs-select",
+                value: manualAccountId,
+                disabled: readOnly,
+                onChange: (event) => setManualAccountId(event.target.value),
+              },
+              h("option", { value: "" }, "选择评论账号"),
+              ...accounts.map((account) =>
+                h(
+                  "option",
+                  { key: account.id, value: account.id },
+                  account.name,
+                ),
+              ),
             ),
           ),
+          h(Field, {
+            label: "笔记标题",
+            value: postTitle,
+            onChange: setPostTitle,
+            disabled: readOnly,
+          }),
         ),
-        h(Field, {
-          label: "笔记标题",
-          value: postTitle,
-          onChange: setPostTitle,
-          disabled: readOnly,
-        }),
-        h(Field, {
-          label: "笔记作者",
-          value: author,
-          onChange: setAuthor,
-          disabled: readOnly,
-        }),
-        h(Field, {
-          label: "笔记链接（可选）",
-          value: postUrl,
-          onChange: setPostUrl,
-          disabled: readOnly,
-        }),
+        h(
+          "div",
+          { className: "xhs-2" },
+          h(Field, {
+            label: "笔记作者",
+            value: author,
+            onChange: setAuthor,
+            disabled: readOnly,
+          }),
+          h(Field, {
+            label: "笔记链接（可选）",
+            value: postUrl,
+            onChange: setPostUrl,
+            disabled: readOnly,
+          }),
+        ),
         h(Field, {
           label: "手写评论（2–10字）",
           value,
@@ -6486,30 +6928,35 @@ function CommentsPanel({ snapshot, host, readOnly, refresh, modelRef }) {
           disabled: readOnly,
         }),
         h(
-          Button,
-          {
-            disabled:
-              readOnly ||
-              !manualAccountId ||
-              !postTitle.trim() ||
-              !author.trim(),
-            onClick: async () => {
-              await command("comment.save", {
-                account_id: manualAccountId,
-                post: { title: postTitle, author },
-                post_url: postUrl,
-                text: value,
-              });
-              setValue("");
+          "div",
+          { className: "xhs-actions" },
+          h(
+            Button,
+            {
+              primary: true,
+              disabled:
+                readOnly ||
+                !manualAccountId ||
+                !postTitle.trim() ||
+                !author.trim(),
+              onClick: async () => {
+                await command("comment.save", {
+                  account_id: manualAccountId,
+                  post: { title: postTitle, author },
+                  post_url: postUrl,
+                  text: value,
+                });
+                setValue("");
+              },
             },
-          },
-          "保存评论草稿",
+            "保存评论草稿",
+          ),
         ),
       ),
     ),
     h(
       "div",
-      { className: "xhs-grid", style: { marginTop: 12 } },
+      { className: "xhs-grid" },
       ...filtered.map((item) =>
         h(CommentCard, {
           key: item.id,
@@ -6523,7 +6970,7 @@ function CommentsPanel({ snapshot, host, readOnly, refresh, modelRef }) {
       ),
     ),
     !filtered.length &&
-      h("p", { className: "xhs-empty" }, "当前筛选下暂无评论"),
+      h("p", { className: "xhs-card xhs-empty" }, "当前筛选下暂无评论"),
   );
 }
 
@@ -6876,37 +7323,42 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
   };
   return h(
     "div",
-    { className: "xhs-grid" },
+    { className: "xhs-stack" },
     h(
-      "div",
-      { className: "xhs-card" },
-      h("h3", null, "诊断"),
+      Card,
+      { title: "诊断" },
       h(
-        "select",
-        {
-          className: "xhs-select",
-          value: accountId,
-          onChange: (e) => setAccountId(e.target.value),
-          disabled: readOnly,
-        },
-        h("option", { value: "" }, "选择账号"),
-        accounts.map((a) => h("option", { key: a.id, value: a.id }, a.name)),
-      ),
-      h(
-        Button,
-        {
-          disabled: readOnly || !accountId,
-          onClick: async () => {
-            if (
-              window.confirm("授权此账号进入接管流程？实际资料变更将另行确认。")
-            )
-              await cmd("takeover.authorize", {
-                account_id: accountId,
-                confirmed: true,
-              });
+        "div",
+        { className: "xhs-toolbar" },
+        h(
+          "select",
+          {
+            className: "xhs-select",
+            style: { maxWidth: 320 },
+            value: accountId,
+            onChange: (e) => setAccountId(e.target.value),
+            disabled: readOnly,
           },
-        },
-        "授权人工接管",
+          h("option", { value: "" }, "选择账号"),
+          accounts.map((a) => h("option", { key: a.id, value: a.id }, a.name)),
+        ),
+        h(
+          Button,
+          {
+            primary: Boolean(accountId),
+            disabled: readOnly || !accountId,
+            onClick: async () => {
+              if (
+                window.confirm("授权此账号进入接管流程？实际资料变更将另行确认。")
+              )
+                await cmd("takeover.authorize", {
+                  account_id: accountId,
+                  confirmed: true,
+                });
+            },
+          },
+          "授权人工接管",
+        ),
       ),
       accountId &&
         (() => {
@@ -6914,70 +7366,74 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
           const paused = Boolean(account?.paused || account?.safety_pause);
           return h(
             "div",
-            { className: "xhs-actions" },
+            { className: "xhs-stack-sm" },
             h(
-              Button,
-              {
-                disabled: readOnly,
-                onClick: async () => {
-                  if (paused) {
-                    await cmd("takeover.resume", {
-                      account_id: accountId,
-                      confirmed: true,
-                    });
-                  } else {
-                    const reason = window.prompt("请输入暂停接管原因") || "";
-                    if (reason.trim())
-                      await cmd("takeover.pause", {
-                        account_id: accountId,
-                        reason: reason.trim(),
-                        confirmed: true,
-                      });
-                  }
-                },
-              },
-              paused ? "恢复接管" : "暂停接管",
-            ),
-            account?.device_hold &&
+              "div",
+              { className: "xhs-actions", style: { marginTop: 0 } },
               h(
                 Button,
                 {
                   disabled: readOnly,
                   onClick: async () => {
-                    const reference =
-                      window.prompt("请确认手机任务已停止，并记录核对依据") ||
-                      "";
-                    if (reference.trim())
-                      await cmd("takeover.device_hold_release", {
+                    if (paused) {
+                      await cmd("takeover.resume", {
                         account_id: accountId,
-                        reference: reference.trim(),
                         confirmed: true,
                       });
+                    } else {
+                      const reason = window.prompt("请输入暂停接管原因") || "";
+                      if (reason.trim())
+                        await cmd("takeover.pause", {
+                          account_id: accountId,
+                          reason: reason.trim(),
+                          confirmed: true,
+                        });
+                    }
                   },
                 },
-                "释放设备占用",
+                paused ? "恢复接管" : "暂停接管",
               ),
-            h(
-              Button,
-              {
-                disabled:
-                  readOnly || !account?.authorized_at || !account?.device_id,
-                onClick: () =>
-                  cmd("takeover.identity.read", {
-                    account_id: accountId,
-                    account_version: account.version,
-                    confirmed: true,
-                  }),
-              },
-              "读取接管身份",
+              account?.device_hold &&
+                h(
+                  Button,
+                  {
+                    disabled: readOnly,
+                    onClick: async () => {
+                      const reference =
+                        window.prompt("请确认手机任务已停止，并记录核对依据") ||
+                        "";
+                      if (reference.trim())
+                        await cmd("takeover.device_hold_release", {
+                          account_id: accountId,
+                          reference: reference.trim(),
+                          confirmed: true,
+                        });
+                    },
+                  },
+                  "释放设备占用",
+                ),
+              h(
+                Button,
+                {
+                  disabled:
+                    readOnly || !account?.authorized_at || !account?.device_id,
+                  onClick: () =>
+                    cmd("takeover.identity.read", {
+                      account_id: accountId,
+                      account_version: account.version,
+                      confirmed: true,
+                    }),
+                },
+                "读取接管身份",
+              ),
             ),
             account?.pending_identity &&
               h(
                 "div",
-                { className: "xhs-card" },
+                { className: "xhs-callout warn" },
                 h(
-                  "p",
-                  null,
+                  "span",
+                  { style: { flex: 1 } },
                   `待确认小红薯号：${
                     account.pending_identity.account_id || "未读到"
                   }`,
@@ -7023,43 +7479,47 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
                 a.verified ? "已验证" : "待验证",
               ),
             ),
-            a.status === "pending_confirmation" &&
-              h(
-                Button,
-                {
-                  primary: true,
-                  onClick: () =>
-                    cmd("audit.confirm", { id: a.id, confirmed: true }),
-                  disabled: readOnly || !a.verified,
-                },
-                "确认审计基线",
-              ),
-            a.status === "pending_confirmation" &&
-              h(
-                Button,
-                {
-                  onClick: () =>
-                    cmd("audit.cancel", {
-                      id: a.id,
-                      reference: "人工取消盘点",
-                      confirmed: true,
-                    }),
-                  disabled: readOnly,
-                },
-                "取消盘点",
-              ),
             h(
-              Button,
-              {
-                onClick: () =>
-                  cmd("diagnosis.generate", {
-                    account_id: a.account_id,
-                    audit_id: a.id,
-                    ...(modelRef ? { model_ref: modelRef } : {}),
-                  }),
-                disabled: readOnly || !a.verified || a.status !== "confirmed",
-              },
-              "生成诊断",
+              "div",
+              { className: "xhs-row-acts" },
+              a.status === "pending_confirmation" &&
+                h(
+                  Button,
+                  {
+                    primary: true,
+                    onClick: () =>
+                      cmd("audit.confirm", { id: a.id, confirmed: true }),
+                    disabled: readOnly || !a.verified,
+                  },
+                  "确认审计基线",
+                ),
+              a.status === "pending_confirmation" &&
+                h(
+                  Button,
+                  {
+                    onClick: () =>
+                      cmd("audit.cancel", {
+                        id: a.id,
+                        reference: "人工取消盘点",
+                        confirmed: true,
+                      }),
+                    disabled: readOnly,
+                  },
+                  "取消盘点",
+                ),
+              h(
+                Button,
+                {
+                  onClick: () =>
+                    cmd("diagnosis.generate", {
+                      account_id: a.account_id,
+                      audit_id: a.id,
+                      ...(modelRef ? { model_ref: modelRef } : {}),
+                    }),
+                  disabled: readOnly || !a.verified || a.status !== "confirmed",
+                },
+                "生成诊断",
+              ),
             ),
           ),
         ),
@@ -7077,25 +7537,33 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
       ),
     ),
     h(
-      "div",
-      { className: "xhs-card" },
-      h("h3", null, "资料变更"),
+      Card,
+      {
+        title: "资料变更",
+        tip: "每次只提交一个字段，核验完成后再继续下一项；地区必须明确请求，头像和背景图需先上传到私有素材。",
+      },
       h(
-        "p",
-        { className: "xhs-meta" },
-        "每次提交一个字段，核验完成后再继续下一项。",
+        "div",
+        { className: "xhs-3" },
+        h(Field, {
+          label: "昵称（可选）",
+          value: nickname,
+          onChange: setNickname,
+          disabled: readOnly,
+        }),
+        h(Field, {
+          label: "职业（可选）",
+          value: occupation,
+          onChange: setOccupation,
+          disabled: readOnly,
+        }),
+        h(Field, {
+          label: "地区（可选，明确请求）",
+          value: region,
+          onChange: setRegion,
+          disabled: readOnly,
+        }),
       ),
-      h(
-        "p",
-        { className: "xhs-meta" },
-        "每次只提交一个字段；地区必须明确请求，头像和背景图需先上传到私有素材。",
-      ),
-      h(Field, {
-        label: "昵称（可选）",
-        value: nickname,
-        onChange: setNickname,
-        disabled: readOnly,
-      }),
       h(Field, {
         label: "简介（可选）",
         value: bio,
@@ -7103,92 +7571,155 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
         multiline: true,
         disabled: readOnly,
       }),
-      h(Field, {
-        label: "职业（可选）",
-        value: occupation,
-        onChange: setOccupation,
-        disabled: readOnly,
-      }),
-      h(Field, {
-        label: "地区（可选，明确请求）",
-        value: region,
-        onChange: setRegion,
-        disabled: readOnly,
-      }),
       h(
-        "label",
-        { className: "xhs-field" },
-        h("div", { className: "xhs-label" }, "头像（可选）"),
-        h("input", {
-          className: "xhs-input",
-          type: "file",
-          accept: "image/png,image/jpeg,image/webp",
-          disabled: readOnly || readingProfileImage,
-          onChange: async (event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            setReadingProfileImage(true);
-            try {
-              setAvatarImage((await readImageFiles([file]))[0]);
-            } finally {
-              setReadingProfileImage(false);
-            }
-          },
-        }),
+        "div",
+        { className: "xhs-2" },
+        h(
+          "div",
+          { className: "xhs-field" },
+          h("div", { className: "xhs-label" }, "头像（可选）"),
+          h(
+            "div",
+            { className: "xhs-file-row" },
+            h(
+              "label",
+              {
+                className: `xhs-btn${
+                  readOnly || readingProfileImage ? " is-disabled" : ""
+                }`,
+              },
+              ic("上传图片"),
+              "选择头像图片",
+              h("input", {
+                type: "file",
+                accept: "image/png,image/jpeg,image/webp",
+                "aria-label": "头像（可选）",
+                style: { display: "none" },
+                disabled: readOnly || readingProfileImage,
+                onChange: async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  setReadingProfileImage(true);
+                  try {
+                    setAvatarImage((await readImageFiles([file]))[0]);
+                  } finally {
+                    setReadingProfileImage(false);
+                  }
+                },
+              }),
+            ),
+            avatarImage && [
+              pill(
+                avatarImage.display_name || avatarImage.filename || "已选头像",
+                "ok",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "xhs-bulk-clear",
+                  onClick: () => setAvatarImage(null),
+                },
+                "移除",
+              ),
+            ],
+          ),
+        ),
+        h(
+          "div",
+          { className: "xhs-field" },
+          h("div", { className: "xhs-label" }, "背景图（可选）"),
+          h(
+            "div",
+            { className: "xhs-file-row" },
+            h(
+              "label",
+              {
+                className: `xhs-btn${
+                  readOnly || readingProfileImage ? " is-disabled" : ""
+                }`,
+              },
+              ic("上传图片"),
+              "选择背景图片",
+              h("input", {
+                type: "file",
+                accept: "image/png,image/jpeg,image/webp",
+                "aria-label": "背景图（可选）",
+                style: { display: "none" },
+                disabled: readOnly || readingProfileImage,
+                onChange: async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  setReadingProfileImage(true);
+                  try {
+                    setCoverImage((await readImageFiles([file]))[0]);
+                  } finally {
+                    setReadingProfileImage(false);
+                  }
+                },
+              }),
+            ),
+            coverImage && [
+              pill(
+                coverImage.display_name || coverImage.filename || "已选背景图",
+                "ok",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "xhs-bulk-clear",
+                  onClick: () => setCoverImage(null),
+                },
+                "移除",
+              ),
+            ],
+          ),
+        ),
       ),
       h(
-        "label",
-        { className: "xhs-field" },
-        h("div", { className: "xhs-label" }, "背景图（可选）"),
-        h("input", {
-          className: "xhs-input",
-          type: "file",
-          accept: "image/png,image/jpeg,image/webp",
-          disabled: readOnly || readingProfileImage,
-          onChange: async (event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            setReadingProfileImage(true);
-            try {
-              setCoverImage((await readImageFiles([file]))[0]);
-            } finally {
-              setReadingProfileImage(false);
-            }
+        "div",
+        { className: "xhs-actions" },
+        h(
+          Button,
+          {
+            primary: true,
+            disabled:
+              readOnly ||
+              !accountId ||
+              [
+                nickname,
+                bio,
+                occupation,
+                region,
+                avatarImage,
+                coverImage,
+              ].filter((value) =>
+                typeof value === "string" ? value.trim() : value,
+              ).length !== 1,
+            onClick: () => {
+              const fields = avatarImage
+                ? { avatar: avatarImage }
+                : coverImage
+                ? { cover: coverImage }
+                : nickname.trim()
+                ? { nickname }
+                : bio.trim()
+                ? { bio }
+                : occupation.trim()
+                ? { occupation }
+                : { region };
+              cmd("change_order.create", {
+                account_id: accountId,
+                requested: Boolean(region.trim()),
+                fields,
+              });
+            },
           },
-        }),
-      ),
-      h(
-        Button,
-        {
-          primary: true,
-          disabled:
-            readOnly ||
-            !accountId ||
-            [nickname, bio, occupation, region, avatarImage, coverImage].filter(
-              (value) => (typeof value === "string" ? value.trim() : value),
-            ).length !== 1,
-          onClick: () => {
-            const fields = avatarImage
-              ? { avatar: avatarImage }
-              : coverImage
-              ? { cover: coverImage }
-              : nickname.trim()
-              ? { nickname }
-              : bio.trim()
-              ? { bio }
-              : occupation.trim()
-              ? { occupation }
-              : { region };
-            cmd("change_order.create", {
-              account_id: accountId,
-              requested: Boolean(region.trim()),
-              fields,
-            });
-          },
-        },
-        "创建变更单",
+          "创建变更单",
+        ),
       ),
       orders.map((o) =>
         h(
@@ -7206,7 +7737,7 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef }) {
           ),
           h(
             "div",
-            { className: "xhs-actions" },
+            { className: "xhs-row-acts" },
             o.status === "draft" &&
               h(
                 Button,
@@ -7361,86 +7892,336 @@ const XHS_LOGO =
 // ---------------------------------------------------------------------------
 
 const css2 = `
-body{margin:0}
-a{color:#b93b07}a:hover{color:#8f2d05}
+.xhs-app a{color:var(--link,#b93b07)}.xhs-app a:hover{text-decoration:underline}
 
-.xhs-app{color:var(--fn-text-primary,#182230);font-size:13px;min-height:100%;overflow-wrap:anywhere}
-.xhs-tabs{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--border,#e5e7eb);margin-bottom:16px}
-.xhs-tab{border:0;background:transparent;color:var(--fn-text-secondary,#6b7280);padding:9px 12px;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;font:inherit}
+.xhs-app{color:var(--fn-text-primary,#182230);font-size:13px;min-height:100%;min-width:0;overflow-wrap:anywhere;container:xhs / inline-size}
+.xhs-tabs{display:flex;gap:4px;overflow:auto;border-bottom:1px solid var(--border,#e5e7eb);margin-bottom:16px;scrollbar-width:none}
+.xhs-tabs::-webkit-scrollbar{display:none}
+.xhs-tab{border:0;background:transparent;color:var(--fn-text-secondary,#6b7280);padding:9px 12px;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;border-radius:7px 7px 0 0;font:inherit;transition:background-color .15s ease, color .15s ease}
+.xhs-tab:hover:not(.active):not(.is-active){color:var(--fn-text-primary,#182230);background:var(--fn-bg-secondary,#f7f8fa)}
+.xhs-tab:focus-visible,.xhs-btn:focus-visible,.xhs-hbtn:focus-visible,.xhs-group:focus-visible,.xhs-dlg-x:focus-visible,.xhs-prompt-chip:focus-visible{outline:2px solid rgba(255,36,66,.45);outline-offset:1px}
 .xhs-tab.is-active{color:#ff2442;border-bottom-color:#ff2442;font-weight:700}
+.xhs-tab-dot{width:6px;height:6px;border-radius:50%;background:#ff2442;flex:none;margin-left:2px}
 .xhs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.xhs-card{background:var(--fn-bg-elevated,#fff);border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:14px;min-width:0;box-sizing:border-box}
-.xhs-card h3{margin:0 0 9px;font-size:15px}
-.xhs-card h4{margin:12px 0 6px;font-size:13px}
-.xhs-meta{color:var(--fn-text-secondary,#6b7280);font-size:12px}
-.xhs-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--border,#e5e7eb)}
+.xhs-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.xhs-card{background:var(--fn-bg-elevated,#fff);border:1px solid var(--border,#e6e8ee);border-radius:12px;padding:16px 18px;min-width:0;box-sizing:border-box;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+.xhs-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.xhs-card>h3{margin:0 0 12px;font-size:15px;font-weight:600;letter-spacing:-0.01em;color:var(--fn-text-primary,#182230)}
+.xhs-card h4{margin:14px 0 8px;font-size:13px;font-weight:600}
+.xhs-meta{color:var(--fn-text-secondary,#6b7280);font-size:12px;line-height:1.5}
+.xhs-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:11px 8px;margin:0 -8px;border-radius:8px;border-bottom:1px solid var(--border-subtle,#f0f1f4);transition:background-color .14s ease}
+.xhs-row-body{flex:1 1 164px;min-width:0}
+.xhs-row-body>input[type="checkbox"]{width:15px;height:15px;vertical-align:middle;accent-color:#ff2442;margin-right:3px}
+.xhs-row>.xhs-row-acts{max-width:100%;margin-left:auto}
+.xhs-row-acts:empty{display:none}
 .xhs-row:last-child{border-bottom:0}
-.xhs-btn{border:1px solid var(--border,#e5e7eb);border-radius:7px;background:var(--fn-bg-elevated,#fff);color:var(--fn-text-primary,#182230);padding:7px 11px;cursor:pointer;font:inherit;white-space:nowrap}
-.xhs-btn.primary{background:#ff2442;border-color:#ff2442;color:#fff}
-.xhs-btn.danger{color:#ff2442}
-.xhs-btn:disabled{opacity:.45;cursor:not-allowed}
-.xhs-input,.xhs-textarea,.xhs-select{width:100%;box-sizing:border-box;border:1px solid var(--border,#e5e7eb);border-radius:7px;padding:8px;background:var(--fn-bg-elevated,#fff);color:var(--fn-text-primary,#182230);margin-top:5px;font:inherit}
-.xhs-textarea{min-height:88px;resize:vertical}
-.xhs-field{margin:9px 0;display:block}
-.xhs-label{color:var(--fn-text-secondary,#6b7280);font-size:12px}
-.xhs-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
-.xhs-pill{display:inline-flex;border-radius:999px;padding:3px 8px;background:var(--fn-bg-secondary,#f7f8fa);color:var(--fn-text-secondary,#6b7280);font-size:11px;white-space:nowrap}
-.xhs-pill.ok{color:#149447}.xhs-pill.warn{color:#b7791f}.xhs-pill.bad{color:#ff2442}
+.xhs-row:hover{background:var(--fn-bg-hover,#f9fafb)}
+.xhs-row.is-active,.xhs-row.is-selected{background:rgba(255,36,66,.06);box-shadow:inset 3px 0 0 #ff2442}
+.xhs-row.is-alert-bad{background:rgba(255,36,66,.045);box-shadow:inset 3px 0 0 #ff2442}
+.xhs-row.is-alert-warn{background:rgba(217,130,24,.07);box-shadow:inset 3px 0 0 #d98218}
+.xhs-row-title{font-size:13.5px;font-weight:600;line-height:1.4}
+.xhs-btn{border:1px solid var(--border,#e5e7eb);border-radius:8px;background:var(--fn-bg-elevated,#fff);color:var(--fn-text-primary,#182230);min-height:32px;padding:6px 12px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease}
+.xhs-btn:hover:not(:disabled){background:var(--fn-bg-secondary,#f7f8fa);border-color:#cbd2dc}
+.xhs-btn.primary{background:#ff2442;border-color:#ff2442;color:#fff;box-shadow:0 1px 2px rgba(255,36,66,.2)}
+.xhs-btn.primary:hover:not(:disabled){background:#e61c38;border-color:#e61c38}
+.xhs-btn.danger,.xhs-btn.xhs-danger{color:#d81b3c;border-color:#ffc2cb;background:var(--fn-bg-elevated,#fff)}
+.xhs-btn.danger:hover:not(:disabled),.xhs-btn.xhs-danger:hover:not(:disabled){background:#fff5f6;border-color:#ff8fa0}
+.xhs-btn.is-ghost{border-color:transparent;background:transparent;color:var(--fn-text-secondary,#5b6370);padding:5px 9px}
+.xhs-btn.is-ghost:hover:not(:disabled){background:var(--fn-bg-secondary,#f3f4f6);border-color:transparent;color:var(--fn-text-primary,#182230)}
+.xhs-btn:disabled,.xhs-btn.is-disabled{opacity:.45;cursor:not-allowed}
+.xhs-input,.xhs-textarea,.xhs-select{width:100%;box-sizing:border-box;border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:6px 10px;background:var(--fn-bg-elevated,#fff);color:var(--fn-text-primary,#182230);margin-top:5px;font:inherit;transition:border-color .15s ease, box-shadow .15s ease}
+.xhs-input,.xhs-select{min-height:34px}
+.xhs-input:hover:not(:disabled),.xhs-textarea:hover:not(:disabled),.xhs-select:hover:not(:disabled){border-color:#cbd2dc}
+.xhs-input:focus,.xhs-textarea:focus,.xhs-select:focus{outline:none;border-color:#ff5c72;box-shadow:0 0 0 3px rgba(255,36,66,.12)}
+.xhs-textarea{min-height:120px;line-height:1.65;padding:10px 12px;resize:vertical}
+.xhs-textarea.is-tall{min-height:280px}
+.xhs-field{margin:10px 0;display:block}
+.xhs-label{color:var(--fn-text-secondary,#5b6370);font-size:12px;font-weight:500}
+.xhs-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;align-items:center}
+.xhs-pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 9px;background:var(--fn-bg-secondary,#f5f6f8);color:var(--fn-text-secondary,#5b6370);font-size:11.5px;font-weight:500;line-height:1.4;white-space:nowrap}
+.xhs-pill.ok{background:#eaf7ee;color:#12803e}.xhs-pill.warn{background:#fff6e5;color:#a86408}.xhs-pill.bad{background:#ffecef;color:#d81b3c}
 .xhs-danger{color:#ff2442}
-.xhs-empty{color:var(--fn-text-secondary,#6b7280);text-align:center;padding:28px 10px}
+.xhs-empty{color:var(--fn-text-secondary,#6b7280);text-align:center;padding:32px 16px;line-height:1.6}
 .xhs-preview{width:92px;height:92px;object-fit:cover;border-radius:6px;border:1px solid var(--border,#e5e7eb);margin:4px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:11px}
-.xhs-stack{display:flex;flex-direction:column;gap:12px}
+.xhs-stack{display:flex;flex-direction:column;gap:12px;min-width:0}
 .xhs-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 .xhs-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
 .xhs-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 12px}
-.xhs-check{display:flex;align-items:flex-start;gap:6px;margin:9px 0}
-.xhs-tbl{width:100%;border-collapse:collapse}.xhs-tbl th,.xhs-tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border,#e5e7eb);font-size:12px}.xhs-tbl th{color:var(--fn-text-secondary,#6b7280);font-weight:500}
-.xhs-btn{display:inline-flex;align-items:center;gap:5px}.xhs-tab{display:inline-flex;align-items:center;gap:5px}.xhs-h{display:flex;align-items:center;gap:7px}.xhs-hic{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;background:#fff0f2;color:#ff2442;flex:none}.xhs-tip{display:inline-flex;color:var(--fn-text-tertiary,#9aa1ad);cursor:help}.xhs-dot{width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;align-self:center;flex:none}.xhs-group.is-active{background:#182230;border-color:#182230;color:#fff}.xhs-btn.is-active{background:#182230;border-color:#182230;color:#fff}.xhs-steps{display:grid;gap:10px 8px;margin:4px 0 10px}.xhs-step{display:flex;gap:7px;align-items:flex-start;min-width:0}.xhs-step-n{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}.xhs-bar{height:6px;border-radius:3px;background:var(--fn-bg-secondary,#f1f1f1);overflow:hidden;margin-top:5px}.xhs-bar>span{display:block;height:100%;background:#ff2442;border-radius:3px}.xhs-bar.ent>span{background:#5b4fc7}.xhs-lane{position:relative;height:26px;border-radius:6px;background:var(--fn-bg-secondary,#f7f8fa);margin:2px 0 8px;overflow:hidden}.xhs-blk{position:absolute;top:3px;bottom:3px;border-radius:4px;font-size:10px;line-height:20px;padding:0 5px;white-space:nowrap;overflow:hidden;box-sizing:border-box}.xhs-now{position:absolute;top:0;bottom:0;width:2px;background:#182230}.xhs-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--fn-text-secondary,#6b7280)}.xhs-tdot{width:5px;height:5px;border-radius:50%;background:#2f5bd7;display:inline-block;margin-left:2px;vertical-align:super;flex:none}.xhs-btn.danger{border-color:#ffc2cb}
+.xhs-check{display:inline-flex;align-items:center;gap:7px;margin:8px 0;cursor:pointer}
+.xhs-check input{width:15px;height:15px;margin:0;accent-color:#ff2442;cursor:pointer;flex:none}
+.xhs-tbl-wrap{border:1px solid var(--border,#e5e7eb);border-radius:10px;overflow-x:auto;background:var(--fn-bg-elevated,#fff)}
+.xhs-tbl{width:100%;border-collapse:collapse}.xhs-tbl th{text-align:left;padding:9px 12px;background:var(--fn-bg-secondary,#f8f9fb);color:var(--fn-text-secondary,#6b7280);font-size:12px;font-weight:500;white-space:nowrap;border-bottom:1px solid var(--border,#e5e7eb);vertical-align:middle}.xhs-tbl td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border-subtle,#f0f1f4);font-size:12.5px;line-height:1.45;vertical-align:middle}.xhs-tbl tbody tr:last-child td{border-bottom:0}.xhs-tbl tbody tr:hover td{background:var(--fn-bg-hover,#fafafa)}.xhs-tbl tbody tr.is-selected td{background:#fff6f7}
+.xhs-btn{display:inline-flex;align-items:center;gap:5px}.xhs-tab{display:inline-flex;align-items:center;gap:5px}.xhs-h{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;letter-spacing:-0.01em}.xhs-hic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:#fff0f2;color:#ff2442;flex:none}.xhs-tip{display:inline-flex;color:var(--fn-text-tertiary,#9aa1ad);cursor:help}.xhs-dot{width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:2px;align-self:center;flex:none}.xhs-btn.is-active{background:#182230;border-color:#182230;color:#fff}.xhs-steps{display:grid;gap:10px 12px;margin:4px 0 10px}.xhs-steps-5{grid-template-columns:repeat(5,minmax(0,1fr))}.xhs-steps-7{grid-template-columns:repeat(7,minmax(0,1fr))}.xhs-step{display:flex;gap:8px;align-items:flex-start;min-width:0;padding:8px 10px;border-radius:9px;background:var(--fn-bg-secondary,#f8f9fb);border:1px solid var(--border-subtle,#eef0f4)}.xhs-step-n{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}.xhs-bar{height:7px;border-radius:999px;background:var(--fn-bg-secondary,#eef0f4);overflow:hidden;margin-top:6px}.xhs-bar>span{display:block;height:100%;background:#ff2442;border-radius:999px;transition:width .25s ease}.xhs-bar.ent>span{background:#5b4fc7}.xhs-lane{position:relative;height:30px;border-radius:8px;border:1px solid var(--border-subtle,#eceef3);background:linear-gradient(90deg,rgba(15,23,42,.04) 1px,transparent 1px) 0 0/20% 100%, var(--fn-bg-secondary,#f7f8fa);margin:4px 0 10px;overflow:hidden}.xhs-blk{position:absolute;top:4px;bottom:4px;border-radius:5px;font-size:10.5px;font-weight:500;line-height:20px;padding:0 6px;white-space:nowrap;overflow:hidden;box-sizing:border-box;cursor:default}.xhs-now{position:absolute;top:0;bottom:0;width:2px;background:#ff2442;z-index:2}.xhs-now::before{content:"";position:absolute;top:-2px;left:-2px;width:6px;height:6px;border-radius:50%;background:#ff2442}.xhs-axis{display:flex;justify-content:space-between;font-size:10.5px;color:var(--fn-text-secondary,#6b7280);font-variant-numeric:tabular-nums}.xhs-tdot{width:5px;height:5px;border-radius:50%;background:#2f5bd7;display:inline-block;margin-left:2px;vertical-align:super;flex:none}
   .xhs-tab.active{color:#ff2442;border-bottom-color:#ff2442;font-weight:700}
-  .xhs-group.active{background:#182230;border-color:#182230;color:#fff}
   .xhs-thumb .xhs-x{position:absolute;right:2px;top:2px;border:0;border-radius:50%;width:18px;height:18px;line-height:16px;padding:0;background:rgba(0,0,0,.55);color:#fff;cursor:pointer}
   .xhs-pill.nat-marketing,.xhs-chip.nat-marketing{background:#ffe3e7;color:#d81b3c}
   .xhs-pill.nat-life,.xhs-chip.nat-life{background:#eaf7ee;color:#149447}
   .xhs-pill.nat-knowledge,.xhs-chip.nat-knowledge{background:#eef4ff;color:#2f5bd7}
 
-  .xhs-groups { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
-  .xhs-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; row-gap:8px; margin-bottom:20px; }
+  .xhs-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+  .xhs-report-stats { grid-template-columns:repeat(7,minmax(0,1fr)); }
+  .xhs-stat { display:flex; flex-direction:column; gap:2px; padding:14px 16px; }
+  .xhs-stat.is-clickable { width:100%; text-align:left; font:inherit; cursor:pointer; transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+  .xhs-stat.is-clickable:hover { border-color:#d4d9e2; box-shadow:0 4px 12px rgba(15,23,42,.06); transform:translateY(-1px); }
+  .xhs-stat.is-clickable:hover .xhs-stat-go { transform:translateX(2px); color:#ff2442; }
+  .xhs-stat.is-clickable:focus-visible { outline:2px solid rgba(255,36,66,.45); outline-offset:1px; }
+  .xhs-stat-sub { display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%; }
+  .xhs-stat-go { color:var(--fn-text-tertiary,#9aa1ad); font-size:11px; margin-left:auto; transition:transform .15s ease, color .15s ease; flex:none; }
+  .xhs-stat-top { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--fn-text-secondary,#5b6370); font-size:12.5px; font-weight:500; }
+  .xhs-stat-ic { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:8px; background:var(--fn-bg-secondary,#f3f4f6); color:var(--fn-text-secondary,#5b6370); flex:none; }
+  .xhs-stat-val { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-0.02em; line-height:1.2; margin:8px 0 4px; color:var(--fn-text-primary,#182230); }
+  .xhs-stat.is-ok .xhs-stat-ic { background:#eaf7ee; color:#12803e; }
+  .xhs-stat.is-ok .xhs-stat-val { color:#12803e; }
+  .xhs-stat.is-warn .xhs-stat-ic { background:#fff6e5; color:#b7791f; }
+  .xhs-stat.is-warn .xhs-stat-val { color:#a86408; }
+  .xhs-stat.is-bad .xhs-stat-ic { background:#ffecef; color:#ff2442; }
+  .xhs-stat.is-bad .xhs-stat-val { color:#d81b3c; }
+  .xhs-callout { padding:10px 12px; border-radius:10px; font-size:12.5px; line-height:1.5; background:var(--fn-bg-secondary,#f7f8fa); border:1px solid var(--border,#e6e8ee); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .xhs-callout.warn { background:#fff9eb; border-color:#f6d58e; color:#7a4b06; }
+  .xhs-callout.bad { background:#fff5f6; border-color:#ffc2cb; color:#b91c34; }
+  .xhs-prompt-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .xhs-prompt-chip { border:1px solid var(--border,#e5e7eb); background:var(--fn-bg-secondary,#f7f8fa); color:var(--fn-text-primary,#374151); padding:5px 11px; border-radius:999px; font:inherit; font-size:12px; cursor:pointer; transition:all .15s ease; }
+  .xhs-prompt-chip:hover { border-color:#ffc2cb; background:#fff5f6; color:#d81b3c; }
+  .xhs-ov-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .xhs-ov-actions-left { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .xhs-ov-compact-acts .xhs-btn { min-height:28px; height:28px; padding:0 10px; font-size:12px; }
+  .xhs-plan-quote { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:9px 12px; margin-bottom:6px; border-radius:9px; background:var(--fn-bg-secondary,#f7f8fa); border-left:3px solid #ff2442; font-size:12.5px; line-height:1.5; color:var(--fn-text-primary,#182230); }
+  .xhs-plan-quote-time { color:var(--fn-text-secondary,#8c93a0); font-size:11px; white-space:nowrap; flex:none; }
+  .xhs-empty.is-compact { padding:18px 12px; }
+  .xhs-today-pills { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
+  .xhs-mix-pills { display:inline-flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .xhs-queue-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:6px 14px; border-radius:12px; background:var(--fn-bg-elevated,#fff); border:1px solid var(--border,#e6e8ee); box-shadow:0 1px 2px rgba(15,23,42,.03); }
+  .xhs-queue-bar .xhs-tabs { margin-bottom:0; border-bottom:0; }
+  .xhs-queue-legend { display:inline-flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--fn-text-secondary,#6b7280); }
+  .xhs-legend-item { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+  .xhs-legend-swatch { width:10px; height:10px; border-radius:3px; flex:none; display:inline-block; }
+  .xhs-legend-swatch.publish { background:#ffe3e7; border:1px solid #f4a3b0; }
+  .xhs-legend-swatch.nurture { background:#eef4ff; border:1px solid #b8cffc; }
+  .xhs-legend-swatch.reply { background:#eaf7ee; border:1px solid #a8dfb9; }
+  .xhs-legend-swatch.paused { background:repeating-linear-gradient(45deg,#e2e5ea,#e2e5ea 3px,#f7f8fa 3px,#f7f8fa 6px); border:1px solid #cfd5df; }
+  .xhs-blk.is-running { box-shadow:inset 0 0 0 1.5px #149447; z-index:1; }
+  .xhs-lane .xhs-blk { height:20px; padding:0 2px; text-align:center; text-overflow:ellipsis; z-index:1; }
+  .xhs-lane .xhs-now { z-index:0; }
+  .xhs-blk.is-attention { box-shadow:inset 0 0 0 1.5px #ff2442; z-index:1; }
+  .xhs-card-warn { border-color:#f3d28f; box-shadow:inset 3px 0 0 #d98218, 0 1px 2px rgba(15,23,42,.03); }
+  .xhs-queue-card-right { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .xhs-app fieldset { border:1px solid var(--border,#e6e8ee); border-radius:10px; padding:12px 14px; margin:12px 0 0; background:var(--fn-bg-secondary,#fafbfc); min-width:0; }
+  .xhs-app fieldset legend { font-size:12.5px; font-weight:600; color:var(--fn-text-primary,#182230); padding:0 6px; }
+  .xhs-subcard { background:var(--fn-bg-secondary,#fafbfc); border:1px solid var(--border,#e6e8ee); border-radius:10px; padding:12px 14px; margin-top:10px; min-width:0; box-sizing:border-box; }
+  .xhs-subcard > h3, .xhs-subcard > h4 { margin:0 0 8px; font-size:13.5px; font-weight:600; }
+  .xhs-split-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .xhs-stack-sm { display:flex; flex-direction:column; gap:6px; }
+  .xhs-section-divider { height:1px; background:var(--border-subtle,#eef0f4); margin:14px 0 10px; }
+  .xhs-mini-bar { display:inline-flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums; }
+  .xhs-mini-track { width:52px; height:6px; border-radius:999px; background:var(--fn-bg-secondary,#eef0f4); overflow:hidden; flex:none; }
+  .xhs-mini-track > span { display:block; height:100%; border-radius:999px; background:#149447; }
+  .xhs-mini-track.warn > span { background:#d98218; }
+  .xhs-mini-track.bad > span { background:#ff2442; }
+  .xhs-row-acts { display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
+  .xhs-matrix-btn { min-height:28px; padding:3px 8px; font-size:12px; font-variant-numeric:tabular-nums; }
+  .xhs-matrix-btn.is-active { background:#fff0f2; border-color:#ff2442; color:#d81b3c; }
+  .xhs-legend-dots { display:inline-flex; align-items:center; gap:10px; font-size:11.5px; color:var(--fn-text-secondary,#6b7280); }
+  .xhs-legend-dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:4px; }
+  .xhs-grid-3 > .xhs-card { transition:border-color .15s ease, box-shadow .15s ease; }
+  .xhs-grid-3 > .xhs-card:hover { border-color:#d4d9e2; box-shadow:0 3px 10px rgba(15,23,42,.05); }
+  .xhs-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .xhs-toolbar .xhs-select, .xhs-toolbar .xhs-input { margin-top:0; }
+  .xhs-check-grid { display:flex; flex-wrap:wrap; gap:6px 14px; padding:10px 12px; border-radius:9px; background:var(--fn-bg-secondary,#f8f9fb); border:1px solid var(--border-subtle,#eef0f4); margin-top:10px; }
+  .xhs-check-grid .xhs-check { margin:2px 0; }
+  .xhs-card-meta-strip { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding-top:10px; margin-top:10px; border-top:1px solid var(--border-subtle,#f0f1f4); }
+  .xhs-tpl-card { display:flex; flex-direction:column; gap:6px; transition:border-color .15s ease, box-shadow .15s ease; }
+  .xhs-tpl-card:hover { border-color:#d4d9e2; box-shadow:0 4px 12px rgba(15,23,42,.06); }
+  .xhs-tpl-card .xhs-actions { margin-top:auto; padding-top:10px; }
+  .xhs-dropzone { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; border:1.5px dashed var(--border,#d6dae3); border-radius:10px; padding:26px 16px; color:var(--fn-text-secondary,#6b7280); text-align:center; cursor:pointer; background:var(--fn-bg-secondary,#fafbfc); transition:border-color .15s ease, background-color .15s ease, color .15s ease; }
+  .xhs-dropzone:hover, .xhs-dropzone.is-over { border-color:#ff2442; background:#fff5f6; color:#d81b3c; }
+  .xhs-hero-license { background:linear-gradient(135deg, transparent, rgba(255,36,66,.055)), var(--fn-bg-elevated,#fff); }
+  .xhs-file-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .xhs-groups { display:inline-flex; gap:3px; flex-wrap:wrap; padding:4px; border-radius:11px; background:var(--fn-bg-secondary,#f2f4f7); border:1px solid var(--border-subtle,#eaedf2); margin-bottom:10px; max-width:100%; box-sizing:border-box; }
+  .xhs-group { border-color:transparent; background:transparent; color:var(--fn-text-secondary,#5b6370); min-height:30px; padding:5px 12px; border-radius:8px; font-weight:500; box-shadow:none; }
+  .xhs-group:hover:not(.active):not(.is-active) { background:rgba(255,255,255,.65); border-color:transparent; color:var(--fn-text-primary,#182230); }
+  .xhs-group.active, .xhs-group.is-active { background:var(--fn-bg-elevated,#fff); border-color:rgba(15,23,42,.06); color:#ff2442; font-weight:600; box-shadow:0 1px 3px rgba(15,23,42,.08); }
+  .xhs-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; row-gap:8px; margin-bottom:16px; }
   .xhs-head-id { display:flex; align-items:center; gap:12px; min-width:0; }
   .xhs-title { margin:0; font-size:22px; font-weight:700; line-height:1.25; letter-spacing:-0.01em; color:var(--text-heading,${C.ink}); }
   .xhs-sub { margin:0; font-size:13px; color:${C.muted}; }
   .xhs-head-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .xhs-head-select { width:200px; margin-top:0; height:32px; padding:0 8px; }
-  .xhs-hbtn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:32px; padding:0 14px; border-radius:8px; border:1px solid ${C.line}; background:${C.surface}; color:${C.ink}; font:500 12px/1 inherit; font-family:inherit; cursor:pointer; white-space:nowrap; }
-  .xhs-hbtn:hover { border-color:var(--border-hover, ${C.line}); }
+  .xhs-head-select { width:200px; margin-top:0; height:32px; min-height:32px; padding:0 8px; }
+  .xhs-hbtn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:32px; padding:0 14px; border-radius:8px; border:1px solid ${C.line}; background:${C.surface}; color:${C.ink}; font:500 12px/1 inherit; font-family:inherit; cursor:pointer; white-space:nowrap; transition:background-color .15s ease, border-color .15s ease; }
+  .xhs-hbtn:hover:not(:disabled) { background:var(--fn-bg-secondary,#f7f8fa); border-color:#cbd2dc; }
   .xhs-hbtn:disabled { opacity:.45; cursor:not-allowed; }
-  .xhs-badge { display:inline-flex; align-items:center; gap:4px; height:20px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:500; white-space:nowrap; background:var(--surface-2,#f7f8fa); color:${C.muted}; }
+  .xhs-badge { display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 9px; border-radius:999px; font-size:11.5px; font-weight:500; white-space:nowrap; background:var(--surface-2,#f7f8fa); color:${C.muted}; }
   .xhs-badge.ok { background:var(--success-subtle,#eaf7ee); color:var(--success,${C.green}); }
   .xhs-two { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px; align-items:start; }
   .xhs-even { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; }
-  .xhs-tbl .xhs-btn { white-space:nowrap; }
-  .xhs-tbl td { vertical-align:top; }
-  .xhs-app textarea { font:inherit; }
+  .xhs-tbl .xhs-select, .xhs-tbl .xhs-input { margin-top:0; height:30px; min-height:30px; padding:0 8px; font-size:12px; border-radius:6px; }
+  .xhs-tbl .xhs-btn { height:28px; min-height:28px; padding:0 10px; font-size:12px; white-space:nowrap; }
+  .xhs-tbl input[type="checkbox"] { width:15px; height:15px; margin:0; display:block; accent-color:#ff2442; cursor:pointer; }
+  .xhs-tbl-title { border:0; background:none; padding:0; color:var(--fn-text-primary,#182230); font:inherit; font-weight:600; cursor:pointer; text-align:left; }
+  .xhs-tbl-title:hover { color:#ff2442; text-decoration:underline; }
+  .xhs-app textarea { font-family:inherit; }
   .xhs-link { border:0; background:none; padding:0; color:#2f5bd7; cursor:pointer; font:inherit; text-align:left; }
   .xhs-link:hover { text-decoration:underline; }
-  .xhs-level { border:1px solid ${C.line}; border-radius:10px; padding:12px; cursor:pointer; background:${C.surface}; display:block; }
-  .xhs-level.is-active { border-color:${C.red}; }
-  .xhs-level.is-off { opacity:.5; cursor:not-allowed; }
-  .xhs-chip { display:block; border-radius:6px; padding:4px 6px; margin-bottom:4px; font-size:11px; background:${C.soft}; cursor:grab; }
-  .xhs-cell.is-over { background:#fff0f2; }
+  .xhs-level { border:1px solid ${C.line}; border-radius:10px; padding:14px; cursor:pointer; background:${C.surface}; display:block; transition:border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
+  .xhs-level:hover:not(.is-off) { border-color:#cbd2dc; }
+  .xhs-level.is-active { border-color:${C.red}; background:rgba(255,36,66,.05); box-shadow:0 0 0 1px rgba(255,36,66,.18); }
+  .xhs-level.is-off { opacity:.55; cursor:not-allowed; }
+  .xhs-chip { display:block; border-radius:6px; padding:4px 7px; margin-bottom:4px; font-size:11px; background:${C.soft}; cursor:grab; border:1px solid transparent; transition:box-shadow .14s ease, border-color .14s ease; }
+  .xhs-chip:hover { border-color:rgba(15,23,42,.1); box-shadow:0 2px 6px rgba(15,23,42,.08); }
+  .xhs-cal-cell { min-height:40px; min-width:92px; padding:4px; border-radius:7px; transition:background-color .12s ease, outline-color .12s ease; }
+  .xhs-cal-cell.is-today { background:rgba(255,36,66,.035); }
+  .xhs-cell.is-over { background:#fff0f2; outline:1.5px dashed #ff2442; border-radius:7px; }
+  .xhs-cal-today { display:inline-flex; align-items:center; padding:1px 6px; margin-left:4px; border-radius:999px; background:#fff0f2; color:#ff2442; font-size:10px; font-weight:600; }
   .xhs-thumb { position:relative; display:inline-block; margin:4px; border-radius:6px; cursor:pointer; outline:2px solid transparent; }
   .xhs-thumb.is-active { outline-color:${C.red}; }
   .xhs-thumb .xhs-preview { margin:0; display:block; }
   .xhs-thumb .xhs-mark { position:absolute; left:3px; bottom:3px; font-size:10px; background:rgba(0,0,0,.55); color:#fff; border-radius:4px; padding:0 4px; }
-  .xhs-ov { position:fixed; inset:0; background:rgba(15,23,42,.38); display:flex; align-items:center; justify-content:center; z-index:60; }
-  .xhs-dlg { background:${C.surface}; border-radius:12px; width:min(520px,92vw); max-height:86vh; overflow:auto; padding:18px; box-shadow:0 18px 50px rgba(0,0,0,.2); }
-  .xhs-dlg h2 { margin:0 0 4px; font-size:16px; }
-  .xhs-toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#182230; color:#fff; border-radius:8px; padding:8px 14px; z-index:70; font-size:13px; }
+  .xhs-ov { position:fixed; inset:0; background:rgba(15,23,42,.42); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px; }
+  .xhs-dlg { background:${C.surface}; border-radius:14px; width:min(540px,92vw); max-height:86vh; overflow:auto; padding:20px; box-shadow:0 24px 64px rgba(15,23,42,.24); animation:xhsDlgIn .16s ease-out; }
+  .xhs-dlg-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding-bottom:12px; border-bottom:1px solid var(--border-subtle,#f0f1f4); }
+  .xhs-dlg h2 { margin:0 0 4px; font-size:16px; font-weight:600; }
+  .xhs-dlg-x { border:0; background:transparent; color:var(--fn-text-secondary,#6b7280); width:28px; height:28px; border-radius:7px; cursor:pointer; font-size:18px; line-height:1; display:inline-flex; align-items:center; justify-content:center; flex:none; transition:background-color .14s ease, color .14s ease; }
+  .xhs-dlg-x:hover { background:var(--fn-bg-secondary,#f3f4f6); color:var(--fn-text-primary,#182230); }
+  .xhs-dlg-foot { padding-top:12px; margin-top:4px; border-top:1px solid var(--border-subtle,#f0f1f4); justify-content:flex-end; }
+  @keyframes xhsDlgIn { from { opacity:0; transform:translateY(6px) scale(.985); } to { opacity:1; transform:none; } }
+  @keyframes xhsToastIn { from { opacity:0; transform:translate(-50%, 8px); } to { opacity:1; transform:translate(-50%, 0); } }
+  .xhs-toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#182230; color:#fff; border-radius:10px; padding:9px 16px; z-index:70; font-size:13px; box-shadow:0 10px 28px rgba(15,23,42,.22); animation:xhsToastIn .18s ease-out; }
   .xhs-banner { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .xhs-banner.paused { background:#fff0f2; }
   .xhs-pill.src-ai { background:#eef4ff; color:#2f5bd7; } .xhs-pill.src-instruction { background:#fff4e5; color:${C.amber}; } .xhs-pill.src-material { background:#eaf7ee; color:${C.green}; }
   .xhs-blk.publish { background:#ffe3e7; color:#d81b3c; } .xhs-blk.nurture, .xhs-blk.browse { background:#eef4ff; color:#2f5bd7; } .xhs-blk.reply, .xhs-blk.inbox { background:#eaf7ee; color:${C.green}; } .xhs-blk.paused { background:repeating-linear-gradient(45deg,#ececec,#ececec 5px,#f7f7f7 5px,#f7f7f7 10px); color:${C.muted}; }
   .xhs-step-n { background:${C.soft}; color:${C.muted}; } .xhs-step-n.done { background:#eaf7ee; color:${C.green}; }
-  @media (max-width:900px) { .xhs-two, .xhs-even, .xhs-2, .xhs-3, .xhs-4 { grid-template-columns:1fr; } }
+  .xhs-seg { display:inline-flex; align-items:center; gap:2px; padding:2px; border-radius:999px; background:var(--surface-2,#f3f4f6); flex:none; }
+  .xhs-seg-btn { border:0; background:transparent; color:${C.muted}; font:inherit; font-size:12px; font-weight:500; padding:5px 10px; border-radius:999px; cursor:pointer; white-space:nowrap; }
+  .xhs-seg-btn.is-active { background:#fff; color:#182230; font-weight:600; box-shadow:0 1px 2px rgba(15,23,42,.08); }
+  .xhs-phone { width:100%; max-width:320px; aspect-ratio:9 / 19.5; margin:0 auto; border-radius:38px; background:#fff; color:#222; border:6px solid #1f2329; box-shadow:0 12px 32px rgba(15,23,42,.14), 0 0 0 1px rgba(15,23,42,.08); overflow:hidden; display:flex; flex-direction:column; box-sizing:border-box; }
+  .xhs-phone-status { height:32px; padding:0 18px; display:flex; align-items:center; justify-content:space-between; font-size:11px; font-weight:600; color:#111; background:#fff; flex:none; position:relative; }
+  .xhs-phone-island { position:absolute; left:50%; top:6px; transform:translateX(-50%); width:76px; height:18px; border-radius:999px; background:#111; }
+  .xhs-phone-sysicons { display:inline-flex; align-items:center; gap:4px; color:#111; }
+  .xhs-note-nav { height:44px; padding:0 12px; display:flex; align-items:center; gap:8px; border-bottom:1px solid #f2f2f4; background:#fff; flex:none; }
+  .xhs-note-nav-ic { display:inline-flex; align-items:center; justify-content:center; color:#333; flex:none; }
+  .xhs-note-avatar { width:28px; height:28px; border-radius:50%; overflow:hidden; flex:none; display:inline-flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#ff5c72,#ff2442); color:#fff; font-size:12px; font-weight:700; line-height:1; }
+  .xhs-note-avatar.is-mini { width:16px; height:16px; font-size:9px; }
+  .xhs-note-avatar img { width:100%; height:100%; object-fit:cover; display:block; }
+  .xhs-note-avatar span { font-size:0; }
+  .xhs-note-author { flex:1; min-width:0; font-size:13px; font-weight:600; color:#222; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .xhs-note-follow { flex:none; padding:3px 12px; border-radius:999px; border:1px solid #ff2442; background:#fff; color:#ff2442; font-size:11px; font-weight:600; line-height:1.4; }
+  .xhs-note-scroll { flex:1; min-height:0; overflow-y:auto; background:#fff; scrollbar-width:thin; }
+  .xhs-note-media { position:relative; aspect-ratio:3 / 4; background:#f6f6f8; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .xhs-note-media img { width:100%; height:100%; object-fit:cover; display:block; }
+  .xhs-note-empty { color:#8c8c96; font-size:12px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px; }
+  .xhs-note-empty-sub { font-size:11px; color:#b0b0b8; }
+  .xhs-note-count { position:absolute; top:10px; right:10px; padding:2px 8px; border-radius:999px; background:rgba(0,0,0,.45); color:#fff; font-size:11px; font-variant-numeric:tabular-nums; line-height:1.5; }
+  .xhs-note-ai-badge { position:absolute; left:10px; bottom:10px; padding:2px 7px; border-radius:4px; background:rgba(0,0,0,.48); color:#fff; font-size:10px; line-height:1.5; }
+  .xhs-note-arrow { position:absolute; top:50%; transform:translateY(-50%); width:26px; height:26px; border-radius:50%; border:0; background:rgba(0,0,0,.36); color:#fff; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+  .xhs-note-arrow:hover { background:rgba(0,0,0,.52); }
+  .xhs-note-arrow.is-prev { left:8px; }
+  .xhs-note-arrow.is-next { right:8px; }
+  .xhs-note-dots { display:flex; align-items:center; justify-content:center; gap:5px; padding:8px 0 4px; background:#fff; }
+  .xhs-note-dot { width:5px; height:5px; border-radius:50%; border:0; padding:0; background:#d9d9de; cursor:pointer; transition:all .15s ease; }
+  .xhs-note-dot.is-active { width:6px; height:6px; background:#ff2442; }
+  .xhs-note-body { padding:10px 14px 12px; }
+  .xhs-note-title { margin:0 0 7px; font-size:15.5px; font-weight:600; line-height:1.42; color:#1f1f1f; word-break:break-word; }
+  .xhs-note-title.is-placeholder { color:#b0b0b8; font-weight:500; }
+  .xhs-note-text { font-size:13.5px; line-height:1.68; color:#333; white-space:pre-wrap; word-break:break-word; }
+  .xhs-note-text.is-placeholder { color:#b0b0b8; }
+  .xhs-note-tags { margin-top:6px; display:flex; flex-wrap:wrap; gap:2px 6px; color:#13386c; font-size:13.5px; line-height:1.55; }
+  .xhs-note-notice { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+  .xhs-note-notice-pill { font-size:11px; color:#73737a; background:#f6f6f8; border-radius:6px; padding:3px 8px; display:inline-flex; align-items:center; gap:4px; }
+  .xhs-note-meta { margin-top:10px; font-size:11px; color:#999; display:flex; align-items:center; gap:6px; }
+  .xhs-note-comments { padding:12px 14px 14px; border-top:1px solid #f2f2f4; }
+  .xhs-note-comments-h { font-size:12px; color:#666; font-weight:500; margin-bottom:10px; }
+  .xhs-note-comment-bar { display:flex; align-items:center; gap:8px; }
+  .xhs-note-comment-avatar { width:24px; height:24px; border-radius:50%; background:#f0f0f3; color:#b0b0b8; display:inline-flex; align-items:center; justify-content:center; flex:none; font-size:11px; }
+  .xhs-note-comment-pill { flex:1; background:#f5f5f7; color:#9a9aa2; border-radius:999px; padding:6px 12px; font-size:12px; }
+  .xhs-note-foot { height:46px; padding:0 12px; border-top:1px solid #f0f0f2; background:#fff; display:flex; align-items:center; gap:10px; flex:none; }
+  .xhs-note-say { flex:1; min-width:0; height:30px; border-radius:999px; background:#f5f5f7; color:#999; font-size:12px; padding:0 12px; display:flex; align-items:center; gap:6px; white-space:nowrap; overflow:hidden; }
+  .xhs-note-act { display:inline-flex; align-items:center; gap:3px; font-size:12px; color:#333; border:0; background:none; padding:2px 3px; cursor:pointer; flex:none; font-family:inherit; }
+  .xhs-note-act.is-liked { color:#ff2442; }
+  .xhs-note-act.is-starred { color:#f5a623; }
+  .xhs-feed-top { height:40px; padding:0 12px; display:flex; align-items:center; justify-content:space-between; background:#fff; border-bottom:1px solid #f2f2f4; font-size:13px; color:#8c8c96; flex:none; }
+  .xhs-feed-tabs { display:inline-flex; align-items:center; gap:16px; }
+  .xhs-feed-tab { position:relative; padding:8px 0; font-size:13.5px; color:#8c8c96; }
+  .xhs-feed-tab.is-active { color:#1f1f1f; font-weight:600; }
+  .xhs-feed-tab.is-active::after { content:""; position:absolute; left:50%; bottom:2px; transform:translateX(-50%); width:18px; height:2px; border-radius:999px; background:#ff2442; }
+  .xhs-feed-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:6px; background:#f6f6f8; flex:1; min-height:0; overflow-y:auto; align-content:start; scrollbar-width:thin; }
+  .xhs-feed-col { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .xhs-feed-card { background:#fff; border-radius:8px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+  .xhs-feed-cover { position:relative; aspect-ratio:3 / 4; background:#f2f2f5; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .xhs-feed-cover img { width:100%; height:100%; object-fit:cover; display:block; }
+  .xhs-feed-multi { position:absolute; top:6px; right:6px; width:18px; height:18px; border-radius:50%; background:rgba(0,0,0,.45); color:#fff; display:inline-flex; align-items:center; justify-content:center; }
+  .xhs-feed-title { padding:7px 8px 4px; font-size:12.5px; font-weight:500; line-height:1.38; color:#1f1f1f; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word; }
+  .xhs-feed-title.is-placeholder { color:#b0b0b8; }
+  .xhs-feed-foot { padding:2px 8px 8px; display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:10.5px; color:#7a7a82; }
+  .xhs-feed-author { display:inline-flex; align-items:center; gap:4px; min-width:0; flex:1; }
+  .xhs-feed-author-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .xhs-feed-like { display:inline-flex; align-items:center; gap:2px; flex:none; }
+  .xhs-feed-ghost { background:#fff; border-radius:8px; overflow:hidden; opacity:.72; }
+  .xhs-feed-ghost-img { background:#ebebf0; }
+  .xhs-feed-ghost-body { padding:8px; display:flex; flex-direction:column; gap:6px; }
+  .xhs-feed-ghost-line { height:8px; border-radius:4px; background:#ebebf0; }
+  .xhs-feed-tabbar { height:44px; border-top:1px solid #f0f0f2; background:#fff; display:flex; align-items:center; justify-content:space-around; font-size:12px; color:#8c8c96; flex:none; }
+  .xhs-feed-tabitem.is-active { color:#1f1f1f; font-weight:600; }
+  .xhs-feed-plus { width:34px; height:24px; border-radius:7px; background:#ff2442; color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:16px; font-weight:600; line-height:1; }
+  .xhs-phone-home { height:16px; background:#fff; display:flex; align-items:center; justify-content:center; flex:none; }
+  .xhs-phone-home span { width:96px; height:4px; border-radius:999px; background:rgba(0,0,0,.16); display:block; }
+  .xhs-filterbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; border-bottom:1px solid var(--border,#e5e7eb); margin-bottom:12px; }
+  .xhs-filterbar .xhs-tabs { margin-bottom:-1px; border-bottom:0; flex:1; min-width:0; }
+  .xhs-tab-cnt { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:var(--fn-bg-secondary,#f3f4f6); color:var(--fn-text-secondary,#6b7280); font-size:11px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .xhs-tab.is-active .xhs-tab-cnt { background:#fff0f2; color:#ff2442; font-weight:600; }
+  .xhs-filter-chip { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; margin-bottom:6px; border-radius:999px; border:1px solid var(--border,#e5e7eb); background:var(--fn-bg-elevated,#fff); color:var(--fn-text-secondary,#54524e); font-size:12px; cursor:pointer; user-select:none; white-space:nowrap; flex:none; }
+  .xhs-filter-chip.is-active { border-color:#ffc2cb; background:#fff5f6; color:#d81b3c; font-weight:500; }
+  .xhs-filter-chip input { margin:0; width:13px; height:13px; accent-color:#ff2442; cursor:pointer; }
+  .xhs-bulkbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 12px; margin-bottom:10px; border-radius:10px; background:#fff7f8; border:1px solid #ffd5dc; }
+  .xhs-bulk-count { font-size:12.5px; font-weight:600; color:#d81b3c; white-space:nowrap; }
+  .xhs-bulk-clear { border:0; background:none; padding:0 4px; color:var(--fn-text-secondary,#6b7280); font-size:12px; cursor:pointer; font-family:inherit; }
+  .xhs-bulk-clear:hover { color:#182230; text-decoration:underline; }
+  .xhs-bulk-sep { width:1px; height:18px; background:#f3c4cc; flex:none; }
+  .xhs-bulkbar .xhs-btn { height:30px; padding:0 10px; font-size:12px; }
+  .xhs-bulkbar .xhs-input, .xhs-bulkbar .xhs-select { margin-top:0; height:30px; padding:0 8px; font-size:12px; border-radius:7px; }
+  .xhs-inline-pair { display:inline-flex; align-items:center; gap:4px; max-width:100%; flex-wrap:wrap; }
+  .xhs-card-head > *, .xhs-head-actions, .xhs-queue-bar .xhs-tabs { max-width:100%; }
+  .xhs-app > .xhs-tabs { flex-wrap:wrap; row-gap:0; }
+  html[data-theme="dark"] .xhs-app { color-scheme:dark; }
+  html[data-theme="dark"] .xhs-app :is(.xhs-tab.active,.xhs-tab.is-active,.xhs-group.active,.xhs-stat.is-bad .xhs-stat-val,.xhs-bulk-count,.xhs-btn.danger) { color:#ff8194; }
+  html[data-theme="dark"] .xhs-stat.is-ok .xhs-stat-val { color:#61dc9b; }
+  html[data-theme="dark"] .xhs-stat.is-warn .xhs-stat-val { color:#ffc46c; }
+  html[data-theme="dark"] .xhs-tbl tbody tr.is-selected td,
+  html[data-theme="dark"] .xhs-app :is(.xhs-bulkbar,.xhs-btn.danger:hover,.xhs-banner.paused) { background:rgba(255,93,119,.12); }
+  html[data-theme="dark"] .xhs-app .xhs-group:hover { background:var(--fn-bg-hover); }
+  html[data-theme="dark"] .xhs-callout.warn { background:#433424; color:#ffe0ab; border-color:#845c27; }
+  html[data-theme="dark"] .xhs-callout.bad { background:#472335; color:#ffd1da; border-color:#9d4058; }
+  @container xhs (min-width:861px) { .xhs-sticky-col { position:sticky; top:12px; } }
+  @container xhs (max-width:1050px) {
+    .xhs-steps-7, .xhs-report-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .xhs-steps-5 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  @container xhs (max-width:860px) {
+    .xhs-two, .xhs-even, .xhs-2, .xhs-3, .xhs-4 { grid-template-columns:minmax(0,1fr); }
+    .xhs-grid-3 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .xhs-app > .xhs-tabs .xhs-tab { padding:8px; }
+    .xhs-filterbar .xhs-tabs { flex-basis:100%; }
+  }
+  @container xhs (max-width:680px) {
+    .xhs-steps-7, .xhs-steps-5, .xhs-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .xhs-grid-3 { grid-template-columns:minmax(0,1fr); }
+    .xhs-card { padding:14px; }
+    .xhs-stat { padding:10px 12px; }
+    .xhs-stat-val { font-size:21px; margin:4px 0; }
+    .xhs-head-select { flex:1 1 100px; min-width:0; }
+    .xhs-hbtn { padding:0 10px; }
+    .xhs-queue-bar, .xhs-filterbar { gap:6px; }
+    .xhs-tabs { flex-wrap:wrap; row-gap:0; }
+    .xhs-tab { padding:8px; }
+    .xhs-bulk-sep { display:none; }
+    .xhs-ov-compact-acts .xhs-btn { height:auto; padding:4px 8px; white-space:normal; }
+  }
+  @container xhs (max-width:400px) {
+    .xhs-groups { display:flex; gap:1px; }
+    .xhs-group { flex:auto; justify-content:center; font-size:12px; padding:4px; }
+    .xhs-stat-ic { display:none; }
+    .xhs-app > .xhs-tabs .xhs-tab, .xhs-tab { font-size:12px; padding:8px 6px; }
+    .xhs-app .xhs-btn { max-width:100%; white-space:normal; }
+  }
 `;
 
 // Icons taken from the design; looked up by the label they sit next to.
@@ -7987,17 +8768,13 @@ function Card({ title, icon, tip, right, children, style, className }) {
     (title || right) &&
       h(
         "div",
-        {
-          style: {
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            marginBottom: 9,
-          },
-        },
+        { className: "xhs-card-head" },
         h(
           "h3",
-          { className: "xhs-h", style: { margin: 0, flex: 1 } },
+          {
+            className: "xhs-h",
+            style: { margin: 0, flex: "1 1 auto", minWidth: 0 },
+          },
           h(
             "span",
             { className: "xhs-hic" },
@@ -8011,91 +8788,110 @@ function Card({ title, icon, tip, right, children, style, className }) {
     children,
   );
 }
-function Stat({ label, value, sub }) {
+function Stat({ label, value, sub, tone, onClick }) {
+  const icon = ic("s:" + label, 14);
+  const tag = onClick ? "button" : "div";
   return h(
-    "div",
-    { className: "xhs-card" },
+    tag,
+    {
+      ...(onClick ? { type: "button", onClick } : {}),
+      className: `xhs-card xhs-stat${tone ? " is-" + tone : ""}${
+        onClick ? " is-clickable" : ""
+      }`,
+    },
     h(
       "div",
-      {
-        className: "xhs-meta",
-        style: { display: "flex", alignItems: "center", gap: 5 },
-      },
-      ic("s:" + label, 13),
-      label,
+      { className: "xhs-stat-top" },
+      h("span", null, label),
+      icon && h("span", { className: "xhs-stat-ic" }, icon),
     ),
-    h("div", { style: { fontSize: 20, fontWeight: 700, marginTop: 4 } }, value),
-    h("div", { className: "xhs-meta" }, sub || " "),
+    h("div", { className: "xhs-stat-val" }, value),
+    h(
+      "div",
+      { className: "xhs-meta xhs-stat-sub" },
+      h("span", null, sub || " "),
+      onClick && h("span", { className: "xhs-stat-go", "aria-hidden": true }, "→"),
+    ),
   );
 }
 function Stats({ items }) {
   return h(
     "div",
-    {
-      className: "xhs-grid",
-      style: { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
-    },
+    { className: "xhs-stats" },
     items.map((s) => h(Stat, { key: s.label, ...s })),
   );
 }
-function Row({ title, sub, extra, children, lead }) {
+function Row({ title, sub, extra, children, lead, active, className }) {
   return h(
     "div",
-    { className: "xhs-row" },
+    {
+      className: `xhs-row${active ? " is-active" : ""}${
+        className ? " " + className : ""
+      }`,
+    },
     h(
       "div",
-      { style: { minWidth: 0 } },
+      { className: "xhs-row-body" },
       lead,
       lead && " ",
-      title && h("b", null, title),
+      title && h("b", { className: "xhs-row-title" }, title),
       sub && h("div", { className: "xhs-meta" }, sub),
       extra,
     ),
-    h(
-      "div",
-      {
-        style: {
-          display: "flex",
-          gap: 6,
-          alignItems: "center",
-          flexWrap: "wrap",
-          justifyContent: "flex-end",
-          flex: "none",
-        },
-      },
-      children,
-    ),
+    h("div", { className: "xhs-row-acts" }, children),
   );
 }
-function Table({ head, body, empty = "暂无数据" }) {
-  return body.length
-    ? h(
-        "table",
-        { className: "xhs-tbl" },
-        h(
-          "thead",
-          null,
+// Never submit hidden rows or restore their checks when a filter is cleared.
+function useVisibleSelection(selectableIds) {
+  const [checked, setSelected] = useState([]);
+  const eligible = new Set(selectableIds);
+  const selected = checked.filter((id) => eligible.has(id));
+  if (selected.length !== checked.length) setSelected(selected);
+  const toggle = (id, on) =>
+    setSelected((ids) => (on ? [...ids, id] : ids.filter((x) => x !== id)));
+  return { selected, setSelected, toggle };
+}
+function Table({ head, body, empty = "暂无数据", rowClass }) {
+  return h(
+    "div",
+    { className: "xhs-tbl-wrap" },
+    body.length
+      ? h(
+          "table",
+          { className: "xhs-tbl" },
           h(
-            "tr",
+            "thead",
             null,
-            head.map((cell, i) => h("th", { key: i }, cell)),
-          ),
-        ),
-        h(
-          "tbody",
-          null,
-          body.map((row, i) =>
             h(
               "tr",
-              { key: i },
-              row.map((cell, j) => h("td", { key: j }, cell)),
+              null,
+              head.map((cell, i) => h("th", { key: i }, cell)),
             ),
           ),
-        ),
-      )
-    : h("div", { className: "xhs-empty" }, empty);
+          h(
+            "tbody",
+            null,
+            body.map((row, i) =>
+              h(
+                "tr",
+                { key: i, className: rowClass ? rowClass(i) : undefined },
+                row.map((cell, j) => h("td", { key: j }, cell)),
+              ),
+            ),
+          ),
+        )
+      : h("div", { className: "xhs-empty" }, empty),
+  );
 }
-function Select({ label, value, onChange, options, disabled, style }) {
+function Select({
+  label,
+  ariaLabel,
+  value,
+  onChange,
+  options,
+  disabled,
+  style,
+}) {
   const control = h(
     "select",
     {
@@ -8103,7 +8899,7 @@ function Select({ label, value, onChange, options, disabled, style }) {
       value: value ?? "",
       disabled,
       style,
-      "aria-label": label,
+      "aria-label": ariaLabel || label || undefined,
       onChange: (e) => onChange(e.target.value),
     },
     options.map(([v, l]) => h("option", { key: v, value: v }, l)),
@@ -8188,6 +8984,30 @@ function Bar({ ratio, ent }) {
   );
 }
 function Dialog({ title, desc, onClose, footer, children }) {
+  const dialog = React.useRef(null);
+  useEffect(() => {
+    const trigger = document.activeElement;
+    dialog.current.querySelector(".xhs-dlg-x").focus();
+    return () => trigger?.focus();
+  }, []);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.key === "Escape") onClose();
+      if (e.key !== "Tab") return;
+      const controls = dialog.current.querySelectorAll(
+        'button:enabled, input:enabled:not([type="hidden"]), select:enabled, textarea:enabled, a[href]',
+      );
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return h(
     "div",
     {
@@ -8196,15 +9016,35 @@ function Dialog({ title, desc, onClose, footer, children }) {
     },
     h(
       "section",
-      { className: "xhs-dlg", role: "dialog", "aria-label": title },
-      h("h2", null, title),
-      desc && h("div", { className: "xhs-meta" }, desc),
-      h("div", { style: { margin: "12px 0" } }, children),
+      {
+        className: "xhs-dlg",
+        ref: dialog,
+        role: "dialog",
+        "aria-modal": true,
+        "aria-label": title,
+      },
       h(
         "div",
-        { className: "xhs-actions", style: { justifyContent: "flex-end" } },
-        footer,
+        { className: "xhs-dlg-head" },
+        h(
+          "div",
+          { style: { minWidth: 0, flex: 1 } },
+          h("h2", null, title),
+          desc && h("div", { className: "xhs-meta" }, desc),
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "xhs-dlg-x",
+            "aria-label": "关闭弹窗",
+            onClick: onClose,
+          },
+          "×",
+        ),
       ),
+      h("div", { style: { margin: "14px 0" } }, children),
+      h("div", { className: "xhs-actions xhs-dlg-foot" }, footer),
     ),
   );
 }
@@ -8564,8 +9404,8 @@ function PauseButton({ snapshot, host, readOnly, refresh }) {
   const eff = snapshot.data.effective_policy || {};
   const [open, setOpen] = useState(false);
   return h(
-    "span",
-    { style: { display: "inline-flex", gap: 8, alignItems: "center" } },
+    React.Fragment,
+    null,
     eff.enterprise_paused && pill("企业已暂停", "bad", true),
     h(
       "span",
@@ -8708,10 +9548,29 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
   const tasks = rows(data.content_tasks);
   const [instruction, setInstruction] = useState("");
   const manual = eff.automation_level === "manual";
-  const approvable = pending
+  const visibleDrafts = pending.slice(0, 4);
+  const approvable = visibleDrafts
     .filter((d) => d.checks && !d.checks.blocking && !d.checks.stale)
-    .slice(0, 4);
+    .map((d) => d.id);
+  const { selected, setSelected, toggle } = useVisibleSelection(approvable);
   const replyItems = rows(data.reply_items);
+  const runningNurture = nurture.filter((q) => q.status === "running").length;
+  const doneNurture = nurture.filter((q) =>
+    ["completed", "success"].includes(q.status),
+  ).length;
+  const pausedNurture = nurture.filter((q) => q.status === "paused").length;
+  const duePublish = publish.filter(
+    (q) =>
+      q.status === "awaiting_confirmation" && Date.parse(q.at) <= Date.now(),
+  ).length;
+  const pausedPublish = publish.filter((q) => q.status === "paused").length;
+  const pendingComments = rows(data.comments).filter((c) =>
+    ["draft", "pending", "candidate"].includes(c.status),
+  ).length;
+  const pendingReplies = replyItems.filter((i) => i.status === "new").length;
+  const autoReplied = replyItems.filter(
+    (i) => i.auto && i.status === "sent",
+  ).length;
   return h(
     "div",
     { className: "xhs-stack" },
@@ -8720,6 +9579,8 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
         {
           label: "待审核内容",
           value: pending.length,
+          tone: pending.length ? "warn" : "",
+          onClick: () => go("content", "plan"),
           sub: `其中 ${
             pending.filter((d) => d.source === "ai").length
           } 篇来自 AI 主动`,
@@ -8727,6 +9588,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
         {
           label: "本周已排期",
           value: scheduled.length,
+          onClick: () => go("publish", "calendar"),
           sub: `覆盖 ${
             new Set(scheduled.map((d) => d.account_id)).size
           } 个账号`,
@@ -8737,11 +9599,14 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             nurture.filter((q) => ["running", "preparing"].includes(q.status))
               .length
           } / ${rows(data.accounts).length}`,
+          onClick: () => go("home", "queue"),
           sub: "执行中 / 账号数",
         },
         {
           label: "待处理异常",
           value: alerts.length,
+          tone: alerts.length ? "bad" : "",
+          onClick: () => go("home", "alerts"),
           sub: `${
             health.filter((x) => x.state === "paused").length
           } 个已自动暂停`,
@@ -8763,12 +9628,20 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           manual &&
             h(
               "div",
-              { className: "xhs-meta" },
-              "当前为手动档，AI 不会准备内容。可在 设置 › 自动化与风控 调整。",
+              {
+                className: "xhs-callout warn",
+                style: { marginBottom: 10, justifyContent: "space-between" },
+              },
+              h("span", null, "当前为手动档，AI 不会主动准备内容。"),
+              h(
+                Button,
+                { onClick: () => go("settings", "settings") },
+                "去调整",
+              ),
             ),
           h("textarea", {
             className: "xhs-textarea",
-            style: { minHeight: 64 },
+            style: { minHeight: 96 },
             value: instruction,
             disabled: readOnly || manual,
             "aria-label": "运营要求",
@@ -8778,14 +9651,8 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           }),
           h(
             "div",
-            {
-              style: {
-                display: "flex",
-                gap: 6,
-                flexWrap: "wrap",
-                marginTop: 8,
-              },
-            },
+            { className: "xhs-prompt-row" },
+            h("span", { className: "xhs-meta" }, "试试这样说："),
             [
               "最近几个账号生活内容偏少，加一些咖啡和探店",
               "这个月小个子穿搭效果不错，继续准备下一批选题",
@@ -8795,8 +9662,8 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                 "button",
                 {
                   key: s,
-                  className: "xhs-pill",
-                  style: { border: 0, cursor: "pointer" },
+                  type: "button",
+                  className: "xhs-prompt-chip",
                   onClick: () => setInstruction(s),
                 },
                 s,
@@ -8805,7 +9672,26 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           ),
           h(
             "div",
-            { className: "xhs-actions" },
+            { className: "xhs-ov-actions" },
+            h(
+              "div",
+              { className: "xhs-ov-actions-left" },
+              h(
+                Button,
+                { onClick: () => go("content", "editor", "new") },
+                "手动创作",
+              ),
+              h(
+                Button,
+                { onClick: () => go("content", "materials") },
+                "添加素材",
+              ),
+              h(
+                Button,
+                { onClick: () => go("content", "plan") },
+                "查看内容计划",
+              ),
+            ),
             h(
               Button,
               {
@@ -8822,17 +9708,6 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
               },
               "发送给 AI",
             ),
-            h(
-              Button,
-              { onClick: () => go("content", "editor", "new") },
-              "手动创作",
-            ),
-            h(
-              Button,
-              { onClick: () => go("content", "materials") },
-              "添加素材",
-            ),
-            h(Button, { onClick: () => go("content", "plan") }, "查看内容计划"),
           ),
         ),
         h(
@@ -8840,12 +9715,25 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           {
             title: "系统已为你准备好",
             tip: "按账号人设、近期发布和素材准备的草稿。通过前会再做一次发布前检查。",
+            right: h(
+              Button,
+              { ghost: true, onClick: () => go("content", "plan") },
+              "全部内容计划",
+            ),
           },
-          pending.slice(0, 4).map((d) =>
+          visibleDrafts.map((d) =>
             h(
               Row,
               {
                 key: d.id,
+                active: selected.includes(d.id),
+                lead: h("input", {
+                  type: "checkbox",
+                  "aria-label": "选择 " + d.title,
+                  checked: selected.includes(d.id),
+                  disabled: readOnly || !approvable.includes(d.id),
+                  onChange: (e) => toggle(d.id, e.target.checked),
+                }),
                 title: d.title,
                 sub: `${accountName(
                   snapshot,
@@ -8866,10 +9754,55 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                 ),
               },
               h(
-                Button,
-                { onClick: () => go("content", "editor", d.id) },
-                "预览",
+                "span",
+                {
+                  className: "xhs-ov-compact-acts",
+                  style: { display: "inline-flex", gap: 5, flexWrap: "wrap" },
+                },
+                h(
+                  Button,
+                  { onClick: () => go("content", "editor", d.id) },
+                  "预览",
+                ),
+                h(
+                  Button,
+                  {
+                    primary: true,
+                    disabled: readOnly,
+                    onClick: async () => {
+                      await send(host, "plan.update", {
+                        action: "approve",
+                        ids: [d.id],
+                      });
+                      await refresh();
+                    },
+                  },
+                  "通过",
+                ),
+                h(
+                  Button,
+                  {
+                    disabled: readOnly,
+                    onClick: async () => {
+                      await send(host, "plan.update", {
+                        action: "return",
+                        ids: [d.id],
+                      });
+                      await refresh();
+                    },
+                  },
+                  "退回",
+                ),
               ),
+            ),
+          ),
+          !pending.length &&
+            h("div", { className: "xhs-empty" }, "没有待审核的内容"),
+          selected.length > 0 &&
+            h(
+              "div",
+              { className: "xhs-bulkbar" },
+              h("span", { className: "xhs-bulk-count" }, `已选 ${selected.length} 篇`),
               h(
                 Button,
                 {
@@ -8878,51 +9811,15 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                   onClick: async () => {
                     await send(host, "plan.update", {
                       action: "approve",
-                      ids: [d.id],
+                      ids: selected,
                     });
+                    setSelected([]);
                     await refresh();
                   },
                 },
-                "通过",
-              ),
-              h(
-                Button,
-                {
-                  disabled: readOnly,
-                  onClick: async () => {
-                    await send(host, "plan.update", {
-                      action: "return",
-                      ids: [d.id],
-                    });
-                    await refresh();
-                  },
-                },
-                "退回",
+                "批量通过所选",
               ),
             ),
-          ),
-          !pending.length &&
-            h("div", { className: "xhs-empty" }, "没有待审核的内容"),
-          h(
-            "div",
-            { className: "xhs-actions" },
-            h(
-              Button,
-              {
-                primary: true,
-                disabled: readOnly || !approvable.length,
-                onClick: async () => {
-                  await send(host, "plan.update", {
-                    action: "approve",
-                    ids: approvable.map((d) => d.id),
-                  });
-                  await refresh();
-                },
-              },
-              "批量通过所选",
-            ),
-            h(Button, { onClick: () => go("content", "plan") }, "全部内容计划"),
-          ),
         ),
       ),
       h(
@@ -8936,6 +9833,18 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           },
           plan
             ? [
+                plan.instruction &&
+                  h(
+                    "div",
+                    { key: "q", className: "xhs-plan-quote" },
+                    h("span", { style: { minWidth: 0 } }, `“${plan.instruction}”`),
+                    plan.at &&
+                      h(
+                        "span",
+                        { className: "xhs-plan-quote-time" },
+                        fmt(plan.at, zone),
+                      ),
+                  ),
                 h(
                   Row,
                   {
@@ -8990,7 +9899,11 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                     ),
                   ),
               ]
-            : h("div", { className: "xhs-empty" }, "还没有下发过指令"),
+            : h(
+                "div",
+                { className: "xhs-empty is-compact" },
+                "还没有下发过指令",
+              ),
         ),
         h(
           Card,
@@ -8999,68 +9912,91 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             Row,
             {
               title: "养号",
-              sub: `${rows(data.accounts).length} 个账号 · ${
-                nurture.filter((q) => q.status === "running").length
-              } 个执行中 · ${
-                nurture.filter((q) =>
-                  ["completed", "success"].includes(q.status),
-                ).length
-              } 个已完成 · ${
-                nurture.filter((q) => q.status === "paused").length
-              } 个已暂停`,
+              extra: h(
+                "div",
+                { className: "xhs-today-pills" },
+                pill(`${rows(data.accounts).length} 个账号`),
+                runningNurture > 0 && pill(`执行中 ${runningNurture}`, "ok", true),
+                doneNurture > 0 && pill(`已完成 ${doneNurture}`, "ok"),
+                pausedNurture > 0 && pill(`已暂停 ${pausedNurture}`, "bad", true),
+                !runningNurture &&
+                  !doneNurture &&
+                  !pausedNurture &&
+                  pill("暂无执行"),
+              ),
             },
-            h(Button, { onClick: () => go("nurture", "operations") }, "查看"),
+            h(
+              Button,
+              { ghost: true, onClick: () => go("nurture", "operations") },
+              "查看",
+            ),
           ),
           h(
             Row,
             {
               title: "发布",
-              sub: `${publish.length} 篇已排期 · ${
-                publish.filter(
-                  (q) =>
-                    q.status === "awaiting_confirmation" &&
-                    Date.parse(q.at) <= Date.now(),
-                ).length
-              } 篇到点待你确认 · ${
-                publish.filter((q) => q.status === "paused").length
-              } 篇已暂停`,
+              extra: h(
+                "div",
+                { className: "xhs-today-pills" },
+                pill(`${publish.length} 篇已排期`),
+                duePublish > 0 && pill(`到点待确认 ${duePublish}`, "warn", true),
+                pausedPublish > 0 && pill(`已暂停 ${pausedPublish}`, "bad", true),
+              ),
             },
-            h(Button, { onClick: () => go("publish", "runs") }, "查看"),
+            h(
+              Button,
+              { ghost: true, onClick: () => go("publish", "runs") },
+              "查看",
+            ),
           ),
           h(
             Row,
             {
               title: "评论审核",
-              sub: `${
-                rows(data.comments).filter((c) =>
-                  ["draft", "pending", "candidate"].includes(c.status),
-                ).length
-              } 条候选评论待审核`,
+              extra: h(
+                "div",
+                { className: "xhs-today-pills" },
+                pendingComments > 0
+                  ? pill(`${pendingComments} 条待审核`, "warn", true)
+                  : pill("暂无待审核"),
+              ),
             },
-            h(Button, { onClick: () => go("nurture", "comments") }, "查看"),
+            h(
+              Button,
+              { ghost: true, onClick: () => go("nurture", "comments") },
+              "查看",
+            ),
           ),
           h(
             Row,
             {
               title: "笔记维护",
-              sub: `${
-                replyItems.filter((i) => i.status === "new").length
-              } 条待你审核 · 已自动回复 ${
-                replyItems.filter((i) => i.auto && i.status === "sent").length
-              } 条闲聊`,
+              extra: h(
+                "div",
+                { className: "xhs-today-pills" },
+                pendingReplies > 0
+                  ? pill(`${pendingReplies} 条待审核`, "warn", true)
+                  : pill("暂无待审核"),
+                autoReplied > 0 && pill(`已自动回复 ${autoReplied}`, "ok"),
+              ),
             },
-            h(Button, { onClick: () => go("publish", "upkeep") }, "查看"),
+            h(
+              Button,
+              { ghost: true, onClick: () => go("publish", "upkeep") },
+              "查看",
+            ),
           ),
           h(
             Row,
             {
+              className: alerts.length > 0 ? "is-alert-bad" : "",
               title: "需要处理",
               sub: alerts[0]
-                ? `${
-                    alerts[0].account_id
-                      ? accountName(snapshot, alerts[0].account_id)
-                      : ""
-                  }${alerts[0].label}`
+                ? alerts[0].account_id
+                  ? `${accountName(snapshot, alerts[0].account_id)} · ${
+                      alerts[0].label
+                    }`
+                  : alerts[0].label
                 : "没有需要你处理的异常",
             },
             alerts.length > 0 &&
@@ -9075,7 +10011,10 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
     ),
     h(
       Card,
-      { title: "账号概览" },
+      {
+        title: "账号概览",
+        tip: "“内容结构”偏营销的账号，系统会在下一批建议里优先安排生活和兴趣内容。",
+      },
       h(Table, {
         head: [
           "账号",
@@ -9093,7 +10032,7 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             h(
               "button",
               {
-                className: "xhs-link",
+                className: "xhs-tbl-title",
                 onClick: () => go("build", "profile", a.id),
               },
               a.name || a.id,
@@ -9102,7 +10041,14 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             deviceName(snapshot, a.device_id),
             stageText(snapshot, a),
             mix.total ? `${mix.total} 篇` : "—",
-            mix.total ? `营销 ${mix.marketing} · 生活 ${mix.life}` : "—",
+            mix.total
+              ? h(
+                  "span",
+                  { className: "xhs-mix-pills" },
+                  pill(`营销 ${mix.marketing}`, "nat-marketing"),
+                  pill(`生活 ${mix.life}`, "nat-life"),
+                )
+              : "—",
             pill(
               hl.login === "lost"
                 ? "需重新登录"
@@ -9124,11 +10070,6 @@ function OverviewPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
         }),
         empty: "还没有账号",
       }),
-      h(
-        "div",
-        { className: "xhs-meta", style: { marginTop: 8 } },
-        "“内容结构”偏营销的账号，系统会在下一批建议里优先安排生活和兴趣内容。",
-      ),
     ),
   );
 }
@@ -9168,31 +10109,70 @@ function queueDeviceStatus(items) {
 }
 function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
   const zone = tz(snapshot);
-  const queue = rows(snapshot.data.queue);
+  const now = Date.now();
+  const queue = rows(snapshot.data.queue)
+    .filter((q) => q.device_id)
+    .map((q) =>
+      q.source === "schedule" &&
+      q.status === "awaiting_confirmation" &&
+      Date.parse(q.at) > now
+        ? { ...q, status: "planned" }
+        : q,
+    );
   const settings = snapshot.data.member_settings || {};
-  const devices = [...new Set(queue.map((q) => q.device_id).filter(Boolean))];
+  const devices = new Set(queue.map((q) => q.device_id));
   const unbound = rows(snapshot.data.accounts).filter((a) => !a.device_id);
   const [moving, setMoving] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("all");
   const hour = (iso) => {
     const [a, b] = hm(iso, zone).split(":");
     return Number(a) + Number(b) / 60;
   };
-  const pos = (v) => `${Math.max(0, Math.min(93, ((v - 8) / 15) * 100))}%`;
-  const done = queue.filter((q) => QUEUE_DONE.includes(q.status)).length;
-  const waiting = queue.filter((q) =>
-    ["queued", "waiting", "planned", "awaiting_confirmation"].includes(
+  const pos = (v) => ((v - 8) / 15) * 100;
+  const nowHour = hour(now);
+  const nowOutside = nowHour < 8 || nowHour > 23;
+  const isRunning = (q) => ["running", "preparing"].includes(q.status);
+  const isWaiting = (q) => ["queued", "waiting", "planned"].includes(q.status);
+  const needsAttention = (q) =>
+    QUEUE_ATTENTION.includes(q.status) ||
+    ["paused", "awaiting_verification", "awaiting_confirmation"].includes(
       q.status,
-    ),
+    );
+  const running = queue.filter(isRunning);
+  const waiting = queue.filter(isWaiting);
+  const attention = queue.filter(needsAttention);
+  const done = queue.filter((q) => QUEUE_DONE.includes(q.status));
+  const filtered = { all: queue, running, attention, waiting, done }[statusFilter];
+  const byDevice = new Map();
+  for (const task of filtered) {
+    if (!byDevice.has(task.device_id)) byDevice.set(task.device_id, []);
+    byDevice.get(task.device_id).push(task);
+  }
+  const urgency = (items) => {
+    if (items.some(needsAttention)) return 0;
+    if (items.some((q) => isRunning(q) || q.status === "cancelling")) return 1;
+    if (items.some((q) => isWaiting(q) || q.status === "platform_reviewing"))
+      return 2;
+    return 3;
+  };
+  const visibleDevices = [...byDevice.entries()].sort(
+    ([, a], [, b]) => urgency(a) - urgency(b),
   );
-  const paused = queue.filter(
-    (q) =>
-      q.status === "paused" ||
-      QUEUE_ATTENTION.includes(q.status) ||
-      q.status === "awaiting_verification",
-  );
-  const deviceCard = (deviceId) => {
-    const items = queue.filter((q) => q.device_id === deviceId);
+  const deviceCard = ([deviceId, items]) => {
     const state = queueDeviceStatus(items);
+    // Keep the time coordinate fixed. Overlapping tasks use separate rows.
+    const laneEnds = [];
+    let hasOutsideWindow = false;
+    const blocks = items.map((item) => {
+      const time = hour(item.at);
+      if (time < 8 || time > 23) hasOutsideWindow = true;
+      const width = 12;
+      const left = Math.max(0, Math.min(100 - width, pos(time) - width / 2));
+      let row = laneEnds.findIndex((end) => end <= left);
+      if (row === -1) row = laneEnds.length;
+      laneEnds[row] = left + width;
+      return { left: left + "%", width: width + "%", top: 4 + row * 24 };
+    });
     return h(
       Card,
       {
@@ -9201,7 +10181,12 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
           snapshot,
           items[0]?.account_id,
         )}`,
-        right: pill(state[0], state[1], true),
+        right: h(
+          "span",
+          { className: "xhs-queue-card-right" },
+          h("span", { className: "xhs-meta" }, `${items.length} 项`),
+          pill(state[0], state[1], true),
+        ),
       },
       h(
         "div",
@@ -9212,28 +10197,53 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
       ),
       h(
         "div",
-        { className: "xhs-lane" },
-        items.map((i) =>
-          h(
+        { className: "xhs-lane", style: { height: 6 + laneEnds.length * 24 } },
+        items.map((i, index) => {
+          const isRun = isRunning(i);
+          const isAttn = needsAttention(i);
+          return h(
             "span",
             {
               key: i.id,
-              className: `xhs-blk ${i.status === "paused" ? "paused" : i.kind}`,
-              style: { left: pos(hour(i.at)), width: "7%" },
+              className: `xhs-blk ${i.status === "paused" ? "paused" : i.kind}${
+                isRun ? " is-running" : ""
+              }${isAttn ? " is-attention" : ""}`,
+              style: blocks[index],
+              title: `${hm(i.at, zone)} ${RUN_LABELS[i.kind] || i.kind}${
+                i.title ? `「${i.title}」` : ""
+              }`,
             },
             RUN_LABELS[i.kind] || i.kind,
-          ),
-        ),
+          );
+        }),
         h("span", {
           className: "xhs-now",
-          style: { left: pos(hour(new Date().toISOString())) },
+          style: { left: `clamp(0px, ${pos(nowHour)}%, 100% - 2px)` },
+          title: `当前时间 ${hm(now, zone)}${
+            nowOutside ? "（不在 08:00–23:00 执行窗口内）" : ""
+          }`,
         }),
       ),
+      hasOutsideWindow &&
+        h(
+          "div",
+          { className: "xhs-meta", style: { marginTop: -4, marginBottom: 6 } },
+          "含 08:00–23:00 之外的任务，已吸附至时间轴边缘。",
+        ),
       items.map((i) =>
         h(
           Row,
           {
             key: i.id,
+            className: QUEUE_ATTENTION.includes(i.status)
+              ? "is-alert-bad"
+              : [
+                  "paused",
+                  "awaiting_verification",
+                  "awaiting_confirmation",
+                ].includes(i.status)
+              ? "is-alert-warn"
+              : "",
             title: `${hm(i.at, zone)} ${RUN_LABELS[i.kind] || i.kind}${
               i.title ? `「${i.title}」` : ""
             }`,
@@ -9328,7 +10338,7 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
       ),
     );
   };
-  const half = Math.ceil(devices.length / 2);
+  const half = Math.ceil(visibleDevices.length / 2);
   return h(
     "div",
     { className: "xhs-stack" },
@@ -9337,33 +10347,84 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
         {
           label: "今日任务",
           value: queue.length,
-          sub: `${devices.length} 台手机 · 已完成 ${done}`,
+          onClick: () => setStatusFilter("all"),
+          sub: `${devices.size} 台手机 · 已完成 ${done.length}`,
         },
         {
           label: "执行中",
-          value: queue.filter((q) =>
-            ["running", "preparing"].includes(q.status),
-          ).length,
-          sub: queue.some((q) => ["running", "preparing"].includes(q.status))
-            ? deviceName(
-                snapshot,
-                queue.find((q) => ["running", "preparing"].includes(q.status))
-                  ?.device_id,
-              )
-            : "",
+          value: running.length,
+          tone: running.length ? "ok" : "",
+          onClick: () => setStatusFilter("running"),
+          sub: running[0] ? deviceName(snapshot, running[0].device_id) : "",
         },
         {
           label: "排队",
           value: waiting.length,
+          onClick: () => setStatusFilter("waiting"),
           sub: waiting[0] ? `下一项 ${hm(waiting[0].at, zone)}` : "",
         },
         {
           label: "待处理",
-          value: paused.length,
-          sub: paused[0] ? `${deviceName(snapshot, paused[0].device_id)}` : "",
+          value: attention.length,
+          tone: attention.length ? "bad" : "",
+          onClick: () => setStatusFilter("attention"),
+          sub: attention[0] ? deviceName(snapshot, attention[0].device_id) : "",
         },
       ],
     }),
+    h(
+      "div",
+      { className: "xhs-queue-bar" },
+      h(
+        "div",
+        {
+          className: "xhs-tabs",
+          role: "tablist",
+          "aria-label": "队列状态筛选",
+        },
+        [
+          ["all", "全部", queue.length],
+          ["attention", "需关注", attention.length],
+          ["running", "执行中", running.length],
+          ["waiting", "排队中", waiting.length],
+          ["done", "已完成", done.length],
+        ].map(([key, label, count]) =>
+          h(
+            "button",
+            {
+              key,
+              type: "button",
+              role: "tab",
+              "aria-selected": statusFilter === key,
+              className: `xhs-tab${statusFilter === key ? " is-active" : ""}`,
+              onClick: () => setStatusFilter(key),
+            },
+            label,
+            h("span", { className: "xhs-tab-cnt" }, count),
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { className: "xhs-queue-legend" },
+        [
+          ["publish", "发布"],
+          ["nurture", "养号"],
+          ["reply", "回复"],
+          ["paused", "已暂停"],
+        ].map(([cls, label]) =>
+          h(
+            "span",
+            { key: cls, className: "xhs-legend-item" },
+            h("span", {
+              className: `xhs-legend-swatch ${cls}`,
+              "aria-hidden": true,
+            }),
+            label,
+          ),
+        ),
+      ),
+    ),
     moving &&
       h(
         Dialog,
@@ -9406,8 +10467,30 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
       h(
         "div",
         { className: "xhs-stack" },
-        devices.length
-          ? devices.slice(0, half).map(deviceCard)
+        visibleDevices.length
+          ? visibleDevices.slice(0, half).map(deviceCard)
+          : devices.size
+          ? h(
+              Card,
+              { title: "当前筛选下没有任务" },
+              h(
+                "div",
+                { className: "xhs-empty is-compact" },
+                "可切换其他状态筛选查看今日任务。",
+              ),
+              h(
+                "div",
+                {
+                  className: "xhs-actions",
+                  style: { justifyContent: "center" },
+                },
+                h(
+                  Button,
+                  { onClick: () => setStatusFilter("all") },
+                  "查看全部",
+                ),
+              ),
+            )
           : h(
               Card,
               { title: "今天还没有任务" },
@@ -9421,11 +10504,15 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
       h(
         "div",
         { className: "xhs-stack" },
-        devices.slice(half).map(deviceCard),
+        visibleDevices.slice(half).map(deviceCard),
         unbound.length > 0 &&
           h(
             Card,
-            { title: "不在队列里" },
+            {
+              title: "不在队列里",
+              className: "xhs-card-warn",
+              right: pill(`${unbound.length} 个未绑定`, "warn", true),
+            },
             unbound.map((a) =>
               h(
                 Row,
@@ -9440,12 +10527,10 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
           ),
         h(
           Card,
-          { title: "排队规则" },
-          h(
-            "div",
-            { className: "xhs-meta" },
-            "这里只排队和提示冲突，不改你定好的发布时间。",
-          ),
+          {
+            title: "排队规则",
+            tip: "这里只排队和提示冲突，不改你定好的发布时间。",
+          },
           h(
             Row,
             { title: "同一台手机一次只执行一个任务", sub: "不自动切换账号" },
@@ -9464,6 +10549,8 @@ function QueuePanel({ snapshot, host, readOnly, refresh, go }) {
             { title: "到点的发布" },
             h(Select, {
               label: "",
+              ariaLabel: "到点的发布策略",
+              style: { width: 176, marginTop: 0 },
               value: settings.publish_slot || "between_blocks",
               disabled: readOnly,
               onChange: (v) =>
@@ -9527,14 +10614,29 @@ const HANDLED = {
 function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
   const zone = tz(snapshot);
   const list = rows(snapshot.data.alerts);
+  const accounts = rows(snapshot.data.accounts);
   const settings = snapshot.data.member_settings || {};
   const action = list.filter((a) => a.level === "action");
   const suggest = list.filter((a) => a.level === "suggest");
-  const handled = list.filter(
-    (a) => a.level !== "action" && a.level !== "suggest",
+  const now = Date.now();
+  const today = dayKey(now, zone);
+  const recent = list.filter((a) => {
+    const age = now - Date.parse(a.at);
+    return a.level !== "suggest" && age >= 0 && age < 7 * 86400000;
+  });
+  const handled = recent.filter((a) => a.level !== "action");
+  const pausedToday = accounts.filter(
+    (a) =>
+      a.paused &&
+      a.safety_pause?.code !== "manual" &&
+      dayKey(a.safety_pause?.at, zone) === today,
   );
   const health = rows(snapshot.data.account_health);
+  const allHealthy =
+    health.length > 0 && health.every((x) => x.state === "healthy");
   const [notice, setNotice] = useState(null);
+  const noticeLength = notice ? Array.from(notice.text.trim()).length : 0;
+  const records = React.useRef(null);
   const set = (patch) => saveSettings(host, snapshot, refresh, patch);
   const name = (a) =>
     a.account_id
@@ -9548,6 +10650,7 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
         {
           label: "待处理",
           value: action.length,
+          tone: action.length ? "bad" : "",
           sub: `${
             action.filter((a) =>
               ["login_required", "phone_interaction_required"].includes(a.code),
@@ -9556,15 +10659,19 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
         },
         {
           label: "今日自动暂停",
-          value: health.filter((x) => x.state === "paused").length,
-          sub: accountName(
-            snapshot,
-            health.find((x) => x.state === "paused")?.account_id,
-          ),
+          value: pausedToday.length,
+          tone: pausedToday.length ? "warn" : "",
+          sub: pausedToday.length
+            ? accountName(snapshot, pausedToday[0].id)
+            : "—",
         },
         {
           label: "7 天内异常",
-          value: list.length,
+          value: recent.length,
+          tone: recent.length ? "warn" : "",
+          onClick: recent.length
+            ? () => records.current?.scrollIntoView({ block: "start" })
+            : undefined,
           sub: `${handled.length} 次已自动处理`,
         },
         {
@@ -9572,6 +10679,7 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
           value: `${health.filter((x) => x.state === "healthy").length} / ${
             health.length
           }`,
+          tone: allHealthy ? "ok" : "",
           sub: `${
             health.filter((x) => x.state === "unconfigured").length
           } 个待配置 · ${
@@ -9585,61 +10693,81 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
       { className: "xhs-2", style: { gap: 12, alignItems: "start" } },
       h(
         "div",
-        { className: "xhs-stack" },
+        { className: "xhs-stack", ref: records },
         h(
           Card,
-          { title: "待处理" },
+          {
+            title: "待处理",
+            right:
+              action.length || suggest.length
+                ? h(
+                    "span",
+                    { className: "xhs-queue-card-right" },
+                    action.length > 0 &&
+                      pill(`${action.length} 项需处理`, "bad", true),
+                    suggest.length > 0 &&
+                      pill(`${suggest.length} 项建议`, "warn", true),
+                  )
+                : pill("全部正常", "ok", true),
+          },
           action.map((a) =>
             h(
               Row,
               {
                 key: a.id,
+                className: "is-alert-bad",
                 lead: pill("需要你处理", "bad", true),
                 title: name(a),
                 sub: `${fmt(a.at, zone)} · ${
                   RUN_LABELS[a.kind] || "账号"
                 } · 已停下，没有重试，也没有换手机`,
               },
-              [
-                "login_required",
-                "phone_interaction_required",
-                "account_paused",
-              ].includes(a.code) &&
-                h(
-                  Button,
-                  { primary: true, onClick: () => go("build", "accounts") },
-                  "我已重新登录，重新核对身份",
-                ),
-              ["unknown", "interrupted"].includes(a.code) &&
-                h(Button, { onClick: () => go("publish", "runs") }, "去对账"),
-              a.kind === "authorization" &&
-                h(
-                  Button,
-                  { onClick: () => go("settings", "consent") },
-                  "去处理",
-                ),
-              a.code === "transfer_incoming" &&
-                h(
-                  Button,
-                  { primary: true, onClick: () => go("build", "profile") },
-                  "去接收",
-                ),
-              a.account_id &&
-                h(
-                  Button,
-                  { onClick: () => go("home", "queue") },
-                  "查看受影响任务",
-                ),
               h(
-                Button,
-                {
-                  disabled: readOnly,
-                  onClick: async () => {
-                    await send(host, "alert.dismiss", { id: a.id });
-                    await refresh();
+                "span",
+                { className: "xhs-row-acts xhs-ov-compact-acts" },
+                [
+                  "login_required",
+                  "phone_interaction_required",
+                  "account_paused",
+                ].includes(a.code) &&
+                  h(
+                    Button,
+                    { primary: true, onClick: () => go("build", "accounts") },
+                    a.code === "login_required"
+                      ? "重新核对身份"
+                      : "查看账号与设备",
+                  ),
+                ["unknown", "interrupted"].includes(a.code) &&
+                  h(Button, { onClick: () => go("publish", "runs") }, "去对账"),
+                a.kind === "authorization" &&
+                  h(
+                    Button,
+                    { onClick: () => go("settings", "consent") },
+                    "去处理",
+                  ),
+                a.code === "transfer_incoming" &&
+                  h(
+                    Button,
+                    { primary: true, onClick: () => go("build", "profile") },
+                    "去接收",
+                  ),
+                a.account_id &&
+                  h(
+                    Button,
+                    { onClick: () => go("home", "queue") },
+                    "查看受影响任务",
+                  ),
+                h(
+                  Button,
+                  {
+                    disabled: readOnly,
+                    onClick: async () => {
+                      await send(host, "alert.dismiss", { id: a.id });
+                      await refresh();
+                    },
                   },
-                },
-                "保持暂停",
+                  "保持暂停",
+                ),
               ),
             ),
           ),
@@ -9648,26 +10776,31 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
               Row,
               {
                 key: a.id,
+                className: "is-alert-warn",
                 lead: pill("建议", "warn", true),
                 title: name(a),
                 sub: fmt(a.at, zone),
               },
-              a.kind === "quota" &&
+              h(
+                "span",
+                { className: "xhs-row-acts xhs-ov-compact-acts" },
+                a.kind === "quota" &&
+                  h(
+                    Button,
+                    { onClick: () => go("settings", "entitlement") },
+                    "查看额度",
+                  ),
                 h(
                   Button,
-                  { onClick: () => go("settings", "entitlement") },
-                  "查看额度",
-                ),
-              h(
-                Button,
-                {
-                  disabled: readOnly,
-                  onClick: async () => {
-                    await send(host, "alert.dismiss", { id: a.id });
-                    await refresh();
+                  {
+                    disabled: readOnly,
+                    onClick: async () => {
+                      await send(host, "alert.dismiss", { id: a.id });
+                      await refresh();
+                    },
                   },
-                },
-                "忽略",
+                  "忽略",
+                ),
               ),
             ),
           ),
@@ -9677,7 +10810,14 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
         ),
         h(
           Card,
-          { title: "已自动处理 · 近 7 天" },
+          {
+            title: "已自动处理 · 近 7 天",
+            right: h(
+              Button,
+              { ghost: true, onClick: () => go("settings", "settings") },
+              "查看处理规则",
+            ),
+          },
           h(Table, {
             head: ["时间", "账号", "异常", "系统做了什么"],
             body: handled
@@ -9690,38 +10830,34 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
               ]),
             empty: "近 7 天没有自动处理的异常",
           }),
-          h(
-            "div",
-            { className: "xhs-actions" },
-            h(
-              Button,
-              { onClick: () => go("settings", "settings") },
-              "查看处理规则",
-            ),
-          ),
         ),
       ),
       h(
         Card,
         { title: "提醒方式" },
-        h(Check, {
-          label: "桌面通知",
-          checked: settings.notify_desktop !== false,
-          disabled: readOnly,
-          onChange: (v) => set({ notify_desktop: v }),
-        }),
-        h(Check, {
-          label: "在对话里用卡片提醒",
-          checked: settings.notify_card !== false,
-          disabled: readOnly,
-          onChange: (v) => set({ notify_card: v }),
-        }),
-        h(Check, {
-          label: "同时发到管理员配置的告警渠道",
-          checked: !!settings.notify_channel,
-          disabled: readOnly,
-          onChange: (v) => set({ notify_channel: v }),
-        }),
+        h(
+          "div",
+          { className: "xhs-stack-sm" },
+          h(Check, {
+            label: "桌面通知",
+            checked: settings.notify_desktop !== false,
+            disabled: readOnly,
+            onChange: (v) => set({ notify_desktop: v }),
+          }),
+          h(Check, {
+            label: "在对话里用卡片提醒",
+            checked: settings.notify_card !== false,
+            disabled: readOnly,
+            onChange: (v) => set({ notify_card: v }),
+          }),
+          h(Check, {
+            label: "同时发到管理员配置的告警渠道",
+            checked: !!settings.notify_channel,
+            disabled: readOnly,
+            onChange: (v) => set({ notify_channel: v }),
+          }),
+        ),
+        h("div", { className: "xhs-section-divider" }),
         h(Select, {
           label: "超过这个时间没处理",
           value: settings.remind_after || "2h",
@@ -9739,6 +10875,53 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
       {
         title: "账号健康",
         tip: "平台通知由你在手机上查看后登记；系统只读取页面上显示的内容，不推断是否被限流。",
+        right: h(
+          "div",
+          { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+          h(
+            Button,
+            {
+              disabled: readOnly || !accounts.length,
+              onClick: () =>
+                setNotice({
+                  account_id: accounts[0].id,
+                  text: "",
+                  restricted: false,
+                }),
+            },
+            "登记平台通知",
+          ),
+          h(
+            Button,
+            {
+              onClick: () =>
+                download(
+                  "账号健康记录.csv",
+                  csv([
+                    [
+                      "账号",
+                      "登录",
+                      "7 天养号完成率",
+                      "7 天发布",
+                      "平台通知",
+                      "状态",
+                    ],
+                    ...health.map((x) => [
+                      accountName(snapshot, x.account_id),
+                      x.login,
+                      x.nurture_rate ?? "",
+                      `${x.publish_ok}/${x.publish_total}`,
+                      rows(x.notices)
+                        .map((n) => n.text)
+                        .join("；"),
+                      x.state,
+                    ]),
+                  ]),
+                ),
+            },
+            "导出健康记录",
+          ),
+        ),
       },
       h(Table, {
         head: [
@@ -9754,6 +10937,14 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
           const device = rows(snapshot.devices).find(
             (d) => d.device_id === x.device_id,
           );
+          const rateTone =
+            x.nurture_rate == null
+              ? ""
+              : x.nurture_rate >= 70
+              ? ""
+              : x.nurture_rate >= 40
+              ? " warn"
+              : " bad";
           return [
             accountName(snapshot, x.account_id),
             x.login === "unbound"
@@ -9764,11 +10955,33 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
                   true,
                 ),
             device
-              ? `${device.name || device.device_id} · ${
-                  device.online ? "在线" : "离线"
-                }`
+              ? h(
+                  "span",
+                  { className: "xhs-mix-pills" },
+                  h("span", null, device.name || device.device_id),
+                  pill(
+                    device.online ? "在线" : "离线",
+                    device.online ? "ok" : "bad",
+                    true,
+                  ),
+                )
               : "未绑定",
-            x.nurture_rate == null ? "—" : `${x.nurture_rate}%`,
+            x.nurture_rate == null
+              ? "—"
+              : h(
+                  "span",
+                  { className: "xhs-mini-bar" },
+                  h(
+                    "span",
+                    { className: `xhs-mini-track${rateTone}` },
+                    h("span", {
+                      style: {
+                        width: `${Math.max(0, Math.min(100, x.nurture_rate))}%`,
+                      },
+                    }),
+                  ),
+                  h("span", null, `${x.nurture_rate}%`),
+                ),
             x.publish_total
               ? `${x.publish_ok} / ${x.publish_total}${
                   (x.publish_pending
@@ -9804,62 +11017,15 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
             ),
           ];
         }),
-        empty: "还没有账号",
+        empty: accounts.length ? "暂无健康记录" : "添加账号后即可登记平台通知",
       }),
-      h(
-        "div",
-        { className: "xhs-actions" },
-        h(
-          Button,
-          {
-            disabled: readOnly,
-            onClick: () =>
-              setNotice({
-                account_id: rows(snapshot.data.accounts)[0]?.id || "",
-                text: "",
-                restricted: false,
-              }),
-          },
-          "登记平台通知",
-        ),
-        h(
-          Button,
-          {
-            onClick: () =>
-              download(
-                "账号健康记录.csv",
-                csv([
-                  [
-                    "账号",
-                    "登录",
-                    "7 天养号完成率",
-                    "7 天发布",
-                    "平台通知",
-                    "状态",
-                  ],
-                  ...health.map((x) => [
-                    accountName(snapshot, x.account_id),
-                    x.login,
-                    x.nurture_rate ?? "",
-                    `${x.publish_ok}/${x.publish_total}`,
-                    rows(x.notices)
-                      .map((n) => n.text)
-                      .join("；"),
-                    x.state,
-                  ]),
-                ]),
-              ),
-          },
-          "导出健康记录",
-        ),
-      ),
     ),
     notice &&
       h(
         Dialog,
         {
           title: "登记平台通知",
-          desc: "照手机上显示的抄写。",
+          desc: "粘贴手机上的通知原文，最多 200 字。",
           onClose: () => setNotice(null),
           footer: [
             h(Button, { key: "c", onClick: () => setNotice(null) }, "取消"),
@@ -9868,7 +11034,11 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
               {
                 key: "ok",
                 primary: true,
-                disabled: !notice.account_id || !notice.text.trim(),
+                disabled:
+                  readOnly ||
+                  !noticeLength ||
+                  noticeLength > 200 ||
+                  !accounts.some((a) => a.id === notice.account_id),
                 onClick: async () => {
                   await send(host, "notice.record", notice);
                   setNotice(null);
@@ -9883,16 +11053,20 @@ function AlertsPanel({ snapshot, host, readOnly, refresh, go }) {
           label: "账号",
           value: notice.account_id,
           onChange: (v) => setNotice({ ...notice, account_id: v }),
-          options: rows(snapshot.data.accounts).map((a) => [
-            a.id,
-            a.name || a.id,
-          ]),
+          options: accounts.map((a) => [a.id, a.name || a.id]),
         }),
         h(Field, {
           label: "通知内容",
+          multiline: true,
           value: notice.text,
           onChange: (v) => setNotice({ ...notice, text: v }),
         }),
+        noticeLength > 200 &&
+          h(
+            "div",
+            { className: "xhs-callout bad", role: "alert" },
+            `超出 ${noticeLength - 200} 字，请精简后再登记。`,
+          ),
         h(Check, {
           label:
             "这是限制或违规提示（会暂停该账号的养号、发布和回复至少 72 小时）",
@@ -9913,17 +11087,38 @@ function ColdStartPanel(props) {
   return h(
     "div",
     { className: "xhs-stack" },
-    h(Select, {
-      label: "冷启动所属项目",
-      value: project?.id || "",
-      onChange: setProjectId,
-      options: [["", "选择项目"], ...projects.map((p) => [p.id, p.name])],
-    }),
+    h(
+      "section",
+      { className: "xhs-card" },
+      h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            alignItems: "flex-end",
+            gap: 12,
+            flexWrap: "wrap",
+          },
+        },
+        h(Select, {
+          label: "冷启动所属项目",
+          value: project?.id || "",
+          style: { maxWidth: 340, minWidth: 220 },
+          onChange: setProjectId,
+          options: [["", "选择项目"], ...projects.map((p) => [p.id, p.name])],
+        }),
+        h(
+          "span",
+          { className: "xhs-meta", style: { paddingBottom: 9 } },
+          "按项目单独维护阶段节奏与默认养号强度，切换项目会清空已勾选账号。",
+        ),
+      ),
+    ),
     project
       ? h(ProjectColdStart, { ...props, projectId, key: projectId })
       : h(
           "div",
-          { className: "xhs-empty" },
+          { className: "xhs-card xhs-empty" },
           projects.length ? "选择项目后，勾选要启动的新号。" : "请先创建项目。",
         ),
   );
@@ -10059,7 +11254,7 @@ function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
       eligible.length > 0 &&
         h(
           "div",
-          { className: "xhs-actions" },
+          { className: "xhs-check-grid" },
           ...eligible.map((a) =>
             h(Check, {
               key: a.id,
@@ -10117,7 +11312,10 @@ function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
         { className: "xhs-stack" },
         h(
           Card,
-          { title: "新号进度" },
+          {
+            title: "新号进度",
+            right: pill(`${fresh.length} 个新号`),
+          },
           fresh.map((a) => {
             const s = status[a.id];
             return h(
@@ -10125,6 +11323,7 @@ function ProjectColdStart({ snapshot, host, readOnly, refresh, projectId }) {
               {
                 key: a.id,
                 title: a.name,
+                className: a.cold_start_paused ? "is-alert-warn" : "",
                 sub: s
                   ? s.graduated
                     ? "第 " +
@@ -10302,7 +11501,6 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
       ? "approved"
       : i.state;
   const [filter, setFilter] = useState("pending_review");
-  const [selected, setSelected] = useState([]);
   const [mine, setMine] = useState(false);
   const [when, setWhen] = useState("");
   const [assignTo, setAssignTo] = useState("");
@@ -10320,21 +11518,17 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
   const shown = items.filter(
     (i) => (filter === "all" || bucket(i) === filter) && (!mine || needsMe(i)),
   );
-  const draftsSelected = selected.filter(
-    (id) => items.find((i) => i.id === id)?.type === "draft",
-  );
+  const selectable = (i) => i.type === "draft" && !lockedForPublish(i.state);
+  const selectableIds = shown.filter(selectable).map((i) => i.id);
+  const { selected, setSelected, toggle } = useVisibleSelection(selectableIds);
   const pendingTasks = items.filter(
     (i) => i.type === "task" && i.status === "to_make",
   );
   const batch = async (action, extra = {}) => {
-    await send(host, "plan.update", { action, ids: draftsSelected, ...extra });
+    await send(host, "plan.update", { action, ids: selected, ...extra });
     setSelected([]);
     await refresh();
   };
-  const toggle = (id, on) =>
-    setSelected(
-      on ? [...new Set([...selected, id])] : selected.filter((x) => x !== id),
-    );
   const failed = items.filter((i) => i.state === "failed");
   const planTasks = data.last_plan
     ? rows(data.content_tasks)
@@ -10374,6 +11568,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
         : "",
       ["pending_review", "failed"].includes(i.state),
     );
+  const allSelected = selected.length > 0 && selected.length === selectableIds.length;
   return h(
     "div",
     { className: "xhs-stack" },
@@ -10421,137 +11616,206 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
       {
         title: "内容任务池",
         tip: "AI 主动生成、运营指令、素材和手动创作的内容都在这里，使用同一套审核、排期和发布。",
-      },
-      h(
-        "div",
-        { className: "xhs-tabs", role: "tablist" },
-        [
-          ["all", "全部", items.length],
-          ["to_make", "待制作", count("to_make")],
-          ["pending_review", "待审核", count("pending_review")],
-          ["approved", "待发布", count("approved")],
-          ...(count("submitted")
-            ? [["submitted", "已提交", count("submitted")]]
-            : []),
-          ["published", "已发布", count("published")],
-          ["failed", "发布失败", count("failed")],
-        ].map(([k, l, n]) =>
-          h(
-            "button",
-            {
-              key: k,
-              role: "tab",
-              className: `xhs-tab${filter === k ? " is-active" : ""}`,
-              onClick: () => {
-                setFilter(k);
-                setSelected([]);
+        right: h(
+          "div",
+          { className: "xhs-head-actions" },
+          pendingTasks.length > 0 &&
+            h(
+              Button,
+              {
+                disabled: readOnly || !pendingTasks.length,
+                onClick: async () => {
+                  await send(host, "task.generate_batch", {
+                    task_ids: pendingTasks.map((t) => t.id),
+                    ...(modelRef ? { model_ref: modelRef } : {}),
+                  });
+                  await refresh();
+                },
               },
-            },
-            `${l} ${n}`,
-          ),
-        ),
-      ),
-      h(
-        "div",
-        {
-          style: {
-            display: "flex",
-            gap: 7,
-            alignItems: "center",
-            flexWrap: "wrap",
-            marginBottom: 8,
-          },
-        },
-        h("b", null, `已选 ${selected.length} 篇`),
-        h(
-          Button,
-          {
-            primary: true,
-            disabled: readOnly || !draftsSelected.length,
-            onClick: () => batch("approve"),
-          },
-          "批量通过",
-        ),
-        pendingTasks.length > 0 &&
+              "批量生成待制作草稿",
+            ),
+          failed.length > 0 &&
+            h(
+              Button,
+              {
+                disabled: readOnly || !failed.length,
+                onClick: async () => {
+                  await send(host, "plan.reschedule", { failed: true });
+                  toast("已重新安排");
+                  await refresh();
+                },
+              },
+              "重新安排失败任务",
+            ),
           h(
             Button,
             {
-              disabled: readOnly || !pendingTasks.length,
-              onClick: async () => {
-                await send(host, "task.generate_batch", {
-                  task_ids: pendingTasks.map((t) => t.id),
-                  ...(modelRef ? { model_ref: modelRef } : {}),
-                });
-                await refresh();
-              },
+              primary: true,
+              disabled: readOnly,
+              onClick: () =>
+                setCreating({
+                  title: "",
+                  account_id: accounts[0]?.id || "",
+                  nature: "life",
+                }),
             },
-            "批量生成待制作草稿",
+            "新建内容任务",
           ),
-        h("input", {
-          className: "xhs-input",
-          style: { width: 190, marginTop: 0 },
-          type: "datetime-local",
-          "aria-label": "排期时间",
-          value: when,
-          onChange: (e) => setWhen(e.target.value),
-        }),
-        h(
-          Button,
-          {
-            disabled: readOnly || !when || !draftsSelected.length,
-            onClick: () =>
-              batch("schedule", { scheduled_at: new Date(when).toISOString() }),
-          },
-          "批量排期",
         ),
-        h(Select, {
-          label: "",
-          style: { width: 150, marginTop: 0 },
-          value: assignTo,
-          onChange: setAssignTo,
-          options: [
-            ["", "换到账号…"],
-            ...accounts.map((a) => [a.id, a.name || a.id]),
-          ],
-        }),
+      },
+      h(
+        "div",
+        { className: "xhs-filterbar" },
         h(
-          Button,
-          {
-            disabled: readOnly || !assignTo || !draftsSelected.length,
-            onClick: () => batch("assign", { account_id: assignTo }),
-          },
-          "批量换账号",
-        ),
-        h(
-          Button,
-          {
-            disabled: readOnly || !draftsSelected.length,
-            onClick: () => batch("pause"),
-          },
-          "暂停",
+          "div",
+          { className: "xhs-tabs", role: "tablist" },
+          [
+            ["all", "全部", items.length],
+            ["to_make", "待制作", count("to_make")],
+            ["pending_review", "待审核", count("pending_review")],
+            ["approved", "待发布", count("approved")],
+            ...(count("submitted")
+              ? [["submitted", "已提交", count("submitted")]]
+              : []),
+            ["published", "已发布", count("published")],
+            ["failed", "发布失败", count("failed")],
+          ].map(([k, l, n]) =>
+            h(
+              "button",
+              {
+                key: k,
+                role: "tab",
+                "aria-selected": filter === k,
+                className: `xhs-tab${filter === k ? " is-active" : ""}`,
+                onClick: () => {
+                  setFilter(k);
+                  setSelected([]);
+                },
+              },
+              h("span", null, l),
+              " ",
+              h("span", { className: "xhs-tab-cnt" }, n),
+            ),
+          ),
         ),
         h(
-          Button,
-          {
-            disabled: readOnly || !draftsSelected.length,
-            onClick: () => batch("return"),
-          },
-          "退回修改",
+          "label",
+          { className: `xhs-filter-chip${mine ? " is-active" : ""}` },
+          h("input", {
+            type: "checkbox",
+            checked: mine,
+            onChange: (e) => setMine(e.target.checked),
+          }),
+          "只看我需要处理的",
         ),
-        h("span", { style: { flex: 1 } }),
-        h(Check, {
-          label: "只看我需要处理的",
-          checked: mine,
-          onChange: setMine,
-        }),
       ),
+      selected.length > 0 &&
+        h(
+          "div",
+          {
+            className: "xhs-bulkbar",
+            role: "region",
+            "aria-label": "批量操作",
+          },
+          h("span", { className: "xhs-bulk-count" }, `已选 ${selected.length} 篇`),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "xhs-bulk-clear",
+              onClick: () => setSelected([]),
+            },
+            "取消选择",
+          ),
+          h("span", { className: "xhs-bulk-sep", "aria-hidden": true }),
+          h(
+            Button,
+            {
+              primary: true,
+              disabled: readOnly,
+              onClick: () => batch("approve"),
+            },
+            "批量通过",
+          ),
+          h(
+            Button,
+            {
+              disabled: readOnly,
+              onClick: () => batch("pause"),
+            },
+            "暂停",
+          ),
+          h(
+            Button,
+            {
+              disabled: readOnly,
+              onClick: () => batch("return"),
+            },
+            "退回修改",
+          ),
+          h("span", { className: "xhs-bulk-sep", "aria-hidden": true }),
+          h(
+            "div",
+            { className: "xhs-inline-pair" },
+            h("input", {
+              className: "xhs-input",
+              style: { width: 172 },
+              type: "datetime-local",
+              "aria-label": "排期时间",
+              value: when,
+              onChange: (e) => setWhen(e.target.value),
+            }),
+            h(
+              Button,
+              {
+                disabled: readOnly || !when,
+                onClick: () =>
+                  batch("schedule", {
+                    scheduled_at: new Date(when).toISOString(),
+                  }),
+              },
+              "批量排期",
+            ),
+          ),
+          h(
+            "div",
+            { className: "xhs-inline-pair" },
+            h(Select, {
+              label: "",
+              ariaLabel: "批量更换发布账号",
+              style: { width: 132 },
+              value: assignTo,
+              onChange: setAssignTo,
+              options: [
+                ["", "换到账号…"],
+                ...accounts.map((a) => [a.id, a.name || a.id]),
+              ],
+            }),
+            h(
+              Button,
+              {
+                disabled: readOnly || !assignTo,
+                onClick: () => batch("assign", { account_id: assignTo }),
+              },
+              "批量换账号",
+            ),
+          ),
+        ),
       h(Table, {
+        rowClass: (idx) =>
+          selected.includes(shown[idx]?.id) ? "is-selected" : undefined,
         head: [
-          "",
+          h("input", {
+            type: "checkbox",
+            "aria-label": "全选当前列表",
+            disabled: readOnly || !selectableIds.length,
+            checked: allSelected,
+            onChange: (e) => setSelected(e.target.checked ? selectableIds : []),
+          }),
           "选题",
           "来源",
           "母版",
-          "发布账号（AI 推荐，可改）",
+          h("span", { title: "AI 推荐，可直接切换" }, "发布账号"),
           "排期",
           "发布前检查",
           "状态",
@@ -10560,7 +11824,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
           h("input", {
             type: "checkbox",
             "aria-label": `选择 ${i.title}`,
-            disabled: readOnly || lockedForPublish(i.state),
+            disabled: readOnly || !selectable(i),
             checked: selected.includes(i.id),
             onChange: (e) => toggle(i.id, e.target.checked),
           }),
@@ -10568,8 +11832,8 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             ? h(
                 "button",
                 {
-                  className: "xhs-link",
-                  style: { fontWeight: 700 },
+                  className: "xhs-tbl-title",
+                  style: { minWidth: 180 },
                   onClick: () =>
                     ["platform_reviewing", "awaiting_verification"].includes(
                       i.state,
@@ -10581,11 +11845,14 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
               )
             : h("b", null, i.title),
           srcPill(i.source),
-          templateName(snapshot, i.template_id),
+          i.template_id
+            ? templateName(snapshot, i.template_id)
+            : h("span", { className: "xhs-meta" }, "—"),
           i.type === "draft" && !lockedForPublish(i.state)
             ? h(Select, {
                 label: "",
-                style: { marginTop: 0, minWidth: 130 },
+                ariaLabel: `${i.title} 发布账号`,
+                style: { minWidth: 124, maxWidth: 168 },
                 value: i.account_id || "",
                 disabled: readOnly,
                 onChange: async (v) => {
@@ -10609,7 +11876,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
             ? h("input", {
                 className: "xhs-input",
                 type: "datetime-local",
-                style: { marginTop: 0, width: 180 },
+                style: { width: 168 },
                 "aria-label": `${i.title} 排期`,
                 value: localInput(i.scheduled_at),
                 disabled: readOnly || !i.account_id,
@@ -10629,7 +11896,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
               })
             : i.scheduled_at
             ? fmt(i.scheduled_at, zone)
-            : "—",
+            : h("span", { className: "xhs-meta" }, "—"),
           i.type === "task"
             ? i.status === "making"
               ? h("span", { className: "xhs-meta" }, "制作中")
@@ -10694,36 +11961,6 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
         ]),
         empty: "这里没有内容",
       }),
-      h(
-        "div",
-        { className: "xhs-actions" },
-        h(
-          Button,
-          {
-            primary: true,
-            disabled: readOnly,
-            onClick: () =>
-              setCreating({
-                title: "",
-                account_id: accounts[0]?.id || "",
-                nature: "life",
-              }),
-          },
-          "新建内容任务",
-        ),
-        h(
-          Button,
-          {
-            disabled: readOnly || !failed.length,
-            onClick: async () => {
-              await send(host, "plan.reschedule", { failed: true });
-              toast("已重新安排");
-              await refresh();
-            },
-          },
-          "重新安排失败任务",
-        ),
-      ),
     ),
     creating &&
       h(
@@ -10848,7 +12085,7 @@ function PlanPanel({ snapshot, host, readOnly, refresh, modelRef, go }) {
                 ),
               ),
             )
-          : h("div", { className: "xhs-empty" }, "还没有下发过指令"),
+          : h("div", { className: "xhs-empty is-compact" }, "还没有下发过指令"),
         planTasks.length > 1 &&
           h(
             Row,
@@ -10929,6 +12166,508 @@ async function cropToPortrait(blob) {
   });
   return { mime_type: "image/jpeg", data_base64: data, size: out.size };
 }
+function xhsPreviewSvg(size, paths, extra) {
+  return h("svg", {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: extra?.fill || "none",
+    stroke: extra?.stroke || "currentColor",
+    strokeWidth: extra?.strokeWidth || 1.8,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": true,
+    dangerouslySetInnerHTML: { __html: paths },
+  });
+}
+function XhsPhoneChrome({ children }) {
+  return h(
+    React.Fragment,
+    null,
+    h(
+      "div",
+      { className: "xhs-phone-status", "aria-hidden": true },
+      h("span", null, "9:41"),
+      h("span", { className: "xhs-phone-island" }),
+      h(
+        "span",
+        { className: "xhs-phone-sysicons" },
+        h("svg", {
+          width: 14,
+          height: 10,
+          viewBox: "0 0 14 10",
+          fill: "currentColor",
+          dangerouslySetInnerHTML: {
+            __html:
+              '<rect x="0" y="6" width="2.2" height="4" rx="0.6"/><rect x="3.5" y="4" width="2.2" height="6" rx="0.6"/><rect x="7" y="2" width="2.2" height="8" rx="0.6"/><rect x="10.5" y="0" width="2.2" height="10" rx="0.6"/>',
+          },
+        }),
+        h("svg", {
+          width: 18,
+          height: 10,
+          viewBox: "0 0 18 10",
+          fill: "none",
+          dangerouslySetInnerHTML: {
+            __html:
+              '<rect x="0.6" y="0.8" width="14.2" height="8.4" rx="2" stroke="currentColor" stroke-width="1.2"/><rect x="2.3" y="2.4" width="10.8" height="5.2" rx="1" fill="currentColor"/><path d="M16.2 3.3v3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+          },
+        }),
+      ),
+    ),
+    children,
+    h("div", { className: "xhs-phone-home", "aria-hidden": true }, h("span")),
+  );
+}
+function XhsNoteAvatar({ host, image, name, mini }) {
+  const cls = `xhs-note-avatar${mini ? " is-mini" : ""}`;
+  return h(
+    "span",
+    { className: cls, "aria-hidden": true },
+    image
+      ? h(PrivateImage, { host, image, alt: name })
+      : (name || "小").slice(0, 1),
+  );
+}
+function XhsNotePreview({
+  host,
+  account,
+  form,
+  images,
+  picked,
+  onPick,
+  hashtags,
+}) {
+  const [mode, setMode] = useState("detail");
+  const [liked, setLiked] = useState(false);
+  const [starred, setStarred] = useState(false);
+  const profileDraft = account?.profile_draft || {};
+  const authorName = profileDraft.nickname || account?.name || "未指定账号";
+  const avatarImage = profileDraft.avatar_filename
+    ? rows(profileDraft.avatar_candidates).find(
+        (img) => img && img.filename === profileDraft.avatar_filename,
+      ) || null
+    : null;
+  const region = account?.persona?.region || "";
+  const activeIdx = images.length ? Math.min(picked, images.length - 1) : 0;
+  const activeImage = images[activeIdx];
+  const hasAiImage = images.some((img) =>
+    ["ai", "ai_reconstruct"].includes(img?.origin),
+  );
+  const timeLine = form.scheduled_at
+    ? `预计发布 ${form.scheduled_at.replace("T", " ").slice(0, 16)}${
+        region ? ` · ${region}` : ""
+      }`
+    : `编辑于 今天${region ? ` · ${region}` : " · 预览"}`;
+  const ghostCard = (ratio, w1, w2) =>
+    h(
+      "div",
+      { className: "xhs-feed-ghost", "aria-hidden": true },
+      h("div", {
+        className: "xhs-feed-ghost-img",
+        style: { aspectRatio: ratio },
+      }),
+      h(
+        "div",
+        { className: "xhs-feed-ghost-body" },
+        h("div", { className: "xhs-feed-ghost-line", style: { width: w1 } }),
+        h("div", { className: "xhs-feed-ghost-line", style: { width: w2 } }),
+      ),
+    );
+  return h(
+    Card,
+    {
+      title: "笔记预览",
+      right: h(
+        "div",
+        { className: "xhs-seg", role: "tablist", "aria-label": "预览视图" },
+        [
+          ["detail", "笔记详情"],
+          ["feed", "发现页"],
+        ].map(([k, label]) =>
+          h(
+            "button",
+            {
+              key: k,
+              type: "button",
+              role: "tab",
+              "aria-selected": mode === k,
+              className: `xhs-seg-btn${mode === k ? " is-active" : ""}`,
+              onClick: () => setMode(k),
+            },
+            label,
+          ),
+        ),
+      ),
+    },
+    h(
+      "div",
+      {
+        role: "article",
+        "aria-label": "图文预览",
+        className: "xhs-phone",
+      },
+      mode === "detail"
+        ? h(
+            XhsPhoneChrome,
+            null,
+            h(
+              "div",
+              { className: "xhs-note-nav" },
+              h(
+                "span",
+                { className: "xhs-note-nav-ic" },
+                xhsPreviewSvg(18, '<path d="m15 18-6-6 6-6"/>'),
+              ),
+              h(XhsNoteAvatar, { host, image: avatarImage, name: authorName }),
+              h("span", { className: "xhs-note-author" }, authorName),
+              h("span", { className: "xhs-note-follow" }, "关注"),
+              h(
+                "span",
+                { className: "xhs-note-nav-ic" },
+                xhsPreviewSvg(
+                  17,
+                  '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+                ),
+              ),
+            ),
+            h(
+              "div",
+              { className: "xhs-note-scroll" },
+              h(
+                "div",
+                { className: "xhs-note-media" },
+                activeImage
+                  ? h(PrivateImage, {
+                      host,
+                      image: activeImage,
+                      alt: `预览第${activeIdx + 1}张`,
+                      style: {
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      },
+                    })
+                  : h(
+                      "div",
+                      { className: "xhs-note-empty" },
+                      xhsPreviewSvg(
+                        32,
+                        '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L7 19"/>',
+                        { strokeWidth: 1.4 },
+                      ),
+                      h("span", null, "还没有图片"),
+                      h(
+                        "span",
+                        { className: "xhs-note-empty-sub" },
+                        "建议 3:4 竖图 · 最多 9 张",
+                      ),
+                    ),
+                images.length > 1 &&
+                  h(
+                    "span",
+                    { className: "xhs-note-count" },
+                    `${activeIdx + 1}/${images.length}`,
+                  ),
+                activeImage &&
+                  ["ai", "ai_reconstruct"].includes(activeImage.origin) &&
+                  h(
+                    "span",
+                    { className: "xhs-note-ai-badge" },
+                    activeImage.origin === "ai" ? "AI 生成" : "AI 重现",
+                  ),
+                images.length > 1 &&
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "xhs-note-arrow is-prev",
+                      "aria-label": "上一张",
+                      onClick: () =>
+                        onPick((activeIdx - 1 + images.length) % images.length),
+                    },
+                    xhsPreviewSvg(15, '<path d="m15 18-6-6 6-6"/>', {
+                      strokeWidth: 2.2,
+                    }),
+                  ),
+                images.length > 1 &&
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "xhs-note-arrow is-next",
+                      "aria-label": "下一张",
+                      onClick: () => onPick((activeIdx + 1) % images.length),
+                    },
+                    xhsPreviewSvg(15, '<path d="m9 18 6-6-6-6"/>', {
+                      strokeWidth: 2.2,
+                    }),
+                  ),
+              ),
+              images.length > 1 &&
+                h(
+                  "div",
+                  { className: "xhs-note-dots" },
+                  images.map((img, i) =>
+                    h("button", {
+                      key: img.asset_id || img.filename || i,
+                      type: "button",
+                      className: `xhs-note-dot${
+                        i === activeIdx ? " is-active" : ""
+                      }`,
+                      "aria-label": `切换到第${i + 1}张`,
+                      "aria-current": i === activeIdx ? "true" : undefined,
+                      onClick: () => onPick(i),
+                    }),
+                  ),
+                ),
+              h(
+                "div",
+                { className: "xhs-note-body" },
+                h(
+                  "h4",
+                  {
+                    className: `xhs-note-title${
+                      form.title ? "" : " is-placeholder"
+                    }`,
+                  },
+                  form.title || "填写标题会有更多赞哦～",
+                ),
+                h(
+                  "div",
+                  {
+                    className: `xhs-note-text${
+                      form.content ? "" : " is-placeholder"
+                    }`,
+                  },
+                  form.content || "填写正文内容，支持换行与分段预览",
+                ),
+                hashtags.length > 0 &&
+                  h(
+                    "div",
+                    { className: "xhs-note-tags" },
+                    hashtags.map((tag, i) =>
+                      h("span", { key: `${tag}-${i}` }, "#" + tag),
+                    ),
+                  ),
+                (form.nature === "marketing" || hasAiImage) &&
+                  h(
+                    "div",
+                    { className: "xhs-note-notice" },
+                    form.nature === "marketing" &&
+                      h(
+                        "span",
+                        { className: "xhs-note-notice-pill" },
+                        "含商业推广 / 营销内容",
+                      ),
+                    hasAiImage &&
+                      h(
+                        "span",
+                        { className: "xhs-note-notice-pill" },
+                        "含 AI 辅助创作内容",
+                      ),
+                  ),
+                h("div", { className: "xhs-note-meta" }, timeLine),
+              ),
+              h(
+                "div",
+                { className: "xhs-note-comments" },
+                h("div", { className: "xhs-note-comments-h" }, "共 0 条评论"),
+                h(
+                  "div",
+                  { className: "xhs-note-comment-bar" },
+                  h(
+                    "span",
+                    { className: "xhs-note-comment-avatar", "aria-hidden": true },
+                    xhsPreviewSvg(
+                      13,
+                      '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+                    ),
+                  ),
+                  h(
+                    "span",
+                    { className: "xhs-note-comment-pill" },
+                    "爱评论的人运气都不差",
+                  ),
+                ),
+              ),
+            ),
+            h(
+              "div",
+              { className: "xhs-note-foot" },
+              h(
+                "div",
+                { className: "xhs-note-say" },
+                xhsPreviewSvg(
+                  13,
+                  '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+                ),
+                h("span", null, "说点什么..."),
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: `xhs-note-act${liked ? " is-liked" : ""}`,
+                  "aria-label": "点赞预览",
+                  "aria-pressed": liked,
+                  onClick: () => setLiked((v) => !v),
+                },
+                xhsPreviewSvg(
+                  19,
+                  '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
+                  liked ? { fill: "currentColor", strokeWidth: 1.5 } : undefined,
+                ),
+                h("span", null, liked ? "1" : "赞"),
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: `xhs-note-act${starred ? " is-starred" : ""}`,
+                  "aria-label": "收藏预览",
+                  "aria-pressed": starred,
+                  onClick: () => setStarred((v) => !v),
+                },
+                xhsPreviewSvg(
+                  19,
+                  '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/>',
+                  starred
+                    ? { fill: "currentColor", strokeWidth: 1.5 }
+                    : undefined,
+                ),
+                h("span", null, starred ? "1" : "收藏"),
+              ),
+              h(
+                "span",
+                { className: "xhs-note-act", "aria-hidden": true },
+                xhsPreviewSvg(
+                  18,
+                  '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+                ),
+                h("span", null, "评论"),
+              ),
+            ),
+          )
+        : h(
+            XhsPhoneChrome,
+            null,
+            h(
+              "div",
+              { className: "xhs-feed-top" },
+              xhsPreviewSvg(17, '<path d="M4 6h16M4 12h16M4 18h16"/>'),
+              h(
+                "div",
+                { className: "xhs-feed-tabs" },
+                h("span", { className: "xhs-feed-tab" }, "关注"),
+                h("span", { className: "xhs-feed-tab is-active" }, "发现"),
+                h("span", { className: "xhs-feed-tab" }, "附近"),
+              ),
+              xhsPreviewSvg(
+                17,
+                '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+              ),
+            ),
+            h(
+              "div",
+              { className: "xhs-feed-grid" },
+              h(
+                "div",
+                { className: "xhs-feed-col" },
+                h(
+                  "div",
+                  { className: "xhs-feed-card" },
+                  h(
+                    "div",
+                    { className: "xhs-feed-cover" },
+                    images[0]
+                      ? h(PrivateImage, {
+                          host,
+                          image: images[0],
+                          alt: "预览第1张",
+                          style: {
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                          },
+                        })
+                      : h(
+                          "div",
+                          { className: "xhs-note-empty" },
+                          xhsPreviewSvg(
+                            22,
+                            '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L7 19"/>',
+                            { strokeWidth: 1.4 },
+                          ),
+                          h("span", null, "还没有图片"),
+                        ),
+                    images.length > 1 &&
+                      h(
+                        "span",
+                        { className: "xhs-feed-multi", "aria-hidden": true },
+                        xhsPreviewSvg(
+                          10,
+                          '<rect x="7" y="4" width="13" height="13" rx="2"/><path d="M4 8v10a2 2 0 0 0 2 2h10"/>',
+                          { strokeWidth: 2 },
+                        ),
+                      ),
+                  ),
+                  h(
+                    "div",
+                    {
+                      className: `xhs-feed-title${
+                        form.title ? "" : " is-placeholder"
+                      }`,
+                    },
+                    form.title || "填写标题会有更多赞哦～",
+                  ),
+                  h(
+                    "div",
+                    { className: "xhs-feed-foot" },
+                    h(
+                      "span",
+                      { className: "xhs-feed-author" },
+                      h(XhsNoteAvatar, {
+                        host,
+                        image: avatarImage,
+                        name: authorName,
+                        mini: true,
+                      }),
+                      h("span", { className: "xhs-feed-author-name" }, authorName),
+                    ),
+                    h(
+                      "span",
+                      { className: "xhs-feed-like" },
+                      xhsPreviewSvg(
+                        12,
+                        '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
+                      ),
+                      h("span", null, "赞"),
+                    ),
+                  ),
+                ),
+                ghostCard("1 / 1", "78%", "52%"),
+              ),
+              h(
+                "div",
+                { className: "xhs-feed-col" },
+                ghostCard("4 / 5", "88%", "60%"),
+                ghostCard("3 / 4", "72%", "48%"),
+                ghostCard("1 / 1", "80%", "50%"),
+              ),
+            ),
+            h(
+              "div",
+              { className: "xhs-feed-tabbar", "aria-hidden": true },
+              h("span", { className: "xhs-feed-tabitem is-active" }, "首页"),
+              h("span", { className: "xhs-feed-tabitem" }, "热门"),
+              h("span", { className: "xhs-feed-plus" }, "+"),
+              h("span", { className: "xhs-feed-tabitem" }, "消息"),
+              h("span", { className: "xhs-feed-tabitem" }, "我"),
+            ),
+          ),
+    ),
+  );
+}
 function EditorPanel({
   snapshot,
   host,
@@ -10961,6 +12700,7 @@ function EditorPanel({
   const [imitate, setImitate] = useState(null);
   const [imageModels, setImageModels] = useState([]);
   const [drag, setDrag] = useState(null);
+  const [dropOver, setDropOver] = useState(false);
   const [theme, setTheme] = useState("");
   const open = (d) => {
     setDraft({ ...d });
@@ -11160,12 +12900,29 @@ function EditorPanel({
     { className: "xhs-stack" },
     h(
       Card,
-      { title: "内容草稿" },
+      {
+        title: "内容草稿",
+        right: h(
+          "div",
+          { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+          h(
+            Button,
+            { primary: true, disabled: readOnly, onClick: () => open({}) },
+            "新建草稿",
+          ),
+          h(
+            Button,
+            { disabled: readOnly, onClick: () => go("content", "templates") },
+            "提交为内容母版",
+          ),
+        ),
+      },
       drafts.map((d) =>
         h(
           Row,
           {
             key: d.id,
+            active: Boolean(draft?.id && draft.id === d.id),
             title: text(d.title, "未命名草稿"),
             sub: `${
               projects.find((p) => p.id === d.project_id)?.name || "—"
@@ -11182,20 +12939,6 @@ function EditorPanel({
         ),
       ),
       !drafts.length && h("div", { className: "xhs-empty" }, "还没有草稿"),
-      h(
-        "div",
-        { className: "xhs-actions" },
-        h(
-          Button,
-          { primary: true, disabled: readOnly, onClick: () => open({}) },
-          "新建草稿",
-        ),
-        h(
-          Button,
-          { disabled: readOnly, onClick: () => go("content", "templates") },
-          "提交为内容母版",
-        ),
-      ),
     ),
     draft &&
       h(
@@ -11211,8 +12954,8 @@ function EditorPanel({
             "published",
           ].includes(current?.review_status) &&
             h(
-              "p",
-              { className: "xhs-meta" },
+              "div",
+              { className: "xhs-callout warn", style: { marginBottom: 10 } },
               "保存或生成将创建待审核修订稿，保留原稿和发布记录。",
             ),
           h(
@@ -11265,6 +13008,7 @@ function EditorPanel({
           h(Field, {
             label: `正文（${form.content.length}/1800）`,
             multiline: true,
+            tall: true,
             value: form.content,
             disabled: readOnly,
             onChange: (v) => set({ content: v.slice(0, 1800) }),
@@ -11323,6 +13067,7 @@ function EditorPanel({
             disabled: readOnly,
             onChange: (v) => set({ hashtags: v }),
           }),
+          h("div", { className: "xhs-section-divider" }),
           h(
             "div",
             { className: "xhs-label" },
@@ -11468,16 +13213,22 @@ function EditorPanel({
               h(
                 "label",
                 {
-                  className: "xhs-empty",
-                  style: {
-                    display: "block",
-                    border: `1px dashed ${C.line}`,
-                    borderRadius: 8,
-                    cursor: "pointer",
+                  className: `xhs-dropzone${dropOver ? " is-over" : ""}`,
+                  onDragEnter: (e) => {
+                    e.preventDefault();
+                    setDropOver(true);
                   },
-                  onDragOver: (e) => e.preventDefault(),
+                  onDragOver: (e) => {
+                    e.preventDefault();
+                    if (!dropOver) setDropOver(true);
+                  },
+                  onDragLeave: (e) => {
+                    if (e.currentTarget.contains(e.relatedTarget)) return;
+                    setDropOver(false);
+                  },
                   onDrop: (e) => {
                     e.preventDefault();
+                    setDropOver(false);
                     addFiles([...e.dataTransfer.files]).catch((error) =>
                       window.dispatchEvent(
                         new CustomEvent("octop:xhs-error", { detail: error }),
@@ -11485,7 +13236,8 @@ function EditorPanel({
                     );
                   },
                 },
-                "拖入图片，或点击选择 · 每篇最多 9 张",
+                ic("上传图片", 20),
+                h("span", null, "拖入图片，或点击选择 · 每篇最多 9 张"),
                 h("input", {
                   type: "file",
                   accept: "image/png,image/jpeg,image/webp",
@@ -11665,6 +13417,7 @@ function EditorPanel({
                 ),
               ),
           ),
+          h("div", { className: "xhs-section-divider" }),
           h(
             "div",
             { className: "xhs-2", style: { marginTop: 6 } },
@@ -11763,88 +13516,28 @@ function EditorPanel({
         ),
         h(
           "div",
-          { className: "xhs-stack" },
+          { className: "xhs-stack xhs-sticky-col" },
+          h(XhsNotePreview, {
+            host,
+            account,
+            form,
+            images,
+            picked,
+            onPick: setPicked,
+            hashtags,
+          }),
           h(
             Card,
-            { title: "笔记预览" },
-            h(
-              "div",
-              {
-                role: "article",
-                "aria-label": "图文预览",
-                style: {
-                  border: `1px solid ${C.line}`,
-                  borderRadius: 10,
-                  overflow: "hidden",
-                  maxWidth: 260,
-                },
-              },
-              h(
-                "div",
-                {
-                  style: {
-                    aspectRatio: "3 / 4",
-                    background: C.soft,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: C.muted,
-                    position: "relative",
-                  },
-                },
-                images[picked]
-                  ? h(PrivateImage, {
-                      host,
-                      image: images[picked],
-                      alt: `预览第${picked + 1}张`,
-                      style: {
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                      },
-                    })
-                  : "还没有图片",
-                h(
-                  "span",
-                  {
-                    className: "xhs-mark",
-                    style: {
-                      position: "absolute",
-                      right: 6,
-                      top: 6,
-                      background: "rgba(0,0,0,.55)",
-                      color: "#fff",
-                      borderRadius: 8,
-                      padding: "0 6px",
-                      fontSize: 11,
-                    },
-                  },
-                  `${images.length ? picked + 1 : 0} / ${images.length}`,
-                ),
-              ),
-              h(
-                "div",
-                { style: { padding: 10 } },
-                h("b", null, form.title || "标题"),
-                h(
-                  "div",
-                  {
-                    className: "xhs-meta",
-                    style: { margin: "5px 0", whiteSpace: "pre-wrap" },
-                  },
-                  (form.content || "正文").slice(0, 120),
-                ),
-                h(
-                  "div",
-                  { style: { color: "#2f5bd7", fontSize: 12 } },
-                  hashtags.map((t) => "#" + t).join(" "),
-                ),
-              ),
-            ),
-          ),
-          h(
-            Card,
-            { title: "发布前检查" },
+            {
+              title: "发布前检查",
+              right: checks
+                ? checks.blocking
+                  ? pill("存在阻断项", "bad", true)
+                  : rows(checks.items).some((i) => i.level === "warn")
+                  ? pill("有提醒", "warn", true)
+                  : pill("全部通过", "ok", true)
+                : pill("待检查"),
+            },
             rows(checks?.items).map((i) =>
               h(
                 Row,
@@ -11940,6 +13633,7 @@ function EditorPanel({
         h(Field, {
           label: "参考内容",
           multiline: true,
+          tall: true,
           value: imitate,
           onChange: setImitate,
         }),
@@ -12157,7 +13851,7 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
             tip: "文件和语音限 10 MiB，完整保存原件。AI 只整理正文，未解析的文件可手动填写说明。",
           },
           h("textarea", {
-            className: "xhs-textarea",
+            className: "xhs-textarea is-tall",
             value: textValue,
             disabled: readOnly || busy,
             "aria-label": "素材内容",
@@ -12168,18 +13862,22 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
           (images.length > 0 || file) &&
             h(
               "div",
-              { className: "xhs-meta" },
-              [
-                images.length ? `图片 ${images.length} 张` : "",
-                file ? `文件 ${file.name}` : "",
-                file && /\.(txt|md|csv)$/i.test(file.name)
-                  ? "完整保存原件。正文留空时自动提取 UTF-8 文本，最多 4000 字。"
-                  : file
-                  ? "仅保存原件，未解析内容。"
-                  : "",
-              ]
-                .filter(Boolean)
-                .join(" · "),
+              { className: "xhs-callout", style: { marginTop: 8 } },
+              h(
+                "span",
+                { style: { flex: 1 } },
+                [
+                  images.length ? `图片 ${images.length} 张` : "",
+                  file ? `文件 ${file.name}` : "",
+                  file && /\.(txt|md|csv)$/i.test(file.name)
+                    ? "完整保存原件。正文留空时自动提取 UTF-8 文本，最多 4000 字。"
+                    : file
+                    ? "仅保存原件，未解析内容。"
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              ),
               file &&
                 h(
                   Button,
@@ -12452,9 +14150,10 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
       { title: "素材资产库" },
       h(
         "div",
-        { style: { display: "flex", gap: 8, marginBottom: 8 } },
+        { className: "xhs-toolbar" },
         h(Select, {
           label: "",
+          ariaLabel: "按素材类型筛选",
           style: { width: 170, marginTop: 0 },
           value: filters.kind,
           onChange: (v) => setFilters({ ...filters, kind: v }),
@@ -12462,6 +14161,7 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
         }),
         h(Select, {
           label: "",
+          ariaLabel: "按归属筛选",
           style: { width: 150, marginTop: 0 },
           value: filters.owner,
           onChange: (v) => setFilters({ ...filters, owner: v }),
@@ -12474,6 +14174,7 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
         }),
         h(Select, {
           label: "",
+          ariaLabel: "按来源筛选",
           style: { width: 150, marginTop: 0 },
           value: filters.origin,
           onChange: (v) => setFilters({ ...filters, origin: v }),
@@ -12484,9 +14185,20 @@ function MaterialsPanel({ snapshot, host, readOnly, refresh, go }) {
             ["ai_reconstruct", "AI 重现"],
           ],
         }),
+        (filters.kind || filters.owner || filters.origin) &&
+          h(
+            "button",
+            {
+              type: "button",
+              className: "xhs-bulk-clear",
+              onClick: () => setFilters({ kind: "", owner: "", origin: "" }),
+            },
+            "重置筛选",
+          ),
       ),
       h(Table, {
         head: ["素材", "类型", "归属", "来源", "授权与边界", "已使用", ""],
+        rowClass: (i) => (shown[i]?.id === currentId ? "is-selected" : ""),
         body: shown.map((m) => [
           h(
             "button",
@@ -12659,36 +14371,40 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
           options: [["", "全部"], ...VISUALS.map((v) => [v, v])],
         }),
       ),
-    ),
-    h(
-      "div",
-      {
-        style: {
-          display: "flex",
-          gap: 8,
-          flexWrap: "wrap",
-          alignItems: "center",
-        },
-      },
-      h(Lock, {
-        children: `企业母版范围：${
-          rows(caps.template_scope).join(" + ") || "通用"
-        }`,
-      }),
-      pill(`平台母版 ${templates.length} 个`),
-      pill(`我提交的候选 ${subs.length} 个`),
-      templates.some((t) => t.available === false) &&
-        h(
-          "span",
-          { className: "xhs-meta" },
-          "未开通的母版类别需要平台为企业开通",
-        ),
-      cache.fetched_at &&
-        h(
-          "span",
-          { className: "xhs-meta" },
-          `同步于 ${fmt(cache.fetched_at, zone)}`,
-        ),
+      h(
+        "div",
+        { className: "xhs-card-meta-strip" },
+        h(Lock, {
+          children: `企业母版范围：${
+            rows(caps.template_scope).join(" + ") || "通用"
+          }`,
+        }),
+        pill(`平台母版 ${templates.length} 个`),
+        pill(`显示 ${shown.length} / ${templates.length}`),
+        pill(`我提交的候选 ${subs.length} 个`),
+        (filters.kind || filters.scope || filters.visual) &&
+          h(
+            "button",
+            {
+              type: "button",
+              className: "xhs-bulk-clear",
+              onClick: () => setFilters({ kind: "", scope: "", visual: "" }),
+            },
+            "重置筛选",
+          ),
+        templates.some((t) => t.available === false) &&
+          h(
+            "span",
+            { className: "xhs-meta" },
+            "未开通的母版类别需要平台为企业开通",
+          ),
+        cache.fetched_at &&
+          h(
+            "span",
+            { className: "xhs-meta" },
+            `同步于 ${fmt(cache.fetched_at, zone)}`,
+          ),
+      ),
     ),
     !templates.length &&
       h(
@@ -12704,7 +14420,7 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
           "section",
           {
             key: t.id,
-            className: "xhs-card",
+            className: "xhs-card xhs-tpl-card",
             style: t.available === false ? { opacity: 0.6 } : undefined,
           },
           h("h3", null, t.name),
@@ -13028,6 +14744,7 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
         h(Field, {
           label: "结构",
           multiline: true,
+          tall: true,
           value: suggest.structure,
           onChange: (v) => setSuggest({ ...suggest, structure: v }),
           placeholder: "例如：场景 → 3–5 条要点 → 收尾提醒",
@@ -13071,6 +14788,7 @@ function TemplatesPanel({ snapshot, host, readOnly, refresh, go }) {
         h(Field, {
           label: "样本正文",
           multiline: true,
+          tall: true,
           value: extract.content,
           onChange: (v) => setExtract({ ...extract, content: v }),
         }),
@@ -13273,11 +14991,59 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
         setOrgForm({ ...orgForm, fields: { ...orgForm.fields, [f]: v } }),
     });
   const list = docs.filter((d) => d.kind === kind);
+  const cardRight =
+    kind === "project"
+      ? h(
+          "div",
+          { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+          h(
+            Button,
+            {
+              primary: true,
+              disabled: readOnly,
+              onClick: () => setForm(blank("project")),
+            },
+            "添加项目",
+          ),
+          h(
+            "label",
+            { className: "xhs-btn" },
+            "从文件导入",
+            h("input", {
+              type: "file",
+              accept: ".csv,.tsv,.txt",
+              style: { display: "none" },
+              disabled: readOnly,
+              onChange: (e) => {
+                const f = e.target.files[0];
+                e.target.value = "";
+                if (f)
+                  importFile(f).catch((error) =>
+                    window.dispatchEvent(
+                      new CustomEvent("octop:xhs-error", { detail: error }),
+                    ),
+                  );
+              },
+            }),
+          ),
+        )
+      : kind === "person"
+      ? h(
+          Button,
+          {
+            primary: true,
+            disabled: readOnly,
+            onClick: () => setForm(blank("person")),
+          },
+          "添加人员",
+        )
+      : null;
   return h(
     Card,
     {
       title: "业务资料",
       tip: "生成内容时，价格、功效、适用条件等信息只从这里取，取不到就不写。发布前检查也会用它核对价格。",
+      right: cardRight,
     },
     h(
       "div",
@@ -13303,21 +15069,24 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
       ),
     ),
     kind === "org" &&
-      orgs.length > 0 &&
-      h(Select, {
-        label: "机构资料",
-        value: orgId,
-        options: [
-          ["", "新建机构资料"],
-          ...orgs.map((d) => [d.id, d.name + " · " + scopeLabel(d)]),
-        ],
-        onChange: setOrgId,
-      }),
-    kind === "org" &&
-      scopeSelect(
-        orgForm.scope,
-        (scope) => setOrgForm({ ...orgForm, scope }),
-        orgForm.locked,
+      h(
+        "div",
+        { className: orgs.length > 0 ? "xhs-2" : undefined },
+        orgs.length > 0 &&
+          h(Select, {
+            label: "机构资料",
+            value: orgId,
+            options: [
+              ["", "新建机构资料"],
+              ...orgs.map((d) => [d.id, d.name + " · " + scopeLabel(d)]),
+            ],
+            onChange: setOrgId,
+          }),
+        scopeSelect(
+          orgForm.scope,
+          (scope) => setOrgForm({ ...orgForm, scope }),
+          orgForm.locked,
+        ),
       ),
     kind === "org" && [
       h(
@@ -13429,40 +15198,6 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
         ]),
         empty: "还没有项目资料",
       }),
-      h(
-        "div",
-        { key: "a", className: "xhs-actions" },
-        h(
-          Button,
-          {
-            primary: true,
-            disabled: readOnly,
-            onClick: () => setForm(blank("project")),
-          },
-          "添加项目",
-        ),
-        h(
-          "label",
-          { className: "xhs-btn" },
-          "从文件导入",
-          h("input", {
-            type: "file",
-            accept: ".csv,.tsv,.txt",
-            style: { display: "none" },
-            disabled: readOnly,
-            onChange: (e) => {
-              const f = e.target.files[0];
-              e.target.value = "";
-              if (f)
-                importFile(f).catch((error) =>
-                  window.dispatchEvent(
-                    new CustomEvent("octop:xhs-error", { detail: error }),
-                  ),
-                );
-            },
-          }),
-        ),
-      ),
     ],
     kind === "person" && [
       h(Table, {
@@ -13503,19 +15238,6 @@ function BizDocsPanel({ snapshot, host, readOnly, refresh }) {
         "div",
         { key: "m", className: "xhs-meta", style: { marginTop: 8 } },
         "医疗、医美机构在这里录入医生资料与执业资质；内容里出现的专业信息必须能在这里找到来源。",
-      ),
-      h(
-        "div",
-        { key: "a", className: "xhs-actions" },
-        h(
-          Button,
-          {
-            primary: true,
-            disabled: readOnly,
-            onClick: () => setForm(blank("person")),
-          },
-          "添加人员",
-        ),
       ),
     ],
     preview &&
@@ -13630,6 +15352,8 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
   const accounts = rows(data.accounts);
   const [offset, setOffset] = useState(0);
   const [drag, setDrag] = useState(null);
+  const [overCell, setOverCell] = useState("");
+  const today = new Date();
   const monday = new Date();
   monday.setHours(0, 0, 0, 0);
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) + offset * 7);
@@ -13742,7 +15466,41 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
     { className: "xhs-stack" },
     h(
       Card,
-      { title: "排期日历" },
+      {
+        title: "排期日历",
+        right: h(
+          "div",
+          { className: "xhs-head-actions" },
+          ["marketing", "life", "knowledge"].map((k) =>
+            h(
+              "span",
+              { key: k, className: `xhs-pill nat-${k}` },
+              `${NATURE_MARK[k]} ${NATURE_LABELS[k]}`,
+            ),
+          ),
+          h(
+            Button,
+            {
+              disabled: readOnly,
+              onClick: async () => {
+                const result = await send(host, "plan.reschedule", {});
+                const last = result.data?.last_reschedule;
+                toast(
+                  last
+                    ? `已排好 ${last.scheduled} 篇${
+                        last.unplaced
+                          ? `，${last.unplaced} 篇在 14 天内排不进`
+                          : ""
+                      }`
+                    : "已重新排期",
+                );
+                await refresh();
+              },
+            },
+            "AI 重新排期",
+          ),
+        ),
+      },
       h(
         "div",
         {
@@ -13757,47 +15515,48 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
         h(Button, { onClick: () => setOffset(offset - 1) }, "上一周"),
         h("b", null, `${md(days[0])} 至 ${md(days[6])}`),
         h(Button, { onClick: () => setOffset(offset + 1) }, "下一周"),
-        h("span", { style: { flex: 1 } }),
-        ["marketing", "life", "knowledge"].map((k) =>
-          h(
-            "span",
-            { key: k, className: `xhs-pill nat-${k}` },
-            `${NATURE_MARK[k]} ${NATURE_LABELS[k]}`,
-          ),
-        ),
-        h(
-          Button,
-          {
-            disabled: readOnly,
-            onClick: async () => {
-              const result = await send(host, "plan.reschedule", {});
-              const last = result.data?.last_reschedule;
-              toast(
-                last
-                  ? `已排好 ${last.scheduled} 篇${
-                      last.unplaced
-                        ? `，${last.unplaced} 篇在 14 天内排不进`
-                        : ""
-                    }`
-                  : "已重新排期",
-              );
-              await refresh();
-            },
-          },
-          "AI 重新排期",
-        ),
+        offset !== 0 &&
+          h(Button, { onClick: () => setOffset(0) }, "回到本周"),
       ),
       h(Table, {
-        head: ["账号", ...days.map((d, i) => `${WEEKDAYS[i]} ${md(d)}`)],
+        head: [
+          "账号",
+          ...days.map((d, i) =>
+            sameDay(today.toISOString(), d)
+              ? h(
+                  "span",
+                  null,
+                  `${WEEKDAYS[i]} ${md(d)}`,
+                  h("span", { className: "xhs-cal-today" }, "今天"),
+                )
+              : `${WEEKDAYS[i]} ${md(d)}`,
+          ),
+        ],
         body: accounts.map((a) => [
           h("b", null, a.name || a.id),
-          ...days.map((day) =>
-            h(
+          ...days.map((day) => {
+            const cellKey = `${a.id}:${md(day)}`;
+            const isToday = sameDay(today.toISOString(), day);
+            return h(
               "div",
               {
-                style: { minHeight: 34, minWidth: 90 },
-                onDragOver: (e) => e.preventDefault(),
+                className: `xhs-cell xhs-cal-cell${
+                  overCell === cellKey ? " is-over" : ""
+                }${isToday ? " is-today" : ""}`,
+                onDragEnter: (e) => {
+                  e.preventDefault();
+                  setOverCell(cellKey);
+                },
+                onDragOver: (e) => {
+                  e.preventDefault();
+                  if (overCell !== cellKey) setOverCell(cellKey);
+                },
+                onDragLeave: (e) => {
+                  if (e.currentTarget.contains(e.relatedTarget)) return;
+                  setOverCell((prev) => (prev === cellKey ? "" : prev));
+                },
                 onDrop: () => {
+                  setOverCell("");
                   if (
                     drag &&
                     drag.account_id === a.id &&
@@ -13824,6 +15583,10 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
                       draggable:
                         !readOnly && !lockedForPublish(d.review_status),
                       onDragStart: () => setDrag(d),
+                      onDragEnd: () => {
+                        setDrag(null);
+                        setOverCell("");
+                      },
                       onClick: () => go("content", "editor", d.id),
                       title: d.title,
                     },
@@ -13834,8 +15597,8 @@ function CalendarPanel({ snapshot, host, readOnly, refresh, go }) {
                     )}`,
                   ),
                 ),
-            ),
-          ),
+            );
+          }),
         ]),
         empty: "还没有账号",
       }),
@@ -13909,7 +15672,6 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
     kind: "ask",
     status: "pending",
   });
-  const [selected, setSelected] = useState([]);
   const [edits, setEdits] = useState({});
   const [lead, setLead] = useState(null);
   const [phrases, setPhrases] = useState(null);
@@ -13941,6 +15703,11 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
           : i.kind === filters.kind)) &&
       (filters.status === "all" || statusOf(i) === filters.status),
   );
+  const selectableIds = shown
+    .filter((i) => isPending(i) && i.kind !== "negative")
+    .map((i) => i.id);
+  const { selected, setSelected, toggle } = useVisibleSelection(selectableIds);
+  const allSelected = selected.length > 0 && selected.length === selectableIds.length;
   const blocked = (i) => {
     const a = accounts.find((x) => x.id === i.account_id);
     if (!a) return "";
@@ -14032,6 +15799,7 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
         {
           label: "待你审核",
           value: pendingAll.filter((i) => i.kind !== "negative").length,
+          tone: pendingAll.some((i) => i.kind !== "negative") ? "warn" : "",
           sub: kinds(pendingAll, [
             ["question", "咨询"],
             ["intent", "意向"],
@@ -14040,6 +15808,7 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
         {
           label: "需要注意",
           value: pendingAll.filter((i) => i.kind === "negative").length,
+          tone: pendingAll.some((i) => i.kind === "negative") ? "bad" : "",
           sub: "负面评价，不自动起草",
         },
       ],
@@ -14062,7 +15831,7 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
       },
       h(
         "div",
-        { className: "xhs-4", style: { alignItems: "end", marginBottom: 6 } },
+        { className: "xhs-3", style: { marginBottom: 8 } },
         h(Select, {
           label: "账号",
           value: filters.account,
@@ -14096,14 +15865,46 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
             ["all", "全部"],
           ],
         }),
+      ),
+      h(
+        "div",
+        { className: "xhs-toolbar" },
+        h(Check, {
+          label: "全选可审核",
+          checked: allSelected,
+          disabled: readOnly || !selectableIds.length,
+          onChange: (checked) => setSelected(checked ? selectableIds : []),
+        }),
+        h(
+          "span",
+          { className: "xhs-meta" },
+          `当前 ${shown.length} 条 · 可批量审核 ${selectableIds.length} 条`,
+        ),
+      ),
+      selected.length > 0 &&
         h(
           "div",
-          null,
+          {
+            className: "xhs-bulkbar",
+            role: "region",
+            "aria-label": "批量审核操作",
+          },
+          h("span", { className: "xhs-bulk-count" }, `已选 ${selected.length} 条`),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "xhs-bulk-clear",
+              onClick: () => setSelected([]),
+            },
+            "取消选择",
+          ),
+          h("span", { className: "xhs-bulk-sep" }),
           h(
             Button,
             {
               primary: true,
-              disabled: readOnly || !selected.length,
+              disabled: readOnly,
               onClick: async () => {
                 for (const id of selected) {
                   const i = items.find((x) => x.id === id);
@@ -14122,7 +15923,6 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
             "批量通过所选",
           ),
         ),
-      ),
       shown.map((i) => {
         const draft = edits[i.id] ?? i.draft ?? "";
         const pending = isPending(i);
@@ -14132,25 +15932,22 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
           "div",
           {
             key: i.id,
-            className: "xhs-row",
+            className: `xhs-row${
+              i.kind === "negative" ? " is-alert-bad" : ""
+            }${selected.includes(i.id) ? " is-selected" : ""}`,
             style: { alignItems: "flex-start" },
           },
           h(
             "div",
-            { style: { flex: 1, minWidth: 0 } },
+            { className: "xhs-row-body" },
             h(
               "label",
               { className: "xhs-check" },
               h("input", {
                 type: "checkbox",
-                disabled: !pending || i.kind === "negative",
+                disabled: readOnly || !pending || i.kind === "negative",
                 checked: selected.includes(i.id),
-                onChange: (e) =>
-                  setSelected(
-                    e.target.checked
-                      ? [...selected, i.id]
-                      : selected.filter((x) => x !== i.id),
-                  ),
+                onChange: (e) => toggle(i.id, e.target.checked),
               }),
               h("span", null, h("b", null, `“${i.text}”`)),
             ),
@@ -14236,14 +16033,7 @@ function UpkeepPanel({ snapshot, host, readOnly, refresh, go }) {
           pending &&
             h(
               "div",
-              {
-                style: {
-                  display: "flex",
-                  gap: 6,
-                  flexWrap: "wrap",
-                  justifyContent: "flex-end",
-                },
-              },
+              { className: "xhs-row-acts" },
               i.kind !== "negative" &&
                 !draft &&
                 h(
@@ -14792,13 +16582,7 @@ function SettingsPanel({ snapshot, host, readOnly, refresh, go }) {
     h(
       "section",
       {
-        className: "xhs-card",
-        style: {
-          display: "flex",
-          gap: 10,
-          alignItems: "center",
-          flexWrap: "wrap",
-        },
+        className: "xhs-callout",
       },
       h(Lock, {
         children: eff.enterprise_paused
@@ -14807,7 +16591,7 @@ function SettingsPanel({ snapshot, host, readOnly, refresh, go }) {
       }),
       h(
         "span",
-        { style: { flex: 1 } },
+        { style: { flex: 1, minWidth: 200 } },
         "自动化上限、发布节奏、禁用词和高风险复核人由管理员在后台设定，这里只能设得更严。",
       ),
       h(
@@ -14822,13 +16606,16 @@ function SettingsPanel({ snapshot, host, readOnly, refresh, go }) {
       h(
         "div",
         { className: "xhs-grid" },
-        LEVEL_INFO.map(([key, label, sub, lines], i) =>
-          h(
+        LEVEL_INFO.map(([key, label, sub, lines], i) => {
+          const isCurrent = (mine.automation_level || "semi") === key;
+          const isOff = i > cap;
+          return h(
             "label",
             {
               key,
-              className: "xhs-card",
-              style: i > cap ? { opacity: 0.55 } : { cursor: "pointer" },
+              className: `xhs-level${isCurrent ? " is-active" : ""}${
+                isOff ? " is-off" : ""
+              }`,
             },
             h(
               "div",
@@ -14836,8 +16623,8 @@ function SettingsPanel({ snapshot, host, readOnly, refresh, go }) {
               h("input", {
                 type: "radio",
                 name: "xhs-auto",
-                checked: (mine.automation_level || "semi") === key,
-                disabled: readOnly || i > cap,
+                checked: isCurrent,
+                disabled: readOnly || isOff,
                 onChange: () =>
                   set({
                     automation_level: key,
@@ -14845,19 +16632,20 @@ function SettingsPanel({ snapshot, host, readOnly, refresh, go }) {
                   }),
               }),
               h("b", null, label),
-              i > cap && h(Lock, { children: "企业未允许" }),
+              isOff && h(Lock, { children: "企业未允许" }),
             ),
-            h("div", { className: "xhs-meta" }, sub),
+            h("div", { className: "xhs-meta", style: { marginTop: 4 } }, sub),
             lines.map((line) =>
               h(
                 "div",
-                { key: line, style: { fontSize: 12, marginTop: 3 } },
+                { key: line, style: { fontSize: 12, marginTop: 4 } },
                 line,
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ),
+      h("div", { className: "xhs-section-divider" }),
       h(
         "div",
         { className: "xhs-3" },
@@ -15008,23 +16796,27 @@ function SettingsPanel({ snapshot, host, readOnly, refresh, go }) {
             disabled: readOnly,
             onChange: setWords,
           }),
-          libraries.map((l) =>
-            h(
+          libraries.map((l, idx) => {
+            const libName =
+              typeof l === "string" ? l : l?.name || l?.id || `词库 ${idx + 1}`;
+            const libWords = typeof l === "object" && l ? rows(l.words) : [];
+            const libDisabled = typeof l === "object" && l?.enabled === false;
+            return h(
               Row,
               {
-                key: l.id || l.name,
-                title: l.name,
+                key: (typeof l === "string" ? l : l?.id || l?.name) || idx,
+                title: libName,
                 sub:
-                  l.description ||
-                  `${rows(l.words).length} 个词 · 平台内置，由平台运营维护`,
+                  (typeof l === "object" && l?.description) ||
+                  `${libWords.length} 个词 · 平台内置，由平台运营维护`,
               },
               pill(
-                l.enabled === false ? "企业未开通" : "已启用",
-                l.enabled === false ? "" : "ok",
-                l.enabled !== false,
+                libDisabled ? "企业未开通" : "已启用",
+                libDisabled ? "" : "ok",
+                !libDisabled,
               ),
-            ),
-          ),
+            );
+          }),
           !libraries.length &&
             h(
               Row,
@@ -15161,6 +16953,7 @@ function SettingsPanel({ snapshot, host, readOnly, refresh, go }) {
         h(Field, {
           label: "文案",
           multiline: true,
+          tall: true,
           value: test,
           onChange: setTest,
         }),
@@ -15287,6 +17080,7 @@ function ConsentPanel({ snapshot, host, readOnly, refresh, go }) {
         {
           label: "30 天内到期",
           value: expiring.length,
+          tone: expiring.length ? "warn" : "",
           sub: expiring[0]
             ? `${expiring[0].person} · ${Math.max(
                 0,
@@ -15305,6 +17099,7 @@ function ConsentPanel({ snapshot, host, readOnly, refresh, go }) {
         {
           label: "待补授权书",
           value: missing.length,
+          tone: missing.length ? "bad" : "",
           sub: missing.length ? "关联素材暂不可用" : "—",
         },
       ],
@@ -15316,6 +17111,8 @@ function ConsentPanel({ snapshot, host, readOnly, refresh, go }) {
         tip: "人物形象、真实经历、托管账号和案例资料的授权都登记在这里。撤回后，关联的素材冻结，未发布的草稿退回待制作，已发布的列出来由你处理。",
       },
       h(Table, {
+        rowClass: (i) =>
+          form.id && list[i]?.id === form.id ? "is-selected" : undefined,
         head: [
           "授权人",
           "授权内容",
@@ -15447,7 +17244,7 @@ function ConsentPanel({ snapshot, host, readOnly, refresh, go }) {
         },
         h(
           "div",
-          { className: "xhs-3" },
+          { className: "xhs-2" },
           h(Field, {
             label: "授权人",
             value: form.person,
@@ -15461,42 +17258,24 @@ function ConsentPanel({ snapshot, host, readOnly, refresh, go }) {
             onChange: (v) => setForm({ ...form, role: v }),
             options: Object.entries(ROLES),
           }),
-          h(
-            "label",
-            { className: "xhs-field" },
-            h("span", { className: "xhs-label" }, "有效期"),
-            h(
-              "span",
-              {
-                style: {
-                  display: "flex",
-                  gap: 4,
-                  alignItems: "center",
-                  marginTop: 5,
-                },
-              },
-              h("input", {
-                className: "xhs-input",
-                style: { marginTop: 0, minWidth: 0, flex: "1 1 0", padding: 6 },
-                type: "date",
-                "aria-label": "生效日期",
-                value: form.valid_from,
-                disabled: readOnly,
-                onChange: (e) =>
-                  setForm({ ...form, valid_from: e.target.value }),
-              }),
-              "至",
-              h("input", {
-                className: "xhs-input",
-                style: { marginTop: 0, minWidth: 0, flex: "1 1 0", padding: 6 },
-                type: "date",
-                "aria-label": "到期日期",
-                value: form.valid_to,
-                disabled: readOnly,
-                onChange: (e) => setForm({ ...form, valid_to: e.target.value }),
-              }),
-            ),
-          ),
+        ),
+        h(
+          "div",
+          { className: "xhs-2" },
+          h(Field, {
+            label: "生效日期",
+            type: "date",
+            value: form.valid_from,
+            disabled: readOnly,
+            onChange: (v) => setForm({ ...form, valid_from: v }),
+          }),
+          h(Field, {
+            label: "到期日期",
+            type: "date",
+            value: form.valid_to,
+            disabled: readOnly,
+            onChange: (v) => setForm({ ...form, valid_to: v }),
+          }),
         ),
         h("div", { className: "xhs-label" }, "授权内容"),
         h(
@@ -15844,7 +17623,7 @@ function EntitlementPanel({ snapshot, host, readOnly, refresh }) {
     h(
       "section",
       {
-        className: "xhs-card",
+        className: "xhs-card xhs-hero-license",
         style: {
           display: "flex",
           gap: 12,
@@ -15890,10 +17669,7 @@ function EntitlementPanel({ snapshot, host, readOnly, refresh }) {
     ),
     h(
       "div",
-      {
-        className: "xhs-grid",
-        style: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
-      },
+      { className: "xhs-grid-3" },
       FEATURE_INFO.map(([key, label, unlocks]) =>
         h(
           "section",
@@ -15941,6 +17717,28 @@ function EntitlementPanel({ snapshot, host, readOnly, refresh }) {
         {
           title: "我的用量与企业额度",
           tip: "红色是我的用量，紫色是企业合计。",
+          right: h(
+            "span",
+            { className: "xhs-legend-dots" },
+            h(
+              "span",
+              null,
+              h("span", {
+                className: "xhs-legend-dot",
+                style: { background: "#ff2442" },
+              }),
+              "我的用量",
+            ),
+            h(
+              "span",
+              null,
+              h("span", {
+                className: "xhs-legend-dot",
+                style: { background: "#7c3aed" },
+              }),
+              "企业合计",
+            ),
+          ),
         },
         q(
           "本月内容",
@@ -16240,8 +18038,29 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
     ordered,
     h(
       Card,
-      { title: "号设档案库" },
+      {
+        title: "号设档案库",
+        right: h(
+          "div",
+          { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+          h(
+            Button,
+            {
+              primary: true,
+              disabled: readOnly,
+              onClick: () => go("build", "personas"),
+            },
+            "批量生成账号人设",
+          ),
+          h(
+            Button,
+            { disabled: readOnly, onClick: () => go("build", "accounts") },
+            "添加自定义角色",
+          ),
+        ),
+      },
       h(Table, {
+        rowClass: (i) => (accounts[i]?.id === account?.id ? "is-selected" : ""),
         head: [
           "账号",
           "年龄 / 性别 / 地区",
@@ -16269,24 +18088,6 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
         }),
         empty: "还没有账号",
       }),
-      h(
-        "div",
-        { className: "xhs-actions" },
-        h(
-          Button,
-          {
-            primary: true,
-            disabled: readOnly,
-            onClick: () => go("build", "personas"),
-          },
-          "批量生成账号人设",
-        ),
-        h(
-          Button,
-          { disabled: readOnly, onClick: () => go("build", "accounts") },
-          "添加自定义角色",
-        ),
-      ),
     ),
     account &&
       h(
@@ -16431,6 +18232,7 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
               h(
                 Row,
                 {
+                  className: "is-alert-warn",
                   title: `正在转交给 ${transfer.to_member_name || "同事"}`,
                   sub: (TRANSFER_STATUS[transfer.status] || [
                     transfer.status,
@@ -16489,7 +18291,7 @@ function AccountProfilePanel({ snapshot, host, readOnly, refresh, go, focus }) {
                 return null;
               return h(
                 "div",
-                { key: group },
+                { key: group, style: { marginBottom: 10 } },
                 h("div", { className: "xhs-label" }, label),
                 list.map((i) =>
                   h(
@@ -17369,6 +19171,19 @@ function XhsOpsPage({ host, license }) {
     consent: () => h(ConsentPanel, common),
     entitlement: () => h(EntitlementPanel, common),
   };
+  const hasActionAlert = rows(snapshot.data.alerts).some(
+    (a) => a.level === "action",
+  );
+  const hasPendingDraft = rows(snapshot.data.drafts).some(
+    (d) => (d.review_status || "pending_review") === "pending_review",
+  );
+  const hasPendingReply = rows(snapshot.data.reply_items).some(
+    (i) => i.status === "new" || i.status === "failed",
+  );
+  const tabDot = (id) =>
+    (id === "alerts" && hasActionAlert) ||
+    (id === "plan" && hasPendingDraft) ||
+    (id === "upkeep" && hasPendingReply);
   const panel =
     !readOnly && !allowed(current)
       ? h(FeatureLocked, { locale })
@@ -17467,7 +19282,6 @@ function XhsOpsPage({ host, license }) {
               setTab(g.tabs.find(allowed)?.id || g.tabs[0].id);
             },
           },
-          ic(g.label),
           g.label,
         ),
       ),
@@ -17487,8 +19301,9 @@ function XhsOpsPage({ host, license }) {
             },
             title: readOnly || allowed(item) ? undefined : "未分配给你",
           },
-          ic(item.label),
           item.label,
+          tabDot(item.id) &&
+            h("span", { className: "xhs-tab-dot", "aria-hidden": true }),
           !readOnly &&
             !allowed(item) &&
             h("span", { "aria-hidden": true }, " 🔒"),
@@ -17498,13 +19313,15 @@ function XhsOpsPage({ host, license }) {
     error &&
       h(
         "div",
-        { className: "xhs-card xhs-danger", style: { marginBottom: 12 } },
-        error,
+        {
+          className: "xhs-callout bad",
+          style: { marginBottom: 12, justifyContent: "space-between" },
+        },
+        h("span", { style: { flex: 1, minWidth: 0 } }, error),
         h(
           "button",
           {
             className: "xhs-btn",
-            style: { marginLeft: 10 },
             onClick: () => setError(""),
           },
           "关闭",
@@ -17514,8 +19331,8 @@ function XhsOpsPage({ host, license }) {
       h(
         "div",
         {
-          className: "xhs-card",
-          style: { marginBottom: 12, borderColor: C.amber },
+          className: "xhs-callout warn",
+          style: { marginBottom: 12 },
         },
         "当前授权为只读状态，编辑、发布和协作操作已禁用。",
       ),

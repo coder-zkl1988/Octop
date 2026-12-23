@@ -391,6 +391,46 @@ function renderPage(features = ALL, rules: Row = {}) {
 }
 
 describe("小红薯运营 workbench", () => {
+  it("uses a fresh key only for an explicitly stopped audit on the same page", async () => {
+    const { snapshot, host, Page, posts } = fixture();
+    snapshot.data.runs = [];
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("发布与历史");
+    fireEvent.change(screen.getByLabelText("任务类型"), {
+      target: { value: "audit" },
+    });
+    fireEvent.change(screen.getByLabelText("账号"), {
+      target: { value: "a1" },
+    });
+    const preview = async () => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "生成操作预览" }),
+      );
+      await screen.findByRole("button", { name: "确认并开始" });
+      return posts.filter((p) => p.command === "run.precheck").slice(-1)[0]
+        .payload;
+    };
+    const first = await preview();
+    expect(first.kind).toBe("audit");
+    expect(first.draft_id).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "返回检查" }));
+    expect((await preview()).idempotency_key).toBe(first.idempotency_key);
+    snapshot.data.runs = [{ ...first, id: "audit-1", status: "unknown" }];
+    fireEvent.click(screen.getByRole("button", { name: "确认并开始" }));
+    const stop = await screen.findByRole("button", {
+      name: "确认手机任务已停止",
+    });
+    snapshot.data.runs[0].status = "stopped_unverified";
+    fireEvent.click(stop);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "确认手机任务已停止" }),
+      ).toBeNull(),
+    );
+    expect((await preview()).idempotency_key).not.toBe(first.idempotency_key);
+    expect(posts.filter((p) => p.command === "run.start")).toHaveLength(1);
+  });
+
   it("opens on the overview and renders every workbench tab", async () => {
     renderPage();
     expect(await screen.findByText("系统已为你准备好")).toBeInTheDocument();
@@ -837,7 +877,7 @@ describe("小红薯运营 workbench", () => {
         account_id: "a1",
         device_id: "p1",
         kind: "publish",
-        at: "2026-12-20T10:00:00+08:00",
+        at: new Date(Date.now() - 60000).toISOString(),
         status: "awaiting_confirmation",
         title: "定时笔记",
       },
@@ -971,9 +1011,15 @@ describe("XHS project and queue boundaries", () => {
       { ...slot, id: "checking", source: "run", status: "platform_reviewing" },
     ];
     render(<Page host={host} license={snapshot.license} />);
+    expect(await screen.findByText("2 篇已排期")).toBeInTheDocument();
+    expect(screen.getByText("到点待确认 1")).toBeInTheDocument();
+    await openXhsTab("执行队列");
+    expect(screen.getAllByRole("button", { name: "确认执行" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("tab", { name: /排队中/ }));
     expect(
-      await screen.findByText(/2 篇已排期 · 1 篇到点待你确认/),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "确认执行" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "改时间" })).toBeInTheDocument();
   });
   it("requires explicit project and account, clears stale checks, and posts only selected targets", async () => {
     const { snapshot, host, Page, posts } = fixture();
@@ -1020,5 +1066,458 @@ describe("XHS project and queue boundaries", () => {
         },
       ]),
     );
+  });
+
+  it("closes dialogs on Escape and via the top-right close button", async () => {
+    renderPage();
+    const trigger = await screen.findByRole("button", {
+      name: "暂停全部自动任务",
+    });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(
+      screen.getByRole("dialog", { name: "暂停全部自动任务" }),
+    ).toBeInTheDocument();
+    const close = screen.getByRole("button", { name: "关闭弹窗" });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+    expect(screen.getByRole("button", { name: "暂停" })).toHaveFocus();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    expect(
+      screen.queryByRole("dialog", { name: "暂停全部自动任务" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "暂停全部自动任务" }));
+    fireEvent.click(screen.getByRole("button", { name: "关闭弹窗" }));
+    expect(
+      screen.queryByRole("dialog", { name: "暂停全部自动任务" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("marks the active automation tier card in settings", async () => {
+    renderPage();
+    await openXhsTab("自动化与风控");
+    const semiRadio = screen.getByRole("radio", { name: /半自动/ });
+    const fullRadio = screen.getByRole("radio", { name: /全自动/ });
+    expect(semiRadio.closest("label")).toHaveClass("xhs-level", "is-active");
+    expect(fullRadio.closest("label")).toHaveClass("xhs-level", "is-off");
+  });
+
+  it("reveals upkeep bulk approval only after selecting replies and supports select-all", async () => {
+    const { posts } = renderPage();
+    await openXhsTab("笔记维护");
+    expect(
+      screen.queryByRole("button", { name: "批量通过所选" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "全选可审核" }));
+    expect(
+      screen.getByRole("region", { name: "批量审核操作" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "批量通过所选" }));
+    await waitFor(() =>
+      expect(posts).toContainEqual({
+        command: "reply.approve",
+        payload: { id: "r2", version: 1, handwritten: false },
+      }),
+    );
+  });
+
+  it("shows a back-to-this-week button after navigating calendar weeks", async () => {
+    renderPage();
+    await openXhsTab("排期日历");
+    expect(
+      screen.queryByRole("button", { name: "回到本周" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "下一周" }));
+    const back = screen.getByRole("button", { name: "回到本周" });
+    expect(back).toBeInTheDocument();
+    fireEvent.click(back);
+    expect(
+      screen.queryByRole("button", { name: "回到本周" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("highlights the currently opened draft row in the editor", async () => {
+    renderPage();
+    await openXhsTab("创作编辑器");
+    const editButtons = screen.getAllByRole("button", { name: "编辑" });
+    fireEvent.click(editButtons[0]);
+    expect(
+      await screen.findByRole("article", { name: "图文预览" }),
+    ).not.toHaveTextContent("0/0");
+    expect(editButtons[0].closest(".xhs-row")).toHaveClass("is-active");
+    expect(editButtons[1].closest(".xhs-row")).not.toHaveClass("is-active");
+  });
+
+  it("navigates from overview KPI cards and shows the last instruction quote", async () => {
+    renderPage();
+    expect(await screen.findByText("“多一些生活内容”")).toBeInTheDocument();
+    expect(screen.getByText("阿北 · 账号已暂停")).toBeInTheDocument();
+    expect(
+      screen.getByText("阿北 · 账号已暂停").closest(".xhs-row"),
+    ).toHaveClass("is-alert-bad");
+    fireEvent.click(screen.getByRole("button", { name: /待审核内容/ }));
+    expect(await screen.findByText("内容任务池")).toBeInTheDocument();
+  });
+
+  it("hides bulk approval on the overview when no drafts await review", async () => {
+    const value = fixture();
+    value.snapshot.data.drafts = value.snapshot.data.drafts.filter(
+      (d: Row) => d.review_status !== "pending_review",
+    );
+    render(<value.Page host={value.host} license={value.snapshot.license} />);
+    expect(await screen.findByText("没有待审核的内容")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "批量通过所选" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("approves only explicitly checked drafts from the four visible overview rows", async () => {
+    const { snapshot, host, Page, posts } = fixture();
+    const draft = snapshot.data.drafts[0];
+    snapshot.data.drafts = [1, 2, 3, 4, 5].map((i) => ({
+      ...draft,
+      id: "d" + i,
+      title: "待审核草稿" + i,
+      checks: { ...draft.checks, blocking: i === 1 },
+    }));
+    render(<Page host={host} license={snapshot.license} />);
+    await screen.findByText("待审核草稿1");
+    expect(screen.queryByText("待审核草稿5")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "批量通过所选" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("选择 待审核草稿1")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("选择 待审核草稿2"));
+    fireEvent.click(screen.getByLabelText("选择 待审核草稿4"));
+    fireEvent.click(screen.getByRole("button", { name: "批量通过所选" }));
+    await waitFor(() =>
+      expect(posts).toEqual([
+        {
+          command: "plan.update",
+          payload: { action: "approve", ids: ["d2", "d4"] },
+        },
+      ]),
+    );
+    expect(
+      screen.queryByRole("button", { name: "批量通过所选" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps plan selection and bulk actions limited to editable drafts still in the filter", async () => {
+    const { posts } = renderPage();
+    await openXhsTab("内容计划");
+    fireEvent.click(screen.getByRole("tab", { name: /^全部/ }));
+    expect(screen.getByLabelText("选择 周末咖啡店")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("全选当前列表"));
+    const bar = screen.getByRole("region", { name: "批量操作" });
+    expect(bar).toHaveTextContent("已选 2 篇");
+    const mine = screen.getByLabelText("只看我需要处理的");
+    fireEvent.click(mine);
+    expect(
+      screen.queryByLabelText("选择 通勤大衣怎么选"),
+    ).not.toBeInTheDocument();
+    expect(bar).toHaveTextContent("已选 1 篇");
+    fireEvent.click(mine);
+    expect(screen.getByLabelText("选择 通勤大衣怎么选")).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "批量通过" }));
+    await waitFor(() =>
+      expect(posts).toEqual([
+        { command: "plan.update", payload: { action: "approve", ids: ["d1"] } },
+      ]),
+    );
+  });
+
+  it("keeps queue KPI counts, status filters, timelines and visible rows in sync", async () => {
+    const { snapshot, host, Page } = fixture();
+    const pending = snapshot.data.queue[0];
+    snapshot.data.queue.push({
+      ...pending,
+      id: "running",
+      source: "run",
+      status: "running",
+      title: "进行中的发布",
+    });
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("执行队列");
+    const blocks = document.querySelectorAll<HTMLElement>(".xhs-blk");
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0].style.left).toBe(blocks[1].style.left);
+    expect(blocks[0].style.top).not.toBe(blocks[1].style.top);
+    fireEvent.click(screen.getByRole("button", { name: /^执行中/ }));
+    expect(
+      screen.getByRole("tab", { name: /执行中/, selected: true }),
+    ).toHaveTextContent("1");
+    expect(screen.getByText(/进行中的发布/)).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "确认执行" }),
+    ).not.toBeInTheDocument();
+    expect(document.querySelectorAll(".xhs-blk")).toHaveLength(1);
+    const attention = screen.getByRole("button", { name: /^待处理/ });
+    expect(attention).toHaveTextContent("1");
+    fireEvent.click(attention);
+    expect(screen.getByRole("button", { name: "确认执行" })).toBeVisible();
+    expect(screen.queryByText(/进行中的发布/)).not.toBeInTheDocument();
+    expect(document.querySelectorAll(".xhs-blk")).toHaveLength(1);
+  });
+
+  it("explains why a platform notice cannot be recorded before adding an account", async () => {
+    const { snapshot, host, Page } = fixture();
+    snapshot.data.accounts = [];
+    snapshot.data.account_health = [];
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("异常与告警");
+    expect(screen.getByRole("button", { name: "登记平台通知" })).toBeDisabled();
+    expect(screen.getByText(/添加账号后.*登记平台通知/)).toBeVisible();
+  });
+
+  it("sorts urgent devices first, filters queue statuses, and highlights unbound accounts", async () => {
+    const { snapshot, host, Page } = fixture();
+    snapshot.data.queue = [
+      {
+        id: "q-done",
+        source: "run",
+        kind: "nurture",
+        device_id: "phone-ok",
+        account_id: "a1",
+        at: "2026-12-23T10:00:00Z",
+        status: "completed",
+      },
+      {
+        id: "q-blocked",
+        source: "run",
+        kind: "publish",
+        device_id: "phone-bad",
+        account_id: "a1",
+        at: "2026-12-23T11:00:00Z",
+        status: "blocked",
+      },
+    ];
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("执行队列");
+    expect(screen.getByLabelText("到点的发布策略")).toBeInTheDocument();
+    expect(screen.getByText("1 个未绑定")).toBeInTheDocument();
+    const badHeading = screen.getByRole("heading", { name: /phone-bad/ });
+    const okHeading = screen.getByRole("heading", { name: /phone-ok/ });
+    expect(
+      badHeading.compareDocumentPosition(okHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /已完成/ }));
+    expect(
+      screen.queryByRole("heading", { name: /phone-bad/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /phone-ok/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /排队中/ }));
+    expect(screen.getByText("当前筛选下没有任务")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "查看全部" }));
+    expect(
+      screen.getByRole("heading", { name: /phone-bad/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps old unresolved alerts visible without counting them as recent or newly paused", async () => {
+    const { snapshot, host, Page } = fixture();
+    const old = new Date(Date.now() - 9 * 86400000).toISOString();
+    const today = new Date().toISOString();
+    const paused = snapshot.data.alerts[0];
+    snapshot.data.alerts = [
+      { ...paused, at: old },
+      { ...paused, id: "old", at: old, level: "auto", label: "过去的记录" },
+      {
+        ...paused,
+        id: "recent",
+        at: today,
+        level: "auto",
+        label: "今天的记录",
+      },
+    ];
+    snapshot.data.accounts[0].paused = true;
+    snapshot.data.accounts[0].safety_pause = { code: "rate_limited", at: old };
+    snapshot.data.account_health[0].state = "paused";
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("异常与告警");
+    expect(screen.getByText("阿北 · 账号已暂停")).toBeVisible();
+    expect(screen.queryByText("过去的记录")).toBeNull();
+    expect(screen.getByText("今天的记录")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /7 天内异常 1 1 次已自动处理/ }),
+    ).toBeEnabled();
+    expect(
+      screen.getByText("今日自动暂停").closest(".xhs-stat"),
+    ).toHaveTextContent("0—");
+  });
+
+  it("prevents a long platform notice from being silently truncated", async () => {
+    const { posts } = renderPage();
+    await openXhsTab("异常与告警");
+    fireEvent.click(screen.getByRole("button", { name: "登记平台通知" }));
+    const input = screen.getByLabelText("通知内容");
+    const submit = screen.getByRole("button", { name: "登记" });
+    const full = "提醒".repeat(100);
+    fireEvent.change(input, { target: { value: full + "！" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("超出 1 字");
+    expect(submit).toBeDisabled();
+    expect(posts).toHaveLength(0);
+    fireEvent.change(input, { target: { value: full } });
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(posts).toContainEqual({
+        command: "notice.record",
+        payload: { account_id: "a1", text: full, restricted: false },
+      }),
+    );
+  });
+
+  it("shows dash for zero paused alerts, online device pill, and health actions", async () => {
+    const { snapshot, host, Page } = fixture();
+    snapshot.data.alerts = [];
+    snapshot.data.account_health = [
+      {
+        account_id: "a1",
+        login: "ok",
+        device_id: "phone",
+        device_online: true,
+        nurture_rate: 90,
+        publish_ok: 1,
+        publish_total: 1,
+        publish_unknown: 0,
+        notices: [],
+        state: "healthy",
+      },
+    ];
+    snapshot.devices = [{ device_id: "phone", name: "测试机", online: true }];
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("异常与告警");
+    expect(screen.getByText("全部正常")).toBeInTheDocument();
+    expect(screen.getByText("健康账号").closest(".xhs-stat")).toHaveClass(
+      "is-ok",
+    );
+    expect(
+      screen.getByText("今日自动暂停").closest(".xhs-stat"),
+    ).toHaveTextContent("—");
+    expect(
+      screen.getByRole("button", { name: "登记平台通知" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "导出健康记录" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("在线")).toBeInTheDocument();
+  });
+
+  it("filters run records by status tabs in RunPanel", async () => {
+    const { snapshot, host, Page } = fixture();
+    snapshot.data.runs = [
+      {
+        id: "r-run",
+        kind: "publish",
+        status: "running",
+        account_id: "a1",
+        created_at: "2026-12-23T08:00:00Z",
+        draft_snapshot: { title: "进行中稿件" },
+      },
+      {
+        id: "r-err",
+        kind: "publish",
+        status: "unknown",
+        account_id: "a1",
+        created_at: "2026-12-23T09:00:00Z",
+        draft_snapshot: { title: "异常稿件" },
+      },
+    ];
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("发布与历史");
+    expect(screen.getByText(/异常稿件/).closest(".xhs-row")).toHaveClass(
+      "is-alert-bad",
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /进行中/ }));
+    expect(screen.getByText(/进行中稿件/)).toBeInTheDocument();
+    expect(screen.queryByText(/异常稿件/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /待核验/ }));
+    expect(screen.getByText("当前筛选下暂无运行记录")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "查看全部" }));
+    expect(screen.getByText(/异常稿件/)).toBeInTheDocument();
+  });
+
+  it("places report KPIs above migration tools", async () => {
+    const { snapshot, host, Page } = fixture();
+    snapshot.data.reports = {
+      date: "2026-12-23",
+      dates: ["2026-12-22", "2026-12-23"],
+      timezone: "Asia/Shanghai",
+      totals: {
+        runs: 3,
+        planned: 6,
+        browsed: 5,
+        like: 2,
+        collect: 1,
+        follow: 0,
+        unresolved_chunks: 1,
+      },
+      accounts: [],
+      keywords: [
+        {
+          keyword: "通勤穿搭",
+          planned: 3,
+          browsed: 3,
+          interactions: 1,
+          unresolved_chunks: 0,
+          verdict: "good",
+        },
+      ],
+      home: { browsed: 2, interactions: 1, observations: 1 },
+      anomalies: [],
+      projects: {},
+    };
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("复盘报表");
+    const unresolved = screen.getByText("未决块");
+    const migration = screen.getByText("同步与历史导入演练");
+    expect(unresolved.closest(".xhs-stat")).toHaveClass("is-bad");
+    expect(
+      unresolved.compareDocumentPosition(migration) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("highlights the row being edited in ConsentPanel", async () => {
+    const { snapshot, host, Page } = fixture();
+    snapshot.data.authorizations = [
+      {
+        id: "c1",
+        person: "王小美",
+        role: "employee",
+        covers: ["portrait"],
+        account_ids: ["a1"],
+        valid_from: "2026-01-01",
+        valid_to: "2028-01-01",
+        status: "active",
+        proof_asset: "auth.pdf",
+      },
+    ];
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("授权台账");
+    const viewBtn = screen.getByRole("button", { name: "查看" });
+    fireEvent.click(viewBtn);
+    expect(viewBtn.closest("tr")).toHaveClass("is-selected");
+  });
+
+  it("renders string sensitive-word libraries without React key warnings", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      renderPage();
+      await openXhsTab("自动化与风控");
+      expect(screen.getByText("医疗美容")).toBeInTheDocument();
+      const keyWarnings = errorSpy.mock.calls.filter((args) =>
+        args.join(" ").includes('unique "key" prop'),
+      );
+      expect(keyWarnings).toHaveLength(0);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from http.cookies import SimpleCookie
-from typing import Any, cast
+from typing import Any, NoReturn, cast
 
 import httpx
 
@@ -64,9 +64,37 @@ def session_entry(server: Any, user_id: int) -> dict[str, str]:
         entry = _load_persisted_session(server, user_id)
         if entry:
             sessions[user_id] = entry
+            server._enterprise_auth_sessions = sessions
     if not entry or not entry.get("cookies"):
         raise OctopError(ErrorCode.TOKEN_EXPIRED, "enterprise session expired", status=401)
     return entry
+
+
+def discard_session(
+    server: Any, user_id: int, entry: dict[str, str] | None, sent_cookie: str | None
+) -> bool:
+    """Discard only the session we started with, even across an awaited request."""
+    sessions = getattr(server, "_enterprise_auth_sessions", {})
+    current = sessions.get(user_id)
+    if current is None:
+        return True
+    if entry is None or current is not entry or entry.get("cookies") != sent_cookie:
+        return False
+    sessions.pop(user_id, None)
+    clear_persisted_session(server, user_id)
+    return True
+
+
+def expire_session(server: Any, user_id: int, entry: dict[str, str], sent_cookie: str) -> NoReturn:
+    if not discard_session(server, user_id, entry, sent_cookie):
+        # An old request must not tell the dashboard to discard a newer login.
+        raise OctopError(
+            ErrorCode.FORBIDDEN,
+            "enterprise session changed",
+            status=409,
+            details={"reason": "enterprise_session_changed"},
+        )
+    raise OctopError(ErrorCode.TOKEN_EXPIRED, "enterprise session expired", status=401)
 
 
 async def request(
@@ -135,20 +163,7 @@ async def _send(
             ErrorCode.AUTH_FAILED, "enterprise backend unavailable", status=503
         ) from exc
     if response.status_code == 401:
-        sessions = getattr(server, "_enterprise_auth_sessions", {})
-        current = sessions.get(user_id)
-        if current is entry and current.get("cookies") == headers["Cookie"]:
-            sessions.pop(user_id, None)
-            clear_persisted_session(server, user_id)
-        elif current and current.get("cookies"):
-            # An old request must not tell the dashboard to discard a newer login.
-            raise OctopError(
-                ErrorCode.FORBIDDEN,
-                "enterprise session changed",
-                status=409,
-                details={"reason": "enterprise_session_changed"},
-            )
-        raise OctopError(ErrorCode.TOKEN_EXPIRED, "enterprise session expired", status=401)
+        expire_session(server, user_id, entry, headers["Cookie"])
     if response.status_code >= 400:
         reason = ""
         try:

@@ -2988,8 +2988,9 @@ class AgentManager:
         *,
         provider_name: str | None = None,
         active_model_changed: bool = False,
+        defer_reload: bool = False,
     ) -> None:
-        """Sync harness factory from DB, then reload impacted agents (awaited).
+        """Sync the factory immediately. Sign-out can defer the per-agent rebuild.
 
         When *provider_name* or *active_model_changed* is set, only the impact set
         is rebuilt. With neither set (backup restore, OAuth, unknown), all enabled
@@ -3007,12 +3008,15 @@ class AgentManager:
         self._prune_stale_thread_models(provider_name=provider_name)
         if self._harness_manager.shared_factory is None:
             return
-        await self._reload_agents(
-            self._provider_reload_impact_ids(
-                provider_name=provider_name,
-                active_model_changed=active_model_changed,
-            )
+        impacted = self._provider_reload_impact_ids(
+            provider_name=provider_name,
+            active_model_changed=active_model_changed,
         )
+        if defer_reload:
+            for agent_id in impacted:
+                self._schedule_reload(agent_id)
+        else:
+            await self._reload_agents(impacted)
 
     # ------------------------------------------------------------------
     # Connectors & MCP — OAuth refresh and pre-chat tool loading

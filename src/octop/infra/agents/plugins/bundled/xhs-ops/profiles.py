@@ -812,11 +812,17 @@ async def execute(ctx: Any, domain: Any, run_id: str) -> None:
         active_task_id = run["task_id"]
         interaction_stopped = False
         async with asyncio.timeout(timeout):
+            task = _task(domain, kind, account, data)
+            phone_policy = _policy(domain, kind)
+            if kind == "account_identity" and account.get("platform_account_id"):
+                phone_policy = domain.scoped_policy(
+                    ctx.device(account["device_id"]), kind, run["task_id"], task, phone_policy
+                )
             result = await ctx.run_phone(
                 account["device_id"],
-                _task(domain, kind, account, data),
+                task,
                 task_id=run["task_id"],
-                policy=_policy(domain, kind),
+                policy=phone_policy,
                 max_steps=steps,
                 idle_timeout_s=120,
             )
@@ -979,6 +985,8 @@ async def execute(ctx: Any, domain: Any, run_id: str) -> None:
                 phone_finished=finished,
                 updated_at=domain.now(),
             )
+            if kind == "account_identity" and outcome != "success":
+                record["error"] = domain.profile_read_failure(result) or "READBACK_NOT_VERIFIED"
             owner = domain.find(current, "accounts", account["id"])
             if domain.account_identity(owner) != run["account_snapshot"]:
                 record.update(status="unknown", error="account_snapshot_changed")

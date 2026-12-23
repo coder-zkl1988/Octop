@@ -1123,19 +1123,22 @@ async def execute(ctx: Any, domain: Any, run_id: str, attempt: int) -> None:
                 ),
             )
             async with asyncio.timeout(chunk_timeout):
+                task = _task(
+                    domain,
+                    account,
+                    run["plan"],
+                    chunk,
+                    browse_cfg,
+                    ops_notes=project_row.get("ops_notes"),
+                    browse_rules=(snapshot.get("member_settings") or {}).get("browse_rules"),
+                )
                 result = await ctx.run_phone(
                     account["device_id"],
-                    _task(
-                        domain,
-                        account,
-                        run["plan"],
-                        chunk,
-                        browse_cfg,
-                        ops_notes=project_row.get("ops_notes"),
-                        browse_rules=(snapshot.get("member_settings") or {}).get("browse_rules"),
-                    ),
+                    task,
                     task_id=task_id,
-                    policy=policy,
+                    policy=domain.scoped_policy(
+                        ctx.device(account["device_id"]), "daily", task_id, task, policy
+                    ),
                     max_steps=steps,
                     idle_timeout_s=120,
                 )

@@ -2472,6 +2472,7 @@ async def _reply_delete(ctx: Any, domain: Any, payload: dict[str, Any]) -> None:
             "comment_author": item["author"],
             "comment_text": item["text"],
             "text": item["sent_text"],
+            "reply_version": item["version"],
         },
         key=f"reply_delete:{item['id']}",
     )
@@ -2535,7 +2536,14 @@ async def start_run(
     key: str,
 ) -> None:
     require_running(ctx, doc)
-    domain.ready(ctx, account, kind="comment" if kind in {"reply", "reply_delete"} else kind)
+    device = domain.ready(
+        ctx, account, kind="comment" if kind in {"reply", "reply_delete"} else kind
+    )
+    if kind == "reply_delete" and (
+        device.get("xhs_policy_version") != 1
+        or "LONGPRESS" not in device.get("supported_actions", [])
+    ):
+        _fail("phone_actions_unsupported", 409)
     if account.get("paused"):
         _fail("account_paused", 409)
     op_key = domain.digest({"kind": kind, "account": account["id"], "key": key})
@@ -2636,12 +2644,31 @@ async def _dispatch_reply(ctx: Any, domain: Any, item_id: str, account: dict[str
             raise
 
 
+def check_reply_delete(domain: Any, state: dict[str, Any], run: dict[str, Any]) -> None:
+    """An older queued request must never delete an edited or reassigned reply."""
+    payload = run["payload"]
+    item = domain.find(state, "reply_items", payload["reply_id"])
+    if (
+        item.get("status") not in {"sent", "awaiting_verification"}
+        or item.get("account_id") != run["account_id"]
+        or item.get("version") != payload.get("reply_version")
+        or any(
+            not payload.get(field) or item.get(key) != payload[field]
+            for field, key in (
+                ("note_title", "note_title"),
+                ("comment_author", "author"),
+                ("comment_text", "text"),
+                ("text", "sent_text"),
+            )
+        )
+    ):
+        _fail("reply_not_sent", 409)
+
+
 def run_policy(domain: Any, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
     if kind == "reply":
         return domain.policy("comment", payload["text"])
-    if kind == "reply_delete":
-        # Deleting types nothing; it only needs the read-only action set plus long-press on the target.
-        return domain.policy("audit")
+    # The one permitted long-press for reply_delete is added only after capability negotiation.
     return domain.policy("audit")
 
 
@@ -2651,7 +2678,11 @@ def receipt_ok(kind: str, payload: dict[str, Any], proof: dict[str, Any]) -> boo
     if kind == "reply":
         return proof.get("text") == payload["text"] and proof.get("status") == "sent"
     if kind == "reply_delete":
-        return proof.get("status") == "deleted"
+        return (
+            proof.get("status") == "deleted"
+            and proof.get("target_matches") is True
+            and proof.get("reply_id") == payload["reply_id"]
+        )
     if kind == "publish_check":
         return publishing.matches_check(payload, proof)
     if kind == "stats":
@@ -2695,6 +2726,7 @@ def on_finish(
     if run["kind"] == "reply_delete":
         item = domain.find(state, "reply_items", payload["reply_id"])
         if verified:
+            check_reply_delete(domain, state, run)
             item.update(status="deleted", deleted_at=now(), version=item["version"] + 1)
 
 
@@ -2718,9 +2750,9 @@ def device_rest_reason(
     """
     raw_settings = doc.get("member_settings") or {}
     mine = settings(doc)
-    current = datetime.now(UTC)
-    zone = ZoneInfo(ctx.host.server.services.config.default_timezone)
-    today = current.astimezone(zone).date()
+    local = _local(ctx)
+    current = local.astimezone(UTC)
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
     used = 0.0
     account_used = 0.0
     last_end: datetime | None = None
@@ -2730,11 +2762,11 @@ def device_rest_reason(
         started = _parse(run["created_at"])
         end = run.get("submitted_at") or run.get("updated_at")
         ended = _parse(end) if end else started
-        if started.astimezone(zone).date() == today:
-            elapsed = max(0.0, (ended - started).total_seconds())
-            used += elapsed
-            if account_id and run.get("account_id") == account_id:
-                account_used += elapsed
+        # A run started yesterday may still occupy this phone after local midnight.
+        elapsed = max(0.0, (min(ended, current) - max(started, midnight)).total_seconds())
+        used += elapsed
+        if account_id and run.get("account_id") == account_id:
+            account_used += elapsed
         if run.get("status") not in {"waiting", "queued"} and (
             last_end is None or ended > last_end
         ):

@@ -46,8 +46,7 @@ import { formatPoints } from "../enterprise/format";
 import { isEnterpriseDesktopShell } from "../utils/enterpriseShell";
 import { authApi } from "../api/modules/auth";
 import { preferencesApi } from "../api/modules/preferences";
-import { clearAuthToken } from "../api/request";
-import { applyGuestLocale, applyUserLocale } from "../utils/locale";
+import { applyUserLocale } from "../utils/locale";
 import { apiErrorMessage } from "../utils/apiError";
 import { isSsoPopupMessage, openSsoPopup } from "../utils/ssoPopup";
 import { useUserRole } from "../hooks/useUserRole";
@@ -141,11 +140,11 @@ export default function AvatarDropdown({
   const [ssoBindingKind, setSsoBindingKind] = useState<string | null>(null);
   const [profileForm] = Form.useForm<{ display_name: string }>();
 
-  const handleLogout = useCallback(async () => {
+  const handleLogout = useCallback(() => {
     setMenuOpen(false);
-    await authApi.logout();
-    clearAuthToken();
-    await applyGuestLocale();
+    // The login page applies its locale. Neither that nor model cleanup should
+    // hold the user on a workspace they just left.
+    void authApi.logout();
     navigate("/login", { replace: true });
   }, [navigate]);
 

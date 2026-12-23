@@ -27,7 +27,7 @@ from octop.infra import (
 from octop.infra.agents.plugins import plugin_scope
 from octop.infra.agents.plugins.bundled import default_bundled_plugins_root
 from octop.infra.agents.plugins.plugin_tool_defaults import merge_plugins_enabled_settings
-from octop.infra.enterprise_client import clear_persisted_session
+from octop.infra.enterprise_client import expire_session
 from octop.infra.enterprise_client import session_entry as load_session_entry
 from octop.infra.enterprise_device import headers as device_headers
 from octop.infra.enterprise_device import is_registered, mark_registered, registration_body
@@ -171,10 +171,7 @@ async def _upstream(
         ) from exc
     if response.status_code >= 400:
         if response.status_code == 401:
-            sessions = getattr(server, "_enterprise_auth_sessions", {})
-            sessions.pop(int(user_id), None)
-            clear_persisted_session(server, user_id)
-            raise OctopError(ErrorCode.TOKEN_EXPIRED, "enterprise session expired", status=401)
+            expire_session(server, user_id, entry, headers["Cookie"])
         try:
             detail = response.json().get("error", {}).get("message", "enterprise request failed")
         except (ValueError, TypeError):
@@ -928,6 +925,10 @@ async def events(
 
     if response.status_code >= 400:
         status = response.status_code
+        if status == 401:
+            await response.aclose()
+            await client.aclose()
+            expire_session(server, int(user.id), entry, headers["Cookie"])
         try:
             payload = response.json()
             message = _object(payload.get("error")).get("message", "enterprise event stream failed")
@@ -935,11 +936,6 @@ async def events(
             message = "enterprise event stream failed"
         await response.aclose()
         await client.aclose()
-        if status == 401:
-            sessions = getattr(server, "_enterprise_auth_sessions", {})
-            sessions.pop(int(user.id), None)
-            clear_persisted_session(server, int(user.id))
-            raise OctopError(ErrorCode.TOKEN_EXPIRED, "enterprise session expired", status=401)
         raise OctopError(ErrorCode.AUTH_FAILED, str(message), status=status)
 
     async def stream() -> AsyncIterator[bytes]:

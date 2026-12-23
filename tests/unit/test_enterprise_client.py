@@ -47,6 +47,39 @@ async def test_enterprise_transport_keeps_only_safe_failure_reasons(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("stream", [False, True])
+async def test_slow_desktop_401_preserves_the_next_enterprise_login(
+    monkeypatch: Any, stream: bool
+) -> None:
+    from octop.api.routers import enterprise
+
+    server = SimpleNamespace(
+        services=SimpleNamespace(
+            config=SimpleNamespace(enterprise_backend_url="http://enterprise.test")
+        ),
+        _enterprise_auth_sessions={1: {"cookies": "tb_sess=old"}},
+    )
+    original = httpx.AsyncClient
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert req.headers["cookie"] == "tb_sess=old"
+        server._enterprise_auth_sessions[1] = {"cookies": "tb_sess=new"}
+        return httpx.Response(401, json={})
+
+    monkeypatch.setattr(enterprise, "device_headers", lambda *args: {})
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: original(transport=httpx.MockTransport(handler), **kw)
+    )
+    with pytest.raises(OctopError) as exc:
+        if stream:
+            await enterprise.events(user=SimpleNamespace(id=1), server=server)
+        else:
+            await enterprise._upstream(server, 1, "GET", "/desktop/v1/me")
+    assert exc.value.status == 409
+    assert server._enterprise_auth_sessions[1]["cookies"] == "tb_sess=new"
+
+
+@pytest.mark.asyncio
 async def test_actual_control_plane_session_expiry_clears_only_its_local_session(
     monkeypatch: Any,
 ) -> None:

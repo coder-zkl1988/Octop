@@ -553,6 +553,62 @@ describe("XHS content editor through the registered plugin page", () => {
     });
   });
 
+  it("renders Xiaohongshu note detail and discovery feed previews without truncating body text", async () => {
+    const longTail = "尾部完整内容校验标记";
+    const longBody = "开篇介绍".padEnd(140, "，步骤清晰") + "\n\n" + longTail;
+    const { snapshot } = fixture();
+    snapshot.data.accounts = [
+      {
+        id: "a1",
+        name: "仓储测试号",
+        project_id: "p1",
+        persona: { region: "上海" },
+        profile_draft: { nickname: "仓储小王" },
+      },
+    ];
+    snapshot.data.drafts = [
+      {
+        id: "d1",
+        version: 1,
+        project_id: "p1",
+        account_id: "a1",
+        title: "盘点前要做哪些准备",
+        content: longBody,
+        hashtags: ["盘点清单", "仓库管理"],
+        nature: "marketing",
+        images: [{ ...image("封面.png"), origin: "ai" }, image("第二张.png")],
+      },
+    ];
+    await openXhsTab("创作编辑器");
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    const preview = await screen.findByRole("article", { name: "图文预览" });
+    expect(preview).toHaveTextContent("仓储小王");
+    expect(preview).toHaveTextContent("关注");
+    expect(preview).toHaveTextContent(longTail);
+    expect(preview).toHaveTextContent("#盘点清单");
+    expect(preview).toHaveTextContent("含商业推广 / 营销内容");
+    expect(preview).toHaveTextContent("含 AI 辅助创作内容");
+    expect(preview).toHaveTextContent("上海");
+    expect(preview).toHaveTextContent("共 0 条评论");
+    expect(preview).toHaveTextContent("说点什么...");
+    expect(preview).toHaveTextContent("1/2");
+
+    fireEvent.click(screen.getByRole("button", { name: "下一张" }));
+    expect(preview).toHaveTextContent("2/2");
+    expect(screen.getByRole("img", { name: "预览第2张" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "切换到第1张" }));
+    expect(preview).toHaveTextContent("1/2");
+
+    fireEvent.click(screen.getByRole("tab", { name: "发现页" }));
+    expect(preview).toHaveTextContent("发现");
+    expect(preview).toHaveTextContent("首页");
+    expect(preview).toHaveTextContent("盘点前要做哪些准备");
+
+    fireEvent.click(screen.getByRole("tab", { name: "笔记详情" }));
+    expect(preview).toHaveTextContent("共 0 条评论");
+  });
+
   it("retains local uploaded media while generated text opens in the same editor", async () => {
     const { snapshot, request } = fixture();
     snapshot.data.drafts = [
@@ -964,5 +1020,78 @@ describe("XHS independent profile evidence", () => {
       URL.createObjectURL = create;
       URL.revokeObjectURL = revoke;
     }
+  });
+});
+
+describe("XHS content task pool filter and bulk bar", () => {
+  it("keeps bulk actions contextual until rows are selected and supports select-all approve", async () => {
+    const { snapshot, request } = fixture();
+    snapshot.data.drafts = [
+      {
+        id: "d1",
+        version: 1,
+        project_id: "p1",
+        account_id: "a1",
+        title: "盘点前准备清单",
+        content: "正文内容",
+        hashtags: [],
+        images: [],
+        source: "ai",
+        nature: "life",
+        review_status: "pending_review",
+        checks: {
+          digest: "ok",
+          blocking: false,
+          high_risk: false,
+          items: [
+            { key: "words", label: "敏感词", level: "ok", detail: "通过" },
+          ],
+        },
+      },
+    ];
+    await openXhsTab("内容计划");
+    expect(
+      await screen.findByRole("button", { name: "新建内容任务" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("checkbox", { name: "只看我需要处理的" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "批量操作" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "批量通过" }),
+    ).not.toBeInTheDocument();
+
+    const selectAll = screen.getByRole("checkbox", { name: "全选当前列表" });
+    fireEvent.click(selectAll);
+    const bulkBar = screen.getByRole("region", { name: "批量操作" });
+    expect(bulkBar).toHaveTextContent("已选 1 篇");
+    expect(screen.getByRole("button", { name: "批量排期" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "批量换账号" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "取消选择" }));
+    expect(
+      screen.queryByRole("region", { name: "批量操作" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(selectAll);
+    fireEvent.click(screen.getByRole("button", { name: "批量通过" }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        "/plugin-apps/xhs-ops/commands",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    const call = request.mock.calls.find(
+      ([, init]) => init?.method === "POST",
+    )!;
+    expect(JSON.parse(String(call[1]?.body))).toMatchObject({
+      command: "plan.update",
+      payload: {
+        action: "approve",
+        ids: ["d1"],
+      },
+    });
   });
 });

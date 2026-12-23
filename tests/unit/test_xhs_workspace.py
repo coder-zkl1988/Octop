@@ -452,9 +452,12 @@ async def test_plan_generate_keeps_only_known_accounts_templates_and_materials()
     assert ctx.doc["last_plan"]["count"] == 2
 
 
-def test_automatic_work_rests_the_phone_by_gap_daily_hours_and_publish_slot() -> None:
+def test_automatic_work_rests_the_phone_by_gap_daily_hours_and_publish_slot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     ctx = ctx_with(FULL)
-    current = datetime.now(UTC)
+    current = datetime(2026, 1, 2, 12, tzinfo=UTC)
+    monkeypatch.setattr(workspace, "_local", lambda ctx: current)
     doc: dict[str, Any] = {
         "member_settings": {"task_gap_minutes": 5, "device_daily_hours": 1},
         "accounts": [{"id": "a1", "device_id": "phone-1"}],
@@ -854,3 +857,25 @@ async def test_stale_weekly_card_dismisses_only_unclaimed_tasks() -> None:
         "to_make",
     ]
     assert ctx.doc["drafts"][0]["id"] == "d1"
+
+
+def test_device_budget_counts_only_the_part_after_local_midnight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    ctx = ctx_with(FULL)
+    zone = ZoneInfo("Asia/Shanghai")
+    current = datetime(2026, 1, 2, 1, 15, tzinfo=zone)
+    monkeypatch.setattr(workspace, "_local", lambda ctx: current)
+    run = {
+        "account_id": "a1",
+        "device_id": "phone-1",
+        "status": "success",
+        "created_at": (current - timedelta(hours=3)).astimezone(UTC).isoformat(),
+        "updated_at": (current - timedelta(minutes=10)).astimezone(UTC).isoformat(),
+    }
+    doc = {"member_settings": {"device_daily_hours": 1, "task_gap_minutes": 5}, "runs": [run]}
+    assert workspace.device_rest_reason(ctx, doc, "phone-1", "nurture") == "device_daily_hours"
+    run["updated_at"] = (current - timedelta(minutes=20)).astimezone(UTC).isoformat()
+    assert workspace.device_rest_reason(ctx, doc, "phone-1", "nurture") == ""
