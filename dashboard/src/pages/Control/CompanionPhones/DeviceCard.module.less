@@ -5,7 +5,7 @@
   border: 1px solid var(--border-subtle, var(--fn-border-secondary));
   border-radius: 14px;
   background: var(--surface-1, var(--fn-bg-elevated, #fff));
-  box-shadow: 0 1px 3px rgb(22 19 41 / 4%);
+  box-shadow: var(--shadow-rest, 0 1px 3px rgb(24 23 21 / 4%));
   transition:
     border-color 0.18s ease,
     box-shadow 0.18s ease,
@@ -13,7 +13,7 @@
 
   &:hover {
     border-color: var(--border-hover, var(--fn-border-primary));
-    box-shadow: 0 8px 24px rgb(22 19 41 / 7%);
+    box-shadow: var(--shadow-card, 0 4px 8px rgb(24 23 21 / 8%));
   }
 }
 
@@ -30,8 +30,8 @@
   justify-content: center;
   background: linear-gradient(
     180deg,
-    var(--surface-2, #f5f3fa) 0%,
-    color-mix(in srgb, var(--surface-2, #f5f3fa) 70%, var(--surface-1, #fff))
+    var(--surface-2, #efece6) 0%,
+    color-mix(in srgb, var(--surface-2, #efece6) 70%, var(--surface-1, #fff))
       100%
   );
   border-right: 1px solid var(--border-subtle, var(--fn-border-secondary));
@@ -43,14 +43,14 @@
   width: 88px;
   height: 178px;
   border-radius: 14px;
-  border: 2px solid rgb(22 19 41 / 14%);
-  background: #13151e;
+  border: 2px solid rgb(24 23 21 / 14%);
+  background: var(--dark-bg, #1a1816);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow:
-    0 6px 14px rgb(22 19 41 / 12%),
+    0 6px 14px rgb(24 23 21 / 12%),
     inset 0 0 0 1px rgb(255 255 255 / 6%);
 }
 
@@ -100,7 +100,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(22 19 41 / 38%);
+  background: rgb(24 23 21 / 38%);
   color: #fff;
   opacity: 0;
   transition: opacity 0.16s ease;
@@ -216,20 +216,20 @@
 }
 
 .idle {
-  background: rgb(16 185 129 / 11%);
-  color: #059669;
+  background: var(--success-subtle, #e8f8ee);
+  color: var(--success, #008233);
 
   .statusDot {
-    background: #10b981;
+    background: var(--success, #008233);
   }
 }
 
 .busy {
-  background: var(--brand-wash, rgb(109 53 223 / 11%));
-  color: var(--brand-ink, #6d35df);
+  background: var(--brand-wash, #ffede0);
+  color: var(--brand-ink, #b93b07);
 
   .statusDot {
-    background: var(--accent, #6d35df);
+    background: var(--tabby-orange, #ee5c2a);
     animation: pulse 1.2s ease-in-out infinite;
   }
 }
@@ -275,13 +275,13 @@
 }
 
 .warningCaution {
-  background: rgb(245 158 11 / 11%);
-  color: #b45309;
+  background: var(--warning-subtle, #f5ecd5);
+  color: var(--warning, #a26000);
 }
 
 .warningBlocking {
-  background: rgb(239 68 68 / 11%);
-  color: #b91c1c;
+  background: var(--danger-subtle, #feecec);
+  color: var(--danger, #cd2f3a);
 }
 
 .warningLabel {
@@ -357,11 +357,11 @@
 }
 
 .battery_charging {
-  color: #10b981;
+  color: var(--success, #008233);
 }
 
 .battery_low {
-  color: #ef4444;
+  color: var(--danger, #cd2f3a);
 }
 
 .battery_normal {
@@ -394,15 +394,15 @@
 }
 
 .batteryFill_charging {
-  background: #10b981;
+  background: var(--success, #008233);
 }
 
 .batteryFill_low {
-  background: #ef4444;
+  background: var(--danger, #cd2f3a);
 }
 
 .batteryFill_normal {
-  background: var(--accent, #6d35df);
+  background: var(--accent, #181715);
 }
 
 .batteryPct {
@@ -413,7 +413,7 @@
 .charging {
   font-size: 11px;
   line-height: 1;
-  color: #10b981;
+  color: var(--success, #008233);
 }
 
 .actions {
@@ -450,20 +450,5 @@
   .phoneFrame {
     border-color: rgb(255 255 255 / 16%);
     box-shadow: 0 6px 16px rgb(0 0 0 / 35%);
-  }
-
-  .idle {
-    background: rgb(16 185 129 / 16%);
-    color: #34d399;
-  }
-
-  .warningCaution {
-    background: rgb(245 158 11 / 16%);
-    color: #fbbf24;
-  }
-
-  .warningBlocking {
-    background: rgb(239 68 68 / 18%);
-    color: #f87171;
   }
 }

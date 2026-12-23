@@ -35,31 +35,13 @@
   }
 }
 
-/* Keep decorative layers behind the form and out of active conversations. */
+/* Keep the welcome screen clean on the iSpace warm canvas. */
 .chatMain:has(.entWelcome) {
-  background-image: url("./assets/berry-ribbons.webp");
-  background-position: right bottom;
-  background-repeat: no-repeat;
-  --welcome-ribbon: min(25%, 345px, 32vh) auto;
-  background-size: var(--welcome-ribbon);
-
   .chatTitleBarEmpty,
   .chatContent,
   .chatInput {
     background: transparent;
   }
-}
-
-:global(html[data-enterprise-shell="tabby"]:not([data-theme="dark"]))
-  .chatMain:has(.entWelcome) {
-  background-image: url("./assets/berry-ribbons.webp"),
-    url("./assets/berry-glow.webp");
-  background-position:
-    right bottom,
-    center top;
-  background-size:
-    var(--welcome-ribbon),
-    105% 56%;
 }
 
 .entWelcome {
@@ -120,7 +102,7 @@
   position: absolute;
   bottom: calc(100% + 0.22em);
   left: 76%;
-  color: #f20cbc;
+  color: var(--tabby-orange);
   pointer-events: none;
   display: flex;
   align-items: end;
@@ -217,7 +199,7 @@ button.entWelcomeExpertPill {
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
-  box-shadow: 0 5px 15px rgba(104, 46, 196, 0.055);
+  box-shadow: var(--shadow-rest);
   color: var(--text-heading);
   font-size: 14px;
   font-weight: 550;
@@ -246,13 +228,13 @@ button.entWelcomeExpertPill {
 
   &:hover {
     border-color: var(--border-hover);
-    box-shadow: 0 6px 18px rgba(115, 46, 211, 0.12);
+    box-shadow: var(--shadow-card);
   }
 }
 
 .entScenarioPill:focus-visible,
 button.entWelcomeExpertPill:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--tabby-orange);
   outline-offset: 3px;
 }
 
@@ -300,7 +282,6 @@ button.entWelcomeExpertPill:focus-visible {
 
 @media (max-width: 767px) {
   .chatMain:has(.entWelcome) {
-    --welcome-ribbon: 0 0;
     .chatContent {
       justify-content: center;
       overflow: auto;
@@ -319,7 +300,6 @@ button.entWelcomeExpertPill:focus-visible {
    Keep the expert switch and shortcuts accessible even in a short pane. */
 .chatMainWelcomeCentered:has(.textareaExpanded),
 .chatPageWithBottomDock .chatMainWelcomeCentered {
-  --welcome-ribbon: 0 0;
   .entWelcomeTitle,
   .composerPeekingMascot {
     display: none;

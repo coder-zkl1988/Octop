@@ -14,7 +14,6 @@ const FONT_MONO = '"JetBrains Mono", "SF Mono", ui-monospace, monospace';
 const FOCUS_ORANGE = "#ee5c2a";
 const FOCUS_SHADOW = "0 0 0 2px rgba(238, 92, 42, 0.25)";
 const SWITCH_BLUE = "#007aff";
-const SWITCH_EMERALD = "#00a86b";
 
 const LIGHT = {
   accent: "#181715",
@@ -66,64 +65,16 @@ const DARK: typeof LIGHT = {
   tooltip: "#403c39",
 };
 
-const ENTERPRISE_LIGHT: typeof LIGHT = {
-  ...LIGHT,
-  canvas: "#ffffff",
-  surface2: "#f4f0fc",
-  surface3: "#eae2fa",
-  heading: "#161329",
-  text: "#211d39",
-  textSecondary: "#514b69",
-  textTertiary: "#6a647f",
-  placeholder: "#736c86",
-  accent: "#6d35df",
-  accentHover: "#5925c6",
-  accentSubtle: "rgba(112, 51, 219, 0.075)",
-  border: "rgba(75, 47, 131, 0.14)",
-  borderSubtle: "rgba(79, 43, 151, 0.09)",
-  borderHover: "#c9b6ee",
-  link: "#5925c6",
-  tooltip: "#211d39",
-};
-
-const ENTERPRISE_DARK: typeof LIGHT = {
-  ...DARK,
-  canvas: "#191622",
-  surface1: "#242031",
-  surface2: "#302a41",
-  surface3: "#403754",
-  heading: "#faf8ff",
-  text: "#f0ecfb",
-  textSecondary: "#c3bdd3",
-  textTertiary: "#aaa1bf",
-  placeholder: "#a69dba",
-  accent: "#cbb4ff",
-  accentHover: "#e2d4ff",
-  accentFg: "#241735",
-  accentSubtle: "rgba(184, 146, 255, 0.14)",
-  link: "#cbb4ff",
-  tooltip: "#403754",
-};
-
 export function ispaceAntdTheme(
   isDark: boolean,
   isMobile: boolean,
-  enterpriseShell = false,
+  _enterpriseShell = false,
 ): ThemeConfig {
-  const c = enterpriseShell
-    ? isDark
-      ? ENTERPRISE_DARK
-      : ENTERPRISE_LIGHT
-    : isDark
-    ? DARK
-    : LIGHT;
-  const switchColor = enterpriseShell ? SWITCH_EMERALD : SWITCH_BLUE;
+  const c = isDark ? DARK : LIGHT;
   const fieldTokens = {
-    activeBorderColor: enterpriseShell ? c.accent : FOCUS_ORANGE,
+    activeBorderColor: FOCUS_ORANGE,
     hoverBorderColor: c.borderHover,
-    activeShadow: enterpriseShell
-      ? `0 0 0 2px ${c.accentSubtle}`
-      : FOCUS_SHADOW,
+    activeShadow: FOCUS_SHADOW,
   };
   return {
     algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
@@ -186,7 +137,7 @@ export function ispaceAntdTheme(
         primaryShadow: "none",
         defaultShadow: "none",
       },
-      Switch: { colorPrimary: switchColor, colorPrimaryHover: switchColor },
+      Switch: { colorPrimary: SWITCH_BLUE, colorPrimaryHover: SWITCH_BLUE },
       Input: fieldTokens,
       InputNumber: fieldTokens,
       Select: { ...fieldTokens, optionSelectedBg: c.surface2 },

@@ -474,20 +474,16 @@
   .chatMainWelcomeCentered:has(.entWelcome) {
   .inputWrapper {
     max-width: clamp(720px, 76cqi, 860px);
-    border: 1.5px solid transparent;
-    background:
-      linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
-      var(--tabby-frame-gradient) border-box;
+    border: 1px solid var(--prompt-border);
+    background: var(--surface-1);
     border-radius: clamp(18px, 2cqi, 22px);
-    box-shadow: 0 13px 24px -12px rgba(145, 60, 238, 0.23);
+    box-shadow: var(--prompt-sh);
     padding: clamp(12px, 1.45cqi, 16px) clamp(14px, 1.6cqi, 18px)
       clamp(10px, 1.2cqi, 14px);
 
     &:focus-within {
       border-color: var(--prompt-border);
-      box-shadow:
-        var(--prompt-sh),
-        0 12px 22px -10px rgba(134, 63, 225, 0.23);
+      box-shadow: var(--prompt-sh);
     }
   }
 
@@ -722,11 +718,12 @@
 :global(html[data-enterprise-shell="tabby"])
   .inputActions
   .sendBtn:not(:disabled):not(.stopWhileTyping) {
-  color: white;
-  border-color: transparent;
-  background: var(--tabby-send-gradient);
+  color: var(--cta-fg);
+  border-color: var(--cta);
+  background: var(--cta);
   &:hover {
-    filter: brightness(0.93);
+    background: var(--cta-hover);
+    border-color: var(--cta-hover);
   }
 }
 @container composer-tools (max-width: 720px) {
@@ -924,7 +921,9 @@
   .plusFlyoutPanelInPlace {
     border: 1px solid var(--border-subtle);
     border-radius: 16px;
-    box-shadow: 0 14px 36px -12px rgba(33, 29, 57, 0.22);
+    box-shadow:
+      0 24px 48px -16px rgba(24, 23, 21, 0.22),
+      0 2px 6px rgba(24, 23, 21, 0.05);
   }
   .plusFlyoutPanel {
     left: calc(100% + 8px);

@@ -11,12 +11,12 @@
     <!-- PWA: theme color (light / dark) -->
     <meta
       name="theme-color"
-      content="#ffffff"
+      content="#faf8f3"
       media="(prefers-color-scheme: light)"
     />
     <meta
       name="theme-color"
-      content="#1a1c28"
+      content="#1a1816"
       media="(prefers-color-scheme: dark)"
     />
     <!-- PWA: standalone mode for iOS Safari -->
@@ -105,7 +105,7 @@
           if (systemDark()) mode = "dark";
         }
         document.documentElement.setAttribute("data-theme", mode);
-        var themeColor = mode === "dark" ? "#1a1c28" : "#ffffff";
+        var themeColor = mode === "dark" ? "#1a1816" : "#faf8f3";
         var metas = document.querySelectorAll('meta[name="theme-color"]');
         for (var i = 0; i < metas.length; i++) {
           metas[i].setAttribute("content", themeColor);
@@ -122,7 +122,7 @@
       body {
         height: 100%;
         margin: 0;
-        background: #f5f6f8;
+        background: #faf8f3;
       }
       #root {
         min-height: 100%;
@@ -147,28 +147,28 @@
            the empty page a shape instead of a spinner floating in a void. */
         background: radial-gradient(
             720px 380px at 50% -8%,
-            rgba(232, 93, 117, 0.11),
+            rgba(238, 92, 42, 0.1),
             transparent 68%
           ),
-          #f5f6f8;
+          #faf8f3;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
           "Noto Sans SC", sans-serif;
-        color: #4b5563;
+        color: #54524e;
         user-select: none;
         -webkit-user-select: none;
       }
       html[data-theme="dark"],
       html[data-theme="dark"] body {
-        background: #0e0e0e;
+        background: #1a1816;
       }
       html[data-theme="dark"] #octop-boot {
         background: radial-gradient(
             720px 380px at 50% -8%,
-            rgba(240, 139, 154, 0.1),
+            rgba(238, 92, 42, 0.12),
             transparent 68%
           ),
-          #0e0e0e;
-        color: rgba(255, 255, 255, 0.6);
+          #1a1816;
+        color: #a29d99;
       }
       .octop-boot-stack {
         display: flex;
@@ -215,11 +215,11 @@
         position: absolute;
         inset: 0;
         box-sizing: border-box;
-        border: 2px solid rgba(232, 93, 117, 0.14);
+        border: 2px solid rgba(238, 92, 42, 0.14);
         border-radius: 50%;
       }
       html[data-theme="dark"] .octop-boot-spinner-track {
-        border-color: rgba(240, 139, 154, 0.16);
+        border-color: rgba(255, 137, 101, 0.16);
       }
       .octop-boot-spinner-ring {
         position: absolute;
@@ -229,8 +229,8 @@
           from 0deg,
           transparent 0%,
           transparent 55%,
-          rgba(232, 93, 117, 0.4) 80%,
-          #e85d75 100%
+          rgba(238, 92, 42, 0.4) 80%,
+          #ee5c2a 100%
         );
         -webkit-mask: radial-gradient(
           farthest-side,
@@ -249,8 +249,8 @@
           from 0deg,
           transparent 0%,
           transparent 55%,
-          rgba(240, 139, 154, 0.4) 80%,
-          #f08b9a 100%
+          rgba(255, 137, 101, 0.4) 80%,
+          #ff8965 100%
         );
       }
       @keyframes octop-boot-spin {

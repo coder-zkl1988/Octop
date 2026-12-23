@@ -304,6 +304,14 @@
   color: var(--fn-sidebar-item-active-text);
 }
 
+:global(html[data-enterprise-shell="tabby"]) {
+  .collapsedNavBtnActive,
+  .collapsedNavBtnActive:hover {
+    background: var(--sel);
+    color: var(--sel-fg);
+  }
+}
+
 .collapsedNavBadge {
   position: absolute;
   top: 1px;
@@ -422,12 +430,12 @@
 
 .entNavBtnActive,
 .entNavBtnActive:hover {
-  background: var(--fn-sidebar-item-active-bg);
-  color: var(--fn-sidebar-item-active-text);
+  background: var(--sel);
+  color: var(--sel-fg);
   font-weight: 600;
 
   svg {
-    color: var(--brand-ink);
+    color: var(--sel-fg);
   }
 }
 

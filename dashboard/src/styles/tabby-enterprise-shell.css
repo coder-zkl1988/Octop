@@ -1,104 +1,34 @@
-/* Tabby desktop. The lilac surfaces and berry accents are scoped to
-   enterprise mode. Keep success, warning and destructive actions semantic. */
+/* Tabby desktop shell. Inherits iSpace warm-cream / warm-charcoal surfaces,
+   near-black primary actions, and restrained Tabby orange (#ee5c2a) accents
+   from ispace-tokens.css. */
 html[data-enterprise-shell="tabby"] {
-  /* Legacy aliases consumed by the shared iSpace skin. */
-  --tabby-orange: var(--accent);
-  --tabby-orange-hover: var(--accent-hover);
-  --tabby-orange-subtle: var(--accent-subtle);
   --sidebar-width: clamp(240px, 17.8vw, 280px);
-  --tabby-quick-pen: #d107bf;
-  --tabby-quick-chart: #a421ef;
+  --tabby-quick-pen: var(--warning);
+  --tabby-quick-chart: var(--success);
   --tabby-rail-type: clamp(13px, 1vw, 14px);
   --tabby-rail-icon: clamp(13.5px, 1.07vw, 17px);
   --tabby-rail-row: clamp(36px, min(2.9vw, 4.65vh), 45px);
-  --tabby-title-gradient: linear-gradient(
-    105deg,
-    #763bff 3%,
-    #b718f1 56%,
-    #f214bb
-  );
-  --tabby-send-gradient: linear-gradient(115deg, #7335f5, #ac13de 66%, #c413a8);
-  --tabby-frame-gradient: linear-gradient(
-    115deg,
-    #c7a3ff,
-    #e1baff 50%,
-    #ffb3f4
-  );
+  --tabby-title-gradient: linear-gradient(105deg, #ee5c2a 0%, #b93b07 100%);
+  --tabby-send-gradient: var(--cta);
 }
 
 html[data-enterprise-shell="tabby"]:not([data-theme="dark"]) {
-  --surface-canvas: #ffffff;
-  --surface-sidebar: #f2edff;
-  --surface-sidebar-hover: #ebe2ff;
-  --surface-sidebar-active: #e2d2ff;
-  --surface-settings-canvas: #f9f8fe;
-  --surface-1: #ffffff;
-  --surface-2: #f4f0fc;
-  --surface-3: #eae2fa;
-  --text-heading: #161329;
-  --text-primary: #211d39;
-  --text-secondary: #514b69;
-  --text-tertiary: #6a647f;
-  --text-placeholder: #736c86;
-  --border-tabby: #e5dff3;
-  --border-subtle: rgba(79, 43, 151, 0.09);
-  --border: rgba(75, 47, 131, 0.14);
-  --border-hover: #c9b6ee;
-  --accent: #6d35df;
-  --accent-hover: #5925c6;
-  --accent-subtle: rgba(112, 51, 219, 0.075);
-  --accent-fg: #ffffff;
-  --cta: var(--accent);
-  --cta-hover: var(--accent-hover);
-  --sel: var(--accent);
-  --link: var(--accent-hover);
-  --brand-wash: #efe7ff;
-  --brand-ink: #6324cc;
-  --seg-bg: #f0ebf9;
-  --prompt-border: #b58af8;
-  --prompt-sh: 0 0 0 3px rgba(137, 72, 250, 0.1);
-  --tabby-switch: #00a86b;
-  --tabby-switch-hover: #00925c;
-  --tabby-user-bubble: #f3efff;
-  --tabby-composer-tray: #f8f5ff;
-  --tabby-frosted-mask: rgba(242, 237, 255, 0.58);
+  --surface-settings-canvas: var(--surface-canvas);
+  --tabby-switch: var(--success);
+  --tabby-switch-hover: #006b2a;
+  --tabby-user-bubble: var(--surface-2);
+  --tabby-composer-tray: var(--surface-2);
+  --tabby-frosted-mask: rgba(250, 248, 243, 0.72);
 }
 
 html[data-enterprise-shell="tabby"][data-theme="dark"] {
-  --surface-canvas: #191622;
-  --surface-sidebar: #201c2c;
-  --surface-sidebar-hover: #2c263c;
-  --surface-sidebar-active: #413358;
-  --surface-settings-canvas: #1c1926;
-  --surface-1: #242031;
-  --surface-2: #302a41;
-  --surface-3: #403754;
-  --text-heading: #faf8ff;
-  --text-primary: #f0ecfb;
-  --text-secondary: #c3bdd3;
-  --text-tertiary: #aaa1bf;
-  --text-placeholder: #a69dba;
-  --accent: #cbb4ff;
-  --accent-hover: #e2d4ff;
-  --accent-subtle: rgba(184, 146, 255, 0.14);
-  --accent-fg: #241735;
-  --brand-ink: var(--accent);
-  --brand-wash: #3f3259;
-  --cta: #7644d9;
-  --cta-hover: #6535c4;
-  --sel: var(--cta);
-  --link: var(--accent);
-  --prompt-border: #ac84ed;
-  --prompt-sh: 0 0 0 3px var(--accent-subtle);
-  --tabby-switch: #12b76a;
-  --tabby-switch-hover: #0f9d5a;
-  --tabby-user-bubble: #372e4e;
-  --tabby-composer-tray: #211d2d;
-  --tabby-frosted-mask: rgba(25, 22, 34, 0.68);
-  --tabby-title-gradient: linear-gradient(105deg, #bda2ff, #ff97e4);
-  --tabby-frame-gradient: linear-gradient(115deg, #8552cb, #b059a0);
-  --tabby-quick-pen: #ff8cea;
-  --tabby-quick-chart: #cf91ff;
+  --surface-settings-canvas: var(--surface-canvas);
+  --tabby-switch: var(--success);
+  --tabby-switch-hover: #4ac479;
+  --tabby-user-bubble: var(--surface-2);
+  --tabby-composer-tray: #23201d;
+  --tabby-frosted-mask: rgba(26, 24, 22, 0.72);
+  --tabby-title-gradient: linear-gradient(105deg, #ff8965 0%, #ee5c2a 100%);
 }
 
 /* Keep scrollbar geometry fixed. Reset the color on every element so scrolling
@@ -151,7 +81,7 @@ html[data-enterprise-shell="tabby"][data-theme="dark"] {
   }
 }
 
-/* Pure white ground on enterprise shell pages */
+/* Warm canvas ground on enterprise shell pages */
 html[data-enterprise-shell="tabby"] body,
 html[data-enterprise-shell="tabby"] .octop-window-shell,
 html[data-enterprise-shell="tabby"] .page-container,
@@ -159,7 +89,7 @@ html[data-enterprise-shell="tabby"] .page-content {
   background: var(--surface-canvas);
 }
 
-/* Primary actions */
+/* Primary actions (near-black accent per iSpace) */
 html[data-enterprise-shell="tabby"]
   .octop-btn-primary.octop-btn-primary:not(:disabled) {
   background: var(--accent);
@@ -172,19 +102,6 @@ html[data-enterprise-shell="tabby"]
   .octop-btn-primary.octop-btn-primary:not(:disabled):hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
-}
-
-/* Emerald checked switches (matches WorkBuddy tactile switch feel) */
-html[data-enterprise-shell="tabby"]
-  .octop-switch.octop-switch-checked.octop-switch-checked {
-  background: var(--tabby-switch);
-}
-
-html[data-enterprise-shell="tabby"]
-  .octop-switch.octop-switch-checked.octop-switch-checked:hover:not(
-    .octop-switch-disabled
-  ) {
-  background: var(--tabby-switch-hover);
 }
 
 /* Softer rounded modal / popover surfaces */
