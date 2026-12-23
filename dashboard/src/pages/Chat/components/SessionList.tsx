@@ -378,7 +378,7 @@ function ActiveAgentCard({
   liveWorkingIds,
 }: AgentCardProps) {
   const { t } = useTranslation();
-  const accent = agent.color || "#6366f1";
+  const accent = agent.color || "#ee5c2a";
 
   const filteredSessions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -543,7 +543,7 @@ function InactiveAgentRow({
   onEdit,
   onOpenUnread,
 }: AgentRowProps) {
-  const accent = agent.color || "#6366f1";
+  const accent = agent.color || "#ee5c2a";
 
   return (
     <div

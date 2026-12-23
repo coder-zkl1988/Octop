@@ -72,11 +72,11 @@ export function resolveWindowChromeTheme(
 
 /**
  * Window colour before the page paints. Same as the Dashboard page ground
- * (`--fn-bg-layout` in theme-vars.css) so the shell and the app do not shift.
+ * (`--surface-canvas` in ispace-tokens.css) so the shell and the app do not shift.
  */
 const WINDOW_BACKGROUND = {
-  light: "#f5f6f8",
-  dark: "#0e0e0e",
+  light: "#faf8f3",
+  dark: "#1a1816",
 } as const;
 
 export function windowBackground(mode: WindowChromeTheme["mode"]): string {

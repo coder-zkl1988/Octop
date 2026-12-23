@@ -61,7 +61,7 @@ function workspaceSkills(skills: SkillSummary[]): SkillSummary[] {
   return skills.filter((s) => s.kind !== "builtin");
 }
 
-const SKILL_ICON_ACCENT = "#8B5CF6";
+const SKILL_ICON_ACCENT = "#ee5c2a";
 
 function skillIconStyle(hasImage: boolean): {
   color: string;

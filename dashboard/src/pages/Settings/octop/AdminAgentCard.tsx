@@ -53,7 +53,7 @@ export const AdminAgentCard = memo(function AdminAgentCard({
 }: AdminAgentCardProps) {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
-  const accent = agent.color || "#6366f1";
+  const accent = agent.color || "#ee5c2a";
   const stateChrome = agentStateStyle(agent.state);
 
   const onAct = useCallback(

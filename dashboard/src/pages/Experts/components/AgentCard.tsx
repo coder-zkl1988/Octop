@@ -293,7 +293,7 @@ export const AgentCard = memo(function AgentCard({
     void reloadInstalledSubagents();
   }, [reloadInstalledSubagents]);
 
-  const accent = accentColor || "#6366f1";
+  const accent = accentColor || "#ee5c2a";
   const stateChrome = agentStateStyle(localState);
   const friendlyError = formatAgentError(localError, t);
   const cardError = shortAgentError(localError, t);

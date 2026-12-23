@@ -106,22 +106,22 @@
 
   .contextChipIcon {
     border-radius: 50%;
-    background: rgba(124, 58, 237, 0.14);
-    color: #6d28d9;
+    background: var(--brand-wash, #ffede0);
+    color: var(--brand-ink, #b93b07);
     font-size: 11px;
     font-weight: 600;
   }
 
   .contextChipLabel {
-    color: #6d28d9;
+    color: var(--brand-ink, #b93b07);
   }
 
   .contextChipRemove {
-    color: rgba(109, 40, 217, 0.55);
+    color: color-mix(in srgb, var(--brand-ink, #b93b07) 60%, transparent);
 
     &:hover {
-      color: #6d28d9;
-      background: rgba(124, 58, 237, 0.12);
+      color: var(--brand-ink, #b93b07);
+      background: var(--tabby-orange-subtle, rgba(238, 92, 42, 0.1));
     }
   }
 }
@@ -135,15 +135,15 @@
   }
 
   .contextChipLabel {
-    color: #1d4ed8;
+    color: var(--text-heading, #181715);
   }
 
   .contextChipRemove {
-    color: rgba(29, 78, 216, 0.55);
+    color: var(--text-tertiary, #72706a);
 
     &:hover {
-      color: #1d4ed8;
-      background: rgba(37, 99, 235, 0.12);
+      color: var(--text-heading, #181715);
+      background: var(--surface-2, #efece6);
     }
   }
 }
@@ -153,20 +153,20 @@
 
   .contextChipIcon {
     border-radius: 50%;
-    background: rgba(14, 165, 233, 0.14);
-    color: #0284c7;
+    background: var(--success-subtle, #e8f8ee);
+    color: var(--success, #008233);
   }
 
   .contextChipLabel {
-    color: #0369a1;
+    color: var(--success, #008233);
   }
 
   .contextChipRemove {
-    color: rgba(3, 105, 161, 0.55);
+    color: color-mix(in srgb, var(--success, #008233) 60%, transparent);
 
     &:hover {
-      color: #0369a1;
-      background: rgba(14, 165, 233, 0.12);
+      color: var(--success, #008233);
+      background: var(--success-subtle, #e8f8ee);
     }
   }
 }
@@ -175,15 +175,15 @@
   background: transparent;
 
   .contextChipLabel {
-    color: #4338ca;
+    color: var(--brand-ink, #b93b07);
   }
 
   .contextChipRemove {
-    color: rgba(67, 56, 202, 0.55);
+    color: color-mix(in srgb, var(--brand-ink, #b93b07) 60%, transparent);
 
     &:hover {
-      color: #4338ca;
-      background: rgba(99, 102, 241, 0.12);
+      color: var(--brand-ink, #b93b07);
+      background: var(--tabby-orange-subtle, rgba(238, 92, 42, 0.1));
     }
   }
 }

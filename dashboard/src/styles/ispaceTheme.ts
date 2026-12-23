@@ -13,7 +13,8 @@ const FONT_MONO = '"JetBrains Mono", "SF Mono", ui-monospace, monospace';
 
 const FOCUS_ORANGE = "#ee5c2a";
 const FOCUS_SHADOW = "0 0 0 2px rgba(238, 92, 42, 0.25)";
-const SWITCH_BLUE = "#007aff";
+const SWITCH_ORANGE = "#ee5c2a";
+const SWITCH_ORANGE_HOVER = "#dd5628";
 
 const LIGHT = {
   accent: "#181715",
@@ -137,7 +138,10 @@ export function ispaceAntdTheme(
         primaryShadow: "none",
         defaultShadow: "none",
       },
-      Switch: { colorPrimary: SWITCH_BLUE, colorPrimaryHover: SWITCH_BLUE },
+      Switch: {
+        colorPrimary: SWITCH_ORANGE,
+        colorPrimaryHover: SWITCH_ORANGE_HOVER,
+      },
       Input: fieldTokens,
       InputNumber: fieldTokens,
       Select: { ...fieldTokens, optionSelectedBg: c.surface2 },

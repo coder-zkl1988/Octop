@@ -144,6 +144,10 @@
   --fn-radius-lg: var(--radius-12);
   --fn-radius-xl: var(--radius-16);
 }
+:root:root:root[data-theme="dark"] {
+  --fn-color-info: #7aa7ef;
+  --fn-tag-local-text: #7aa7ef;
+}
 
 /* ---------- 2. Global type and ground ---------- */
 body {
@@ -396,7 +400,7 @@ input::placeholder {
   color: var(--text-tertiary);
 }
 
-/* Switch: 40×24, system blue (#007aff, hard-coded in iSpace). */
+/* Switch: 40×24, Tabby orange (#ee5c2a) checked track with white knob. */
 .octop-switch.octop-switch {
   min-width: 40px;
   height: 24px;
@@ -413,10 +417,18 @@ input::placeholder {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 .octop-switch.octop-switch.octop-switch-checked {
-  background: #007aff;
+  background: var(--tabby-orange) !important;
+}
+.octop-switch.octop-switch.octop-switch-checked:hover:not(
+    .octop-switch-disabled
+  ) {
+  background: var(--cta-hover) !important;
 }
 .octop-switch.octop-switch.octop-switch-checked .octop-switch-handle {
   inset-inline-start: calc(100% - 22px);
+}
+.octop-switch.octop-switch.octop-switch-checked .octop-switch-handle::before {
+  background: #ffffff !important;
 }
 .octop-switch.octop-switch.octop-switch-small {
   min-width: 32px;
@@ -539,7 +551,7 @@ input::placeholder {
 .octop-tag.octop-tag.octop-tag-orange,
 .octop-tag.octop-tag.octop-tag-gold {
   background: var(--warning-subtle);
-  color: #8a6d00;
+  color: var(--warning);
 }
 .octop-tag.octop-tag.octop-tag-error,
 .octop-tag.octop-tag.octop-tag-red,
@@ -551,7 +563,7 @@ input::placeholder {
 .octop-tag.octop-tag.octop-tag-blue,
 .octop-tag.octop-tag.octop-tag-geekblue {
   background: var(--info-subtle);
-  color: #2f5fa8;
+  color: var(--fn-tag-local-text);
 }
 .octop-tag.octop-tag.octop-tag-purple,
 .octop-tag.octop-tag.octop-tag-magenta,
@@ -830,7 +842,7 @@ svg.lucide {
 }
 .is-badge--warning {
   background: var(--warning-subtle);
-  color: #8a6d00;
+  color: var(--warning);
 }
 .is-badge--danger {
   background: var(--danger-subtle);
@@ -1261,13 +1273,13 @@ svg.lucide {
 }
 .ent-tip--warn {
   background: var(--warning-subtle);
-  color: #8a6d00;
+  color: var(--warning);
 }
 .ent-tip--warn > svg {
-  color: #8a6d00;
+  color: var(--warning);
 }
 .ent-tip--warn .ent-link {
-  color: #8a6d00;
+  color: var(--warning);
   font-weight: 600;
 }
 .ent-lock {
@@ -1607,7 +1619,7 @@ svg.lucide {
 }
 .ent-err--quota .ent-err-ic {
   background: var(--warning-subtle);
-  color: #8a6d00;
+  color: var(--warning);
 }
 .ent-err-main {
   flex: 1;

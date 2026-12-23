@@ -216,12 +216,28 @@ function loadStoredView(key: string): DocsViewMode {
 function documentStatusStyle(
   status: KnowledgeDocument["status"],
 ): CSSProperties {
-  if (status === "ready") return { color: "#088f50", background: "#e7f8f0" };
-  if (status === "failed") return { color: "#d93026", background: "#fdecec" };
-  if (status === "processing") {
-    return { color: "#1a73e8", background: "#e8f0fe" };
+  if (status === "ready") {
+    return {
+      color: "var(--success, #008233)",
+      background: "var(--success-subtle, #e8f8ee)",
+    };
   }
-  return { color: "rgba(0,0,0,0.6)", background: "rgba(0,0,0,0.04)" };
+  if (status === "failed") {
+    return {
+      color: "var(--danger, #cd2f3a)",
+      background: "var(--danger-subtle, #feecec)",
+    };
+  }
+  if (status === "processing") {
+    return {
+      color: "var(--brand-ink, #b93b07)",
+      background: "var(--brand-wash, #ffede0)",
+    };
+  }
+  return {
+    color: "var(--text-secondary, #54524e)",
+    background: "var(--surface-2, #efece6)",
+  };
 }
 
 function documentStatusColor(status: KnowledgeDocument["status"]) {

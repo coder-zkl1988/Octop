@@ -69,16 +69,16 @@ test("深色主题覆盖底色，浅色仍是默认", () => {
   const root = rules.find(({ selectors }) => selectors.includes(":root"));
   assert.ok(root);
   assert.equal(root.declarations["color-scheme"], "light");
-  assert.equal(root.declarations["--page"], "#f5f6f8");
+  assert.equal(root.declarations["--page"], "#faf8f3");
   assert.equal(root.declarations["--surface"], "#ffffff");
-  assert.equal(root.declarations["--text"], "#111827");
+  assert.equal(root.declarations["--text"], "#181715");
   const dark = rules.find(({ selectors }) => selectors.includes('html[data-theme="dark"]'));
   assert.ok(dark);
   assert.equal(dark.declarations["color-scheme"], "dark");
-  assert.equal(dark.declarations["--page"], "#0e0e0e");
-  assert.equal(dark.declarations["--surface"], "#1e1e1e");
-  assert.equal(dark.declarations["--text"], "rgba(255, 255, 255, 0.9)");
-  assert.equal(dark.declarations["--brand"], "#f08b9a");
+  assert.equal(dark.declarations["--page"], "#1a1816");
+  assert.equal(dark.declarations["--surface"], "#282522");
+  assert.equal(dark.declarations["--text"], "#f3f1ef");
+  assert.equal(dark.declarations["--brand"], "#ff8965");
 });
 
 test("壳启动横版标与仪表盘是同一对图", () => {

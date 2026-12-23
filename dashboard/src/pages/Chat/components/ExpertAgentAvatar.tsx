@@ -59,7 +59,7 @@ export default function ExpertAgentAvatar({
   owned = true,
   ownerName,
 }: ExpertAgentAvatarProps) {
-  const accent = muted ? "#94a3b8" : color || "#6366f1";
+  const accent = muted ? "#94a3b8" : color || "#ee5c2a";
   // Design stickers carry their own outline and shadow: no tinted disc behind them.
   const sticker = Boolean(expertSticker(iconUrl, iconName));
   const photo = Boolean(iconUrl?.trim()) || sticker;

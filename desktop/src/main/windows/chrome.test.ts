@@ -141,8 +141,8 @@ test("macOS 不用标题栏覆盖层", () => {
 });
 
 test("窗口底色与仪表盘启动地址跟设备主题走", () => {
-  assert.equal(chrome.windowBackground("light"), "#f5f6f8");
-  assert.equal(chrome.windowBackground("dark"), "#0e0e0e");
+  assert.equal(chrome.windowBackground("light"), "#faf8f3");
+  assert.equal(chrome.windowBackground("dark"), "#1a1816");
   assert.equal(chrome.dashboardEntryUrl("system"), "octop://app/?octopTheme=system");
   assert.equal(chrome.dashboardEntryUrl("dark"), "octop://app/?octopTheme=dark");
   assert.equal(

@@ -324,7 +324,7 @@ export default function AgentExpertsTable({
               <span
                 className={styles.tableIcon}
                 style={{
-                  color: row.color || "#6366f1",
+                  color: row.color || "#ee5c2a",
                   background: "transparent",
                 }}
               >

@@ -151,7 +151,7 @@ export function useDashboardPushToast(): void {
       const agent = agentsRef.current.find(
         (item) => item.agent_id === parsed.agent_id,
       );
-      const accent = agent?.color?.trim() || "#6366f1";
+      const accent = agent?.color?.trim() || "#ee5c2a";
       notificationRef.current.open({
         key: noticeKey,
         placement: "bottomRight",

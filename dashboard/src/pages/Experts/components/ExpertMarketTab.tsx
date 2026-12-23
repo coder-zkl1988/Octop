@@ -431,7 +431,7 @@ export default function ExpertMarketTab({
                 const installed = installedExpertIds.has(expert.id);
                 const label = labelOf(expert, lang);
                 const desc = descOf(expert, lang);
-                const accent = expert.color || "#6366f1";
+                const accent = expert.color || "#ee5c2a";
                 const featured = expert.featured === true;
                 return (
                   <div

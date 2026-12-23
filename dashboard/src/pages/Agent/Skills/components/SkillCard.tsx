@@ -51,7 +51,7 @@ interface SkillCardProps {
   showEnableToggle?: boolean;
 }
 
-const DEFAULT_COLOR = "#8B5CF6";
+const DEFAULT_COLOR = "#ee5c2a";
 const FILE_ICON_SIZE = 26;
 
 const getFileIcon = (filePath: string) => {
@@ -167,8 +167,8 @@ const CustomizedSkillIcon = () => (
         x2="100%"
         y2="100%"
       >
-        <stop offset="0%" stopColor="#8B5CF6" />
-        <stop offset="100%" stopColor="#F59E0B" />
+        <stop offset="0%" stopColor="#ee5c2a" />
+        <stop offset="100%" stopColor="#b93b07" />
       </linearGradient>
     </defs>
   </svg>

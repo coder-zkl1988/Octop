@@ -48,7 +48,7 @@ interface AgentSelectorProps {
 function agentAccent(agent: OctopAgent): string {
   const cfg = agent.config ?? {};
   const fromConfig = typeof cfg.color === "string" ? cfg.color : null;
-  return agent.color || fromConfig || "#2563eb";
+  return agent.color || fromConfig || "#ee5c2a";
 }
 
 function AgentIcon({

@@ -2,15 +2,15 @@
   border: 1px solid
     color-mix(
       in srgb,
-      var(--fn-color-info, #1677ff) 42%,
+      var(--tabby-orange, #ee5c2a) 38%,
       var(--fn-border-primary)
     );
   border-radius: var(--fn-radius-lg);
   padding: 14px 16px;
   background: color-mix(
     in srgb,
-    var(--fn-color-info, #1677ff) 7%,
-    var(--fn-bg-primary)
+    var(--tabby-orange, #ee5c2a) 6%,
+    var(--surface-1, var(--fn-bg-primary))
   );
   box-shadow: var(--fn-shadow-xs);
   box-sizing: border-box;
@@ -33,12 +33,8 @@
   width: 28px;
   height: 28px;
   border-radius: var(--fn-radius-full);
-  color: var(--fn-color-info, #1677ff);
-  background: color-mix(
-    in srgb,
-    var(--fn-color-info, #1677ff) 16%,
-    transparent
-  );
+  color: var(--brand-ink, #b93b07);
+  background: var(--brand-wash, #ffede0);
 }
 
 .title {
@@ -81,8 +77,12 @@
 }
 
 .execute {
-  color: #fff;
-  background: var(--fn-color-info, #1677ff);
+  color: var(--cta-fg, #fff);
+  background: var(--cta, #ee5c2a);
+
+  &:hover {
+    background: var(--cta-hover, #dd5628);
+  }
 }
 
 .keep {
