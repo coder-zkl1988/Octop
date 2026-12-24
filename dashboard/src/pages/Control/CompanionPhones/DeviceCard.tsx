@@ -9,6 +9,7 @@ import {
   BatteryFull,
   BatteryLow,
   BatteryMedium,
+  History,
   MonitorSmartphone,
   OctagonX,
   Pencil,
@@ -45,6 +46,7 @@ interface Props {
   /** Stream a live thumbnail (only while the page is visible). */
   liveThumbnail: boolean;
   onStop: (deviceId: string) => Promise<void>;
+  onHistory: (device: CompanionDevice) => void;
   onViewScreen: (device: CompanionDevice) => void;
   onRename: (deviceId: string, name: string) => Promise<void>;
   onUnpair: (deviceId: string) => Promise<void>;
@@ -67,6 +69,7 @@ function DeviceCard({
   liveThumbnail,
   onStop,
   onViewScreen,
+  onHistory,
   onRename,
   onUnpair,
 }: Props) {
@@ -106,9 +109,20 @@ function DeviceCard({
     : null;
   const displayName = device.name || device.model || device.device_id;
   const subtitleText = device.name ? device.model : device.device_id;
+  const currentTask =
+    device.running_task ||
+    (device.running_operation
+      ? t(
+          "companionPhone.receipts.kinds." + device.running_operation,
+          t("companionPhone.receipts.kinds.task", "桌面任务"),
+        )
+      : "");
+  const waiting = device.running_state?.startsWith("waiting_");
   const statusLabel = {
     idle: t("companionPhone.status.idle", "空闲"),
-    busy: t("companionPhone.status.busy", "执行中"),
+    busy: waiting
+      ? t("companionPhone.receipts.needsYou", "待处理")
+      : t("companionPhone.status.busy", "执行中"),
     offline: t("companionPhone.status.offline", "离线"),
   }[status];
 
@@ -214,13 +228,13 @@ function DeviceCard({
             <div className={styles.headerRight}>
               <Tooltip
                 title={
-                  device.running_task
+                  currentTask
                     ? t(
                         "companionPhone.runningTask",
                         "第 {{step}} 步：{{task}}",
                         {
                           step: device.running_step ?? 0,
-                          task: device.running_task,
+                          task: currentTask,
                         },
                       )
                     : undefined
@@ -232,6 +246,18 @@ function DeviceCard({
                 </span>
               </Tooltip>
 
+              <button
+                type="button"
+                className={styles.iconButton}
+                title={t("companionPhone.receipts.title", "任务记录与对账")}
+                aria-label={t(
+                  "companionPhone.receipts.title",
+                  "任务记录与对账",
+                )}
+                onClick={() => onHistory(device)}
+              >
+                <History size={15} aria-hidden />
+              </button>
               <Popconfirm
                 title={t("companionPhone.unpairConfirm", "解绑这台手机？")}
                 description={t(
@@ -277,7 +303,7 @@ function DeviceCard({
         )}
 
         <dl className={styles.meta}>
-          {status === "busy" && device.running_task ? (
+          {status === "busy" && currentTask ? (
             <div className={styles.metaRow}>
               <dt className={styles.metaTerm}>
                 <Activity size={13} strokeWidth={1.8} aria-hidden />
@@ -285,12 +311,21 @@ function DeviceCard({
               </dt>
               <dd
                 className={cx(styles.metaVal, styles.metaTask)}
-                title={device.running_task}
+                title={currentTask}
               >
-                {t("companionPhone.runningTask", "第 {{step}} 步：{{task}}", {
-                  step: device.running_step ?? 0,
-                  task: device.running_task,
-                })}
+                {waiting
+                  ? t(
+                      "companionPhone.receipts.states." + device.running_state,
+                      "请在手机上处理",
+                    )
+                  : t(
+                      "companionPhone.runningTask",
+                      "第 {{step}} 步：{{task}}",
+                      {
+                        step: device.running_step ?? 0,
+                        task: currentTask,
+                      },
+                    )}
               </dd>
             </div>
           ) : null}
@@ -389,6 +424,8 @@ const cardFields = [
   "manufacturer",
   "online",
   "running_task_id",
+  "running_operation",
+  "running_state",
   "running_step",
   "running_task",
   "current_app",
@@ -410,6 +447,7 @@ export default memo(
     before.onStop === after.onStop &&
     before.onRename === after.onRename &&
     before.onViewScreen === after.onViewScreen &&
+    before.onHistory === after.onHistory &&
     before.onUnpair === after.onUnpair &&
     cardFields.every((key) => before.device[key] === after.device[key]),
 );

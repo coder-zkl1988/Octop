@@ -522,6 +522,11 @@ async def _queue(
                 "created_at": domain.now(),
                 "updated_at": domain.now(),
                 "payload": deepcopy(frozen or {}),
+                **(
+                    {"read_authorization": account.get("authorized_at")}
+                    if kind == "account_identity" and payload.get("takeover_identity") is True
+                    else {}
+                ),
                 "draft_snapshot": deepcopy(account.get("profile_draft") or {}),
                 "allow_hold_run_id": ignored,
             }
@@ -738,6 +743,40 @@ async def _push_images(
     return result
 
 
+def identity_receipt(result: Any) -> dict[str, Any]:
+    parsed = _marked(result, "IDENTITY_JSON:")
+    if set(parsed) != {"v", "status", "accountId"} or parsed.get("status") not in (
+        "visible",
+        "unavailable",
+    ):
+        return {}
+    if parsed["status"] == "visible" and (
+        not isinstance(parsed["accountId"], str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", parsed["accountId"])
+    ):
+        return {}
+    return parsed
+
+
+def record_identity(
+    owner: dict[str, Any], details: dict[str, Any], value: str, read_at: str
+) -> None:
+    owner["profile_identity"] = {
+        **details,
+        "status": "visible" if value else "unavailable",
+        "account_id": value,
+    }
+    if owner.get("authorized_at") and value:
+        owner["pending_identity"] = {
+            "task_id": details["run_id"],
+            "device_id": owner["device_id"],
+            "read_at": read_at,
+            "evidence_url": details["evidence_url"],
+            "account_id": value,
+            "account_version": owner["version"],
+        }
+
+
 async def execute(ctx: Any, domain: Any, run_id: str) -> None:
     sent = False
     kind = ""
@@ -758,8 +797,7 @@ async def execute(ctx: Any, domain: Any, run_id: str) -> None:
             raise PluginAppError("account_snapshot_changed", status=409)
         await ctx.require(
             "xhs.takeover"
-            if kind == "account_identity"
-            and run.get("payload", {}).get("takeover_identity") is True
+            if kind == "account_identity" and bool(run.get("read_authorization"))
             else "xhs.ops"
         )
         _phone_ready(ctx, domain, account, kind)
@@ -784,8 +822,7 @@ async def execute(ctx: Any, domain: Any, run_id: str) -> None:
             )
         await ctx.require(
             "xhs.takeover"
-            if kind == "account_identity"
-            and run.get("payload", {}).get("takeover_identity") is True
+            if kind == "account_identity" and bool(run.get("read_authorization"))
             else "xhs.ops"
         )
 
@@ -894,17 +931,7 @@ async def execute(ctx: Any, domain: Any, run_id: str) -> None:
                 else ("blocked" if parsed else "unknown")
             )
         elif kind == "account_identity":
-            parsed = _marked(result, "IDENTITY_JSON:")
-            if (
-                set(parsed) != {"v", "status", "accountId"}
-                or parsed.get("v") != 1
-                or parsed.get("status") not in {"visible", "unavailable"}
-            ):
-                parsed = {}
-            if parsed.get("status") == "visible" and not re.fullmatch(
-                r"[A-Za-z0-9_-]{1,40}", str(parsed.get("accountId", ""))
-            ):
-                parsed = {}
+            parsed = identity_receipt(result)
             outcome = (
                 "success"
                 if successful and parsed.get("status") == "visible" and evidence
@@ -1019,20 +1046,18 @@ async def execute(ctx: Any, domain: Any, run_id: str) -> None:
                         },
                     )
             elif kind == "account_identity":
-                owner["profile_identity"] = {
-                    **details,
-                    "status": "visible" if outcome == "success" else "unavailable",
-                    "account_id": parsed.get("accountId", "") if outcome == "success" else "",
-                }
-                if owner.get("authorized_at") and outcome == "success":
-                    owner["pending_identity"] = {
-                        "task_id": run_id,
-                        "device_id": owner["device_id"],
-                        "read_at": domain.now(),
-                        "evidence_url": evidence or None,
-                        "account_id": parsed.get("accountId", ""),
-                        "account_version": owner["version"],
-                    }
+                if (
+                    run.get("read_authorization")
+                    and owner.get("authorized_at") != run["read_authorization"]
+                ):
+                    record.update(status="unknown", error="takeover_authorization_required")
+                    return
+                record_identity(
+                    owner,
+                    details,
+                    parsed.get("accountId", "") if outcome == "success" else "",
+                    domain.now(),
+                )
             elif kind == "account_profile_read":
                 values = {
                     field: str(parsed.get(field, "")).strip()

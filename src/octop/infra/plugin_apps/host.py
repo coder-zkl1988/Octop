@@ -687,7 +687,7 @@ class AppContext:
         self._require_xhs_task_contract(device_id, policy)
         await self.require(feature)
         hub = self.host.server.app_runtime.companion_hub
-        options: dict[str, Any] = {}
+        options: dict[str, Any] = {"source_key": self.key}
         if max_steps is not None:
             options["max_steps"] = max_steps
         if idle_timeout_s is not None:
@@ -730,8 +730,33 @@ class AppContext:
                 await asyncio.gather(pending, return_exceptions=True)
             raise
 
-    async def _require_phone_permission(self, device_id: str) -> None:
-        self.device(device_id)
+    async def saved_phone_result(self, device_id: str, task_id: str, kind: str) -> Any:
+        """Read-only reconciliation. The issuer, pairing and scope were stamped before send."""
+        if self.plugin_id != "xhs-ops" or kind not in {"audit", "account_identity"}:
+            raise PluginAppError("run_not_reconcilable", status=409)
+        await self.require("xhs.takeover")
+        await self._require_phone_permission(device_id, offline=True)
+        hub = self.host.server.app_runtime.companion_hub
+        owner = hub.binding_for(device_id, self.user_id)
+        if not hub.journal or not await asyncio.to_thread(
+            hub.journal.repo.matches_source, owner, task_id, self.key, kind
+        ):
+            raise PluginAppError("receipt_not_found", status=409)
+        result = await hub.saved_result(owner, task_id)
+        if not result or not result.success or not result.final_screenshot or result.error_code:
+            raise PluginAppError("receipt_not_found", status=409)
+        await self.require("xhs.takeover")
+        if owner != hub.binding_for(device_id, self.user_id):
+            raise PluginAppError("device_binding_changed", status=409)
+        return result
+
+    async def _require_phone_permission(self, device_id: str, *, offline: bool = False) -> None:
+        if offline:
+            self.require_permission("mobile")
+            if not any(d["device_id"] == device_id for d in self.devices()):
+                raise PluginAppError("device_not_owned", status=403)
+        else:
+            self.device(device_id)
         if self.host.server.services.config.enterprise_backend_url:
             from octop.infra.enterprise_policy import enterprise_policy_permissions
 

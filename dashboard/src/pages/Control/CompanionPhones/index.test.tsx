@@ -19,6 +19,9 @@ import { MemoryRouter } from "react-router-dom";
 vi.mock("../../../api/modules/mobile", () => ({
   companionApi: {
     devices: vi.fn(),
+    receipts: vi.fn(),
+    taskStatus: vi.fn(),
+    taskSnapshot: vi.fn(),
     createPairing: vi.fn(),
     rename: vi.fn(),
     unpair: vi.fn(),
@@ -406,4 +409,103 @@ describe("<CompanionPhonesPanel />", () => {
       screen.queryByText("还没有配置手机端视觉模型，手机暂时无法执行任务。"),
     ).toBeNull();
   });
+});
+
+const receipt = {
+  device_id: DEVICE.device_id,
+  task_id: "original-task-9876",
+  operation: "audit",
+  started_ms: 1_800_000_000_000,
+  updated_ms: 1_800_000_001_000,
+  terminal_ms: null,
+  duration_ms: 1400,
+  error_code: null,
+  state: "unknown",
+  ack_ms: null,
+  steps: 4,
+  has_body: false,
+  has_screenshot: false,
+  had_screenshot: false,
+  summary: {},
+  trace: [
+    {
+      at_ms: 1_800_000_000_050,
+      step: 2,
+      state: "running",
+      action: "phone_scroll",
+    },
+  ],
+};
+
+it("loads receipts on demand, checks the exact task and never requests a live screenshot", async () => {
+  api.devices.mockResolvedValue({ devices: [{ ...DEVICE, online: false }] });
+  api.receipts.mockResolvedValue([receipt]);
+  api.taskStatus.mockResolvedValue({
+    ...receipt,
+    state: "completed",
+    terminal_ms: receipt.updated_ms,
+    ack_ms: receipt.updated_ms,
+    has_body: true,
+    had_screenshot: true,
+    has_screenshot: true,
+    summary: { coverage: "partial" },
+  });
+  api.taskSnapshot.mockResolvedValue({ jpeg_base64: "aGk=" });
+  const { unmount } = render(<CompanionPhonesPanel />);
+  const history = await screen.findByRole("button", { name: "任务记录与对账" });
+  expect(api.receipts).not.toHaveBeenCalled();
+  fireEvent.click(history);
+  fireEvent.click(await screen.findByText(/task-9876/));
+  expect(await screen.findByText("#2")).toBeInTheDocument();
+  expect(api.taskStatus).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("更新原任务状态"));
+  expect(await screen.findByText(/手机盘点证据.*partial/)).toBeInTheDocument();
+  expect(api.taskStatus).toHaveBeenCalledWith(
+    DEVICE.device_id,
+    receipt.task_id,
+    expect.any(AbortSignal),
+  );
+  expect(api.taskSnapshot).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("查看结果截图"));
+  expect(await screen.findByAltText("本次任务的结果截图")).toHaveAttribute(
+    "src",
+    "data:image/jpeg;base64,aGk=",
+  );
+  expect(api.snapshot).not.toHaveBeenCalled();
+  expect(api.cancelTask).not.toHaveBeenCalled();
+  unmount();
+  expect(api.taskSnapshot.mock.calls[0][2].aborted).toBe(true);
+});
+
+it("cancels receipt requests when the page is hidden", async () => {
+  api.devices.mockResolvedValue({ devices: [DEVICE] });
+  api.receipts.mockImplementation(() => new Promise(() => {}));
+  const { rerender } = render(<CompanionPhonesPanel />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "任务记录与对账" }),
+  );
+  await waitFor(() => expect(api.receipts).toHaveBeenCalled());
+  rerender(
+    <MemoryRouter>
+      <CompanionPhonesPanel isVisible={false} />
+    </MemoryRouter>,
+  );
+  expect(api.receipts.mock.calls[0][1].aborted).toBe(true);
+});
+
+it("identifies a local takeover without disclosing a managed prompt", async () => {
+  api.devices.mockResolvedValue({
+    devices: [
+      {
+        ...DEVICE,
+        running_task: null,
+        running_operation: "audit",
+        running_state: "waiting_confirmation",
+      },
+    ],
+  });
+  render(<CompanionPhonesPanel />);
+  expect(await screen.findByText("待处理")).toBeVisible();
+  expect(screen.getByText("请在手机上处理")).toBeVisible();
+  expect(api.receipts).not.toHaveBeenCalled();
 });

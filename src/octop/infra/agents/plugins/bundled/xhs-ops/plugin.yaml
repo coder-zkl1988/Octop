@@ -1,5 +1,5 @@
 id: xhs-ops
-version: 0.10.9
+version: 0.10.10
 name: 小红薯运营
 description: 选题、写笔记、定时发布、回复评论，账号数据一屏看全。
 icon: icon.svg
@@ -63,6 +63,7 @@ app:
     run.cancel: []
     run.verify: []
     run.reconcile: []
+    run.recover_read: [xhs.takeover]
     comment.generate: [xhs.comment]
     comment.save: [xhs.comment]
     comment.review: [xhs.comment]

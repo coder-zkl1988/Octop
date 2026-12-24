@@ -287,6 +287,8 @@ class CompanionDeviceItem(BaseModel):
     running_task_id: str | None = None
     running_task: str | None = None
     running_step: int | None = None
+    running_state: str | None = None
+    running_operation: str | None = None
     policy_mode: str | None = None
     skill_bundle_version: int | None = None
     skill_sync_status: str | None = None
@@ -341,6 +343,34 @@ class CompanionTaskResultResponse(BaseModel):
     error_code: str | None = None
     steps: int
     duration_ms: int
+
+
+class CompanionTraceEvent(BaseModel):
+    step: int
+    state: str
+    action: str
+    at_ms: int
+
+
+class CompanionTaskStatus(BaseModel):
+    task_id: str
+    device_id: str
+    operation: str
+    state: str
+    started_ms: int
+    updated_ms: int
+    steps: int
+    duration_ms: int
+    error_code: str | None
+    trace: list[CompanionTraceEvent]
+    summary: dict[str, Any]
+    terminal_ms: int | None
+    ack_ms: int | None = Field(
+        description="ACK sent by this desktop, not proof of business approval."
+    )
+    has_body: bool
+    has_screenshot: bool
+    had_screenshot: bool
 
 
 class CompanionDeviceStats(BaseModel):
@@ -423,6 +453,81 @@ async def list_companion_devices(
     hub = _hub(server)
     views = hub.list_devices(None if user.is_admin else user.id)
     return CompanionDevicesResponse(devices=[_device_item(v) for v in views])
+
+
+@router.get(
+    "/mobile/companion/devices/{device_id}/tasks",
+    summary="List recent phone task receipts for the current pairing",
+)
+async def companion_tasks(
+    device_id: str,
+    response: Response,
+    limit: int = Query(default=30, ge=1, le=100),
+    server: Any = Depends(get_server),
+    user: User = Depends(require_permission("mobile")),
+) -> list[CompanionTaskStatus]:
+    response.headers["Cache-Control"] = "private, no-store"
+    hub = _hub(server)
+    try:
+        owner = hub.binding_for(device_id, None if user.is_admin else user.id)
+        rows = await hub.task_history(owner, limit=limit)
+        if owner != hub.binding_for(device_id, None if user.is_admin else user.id):
+            raise OctopError(ErrorCode.NOT_FOUND, "Phone binding changed")
+    except CompanionError as exc:
+        raise OctopError(ErrorCode.NOT_FOUND, "Phone task not found") from exc
+    return [CompanionTaskStatus(**row) for row in rows]
+
+
+@router.get(
+    "/mobile/companion/devices/{device_id}/tasks/{task_id}",
+    summary="Query one phone task without resending it",
+)
+async def companion_task_status(
+    device_id: str,
+    response: Response,
+    task_id: str,
+    server: Any = Depends(get_server),
+    user: User = Depends(require_permission("mobile")),
+) -> CompanionTaskStatus:
+    response.headers["Cache-Control"] = "private, no-store"
+    hub = _hub(server)
+    try:
+        owner = hub.binding_for(device_id, None if user.is_admin else user.id)
+        row = await hub.task_status(owner, task_id)
+        if owner != hub.binding_for(device_id, None if user.is_admin else user.id):
+            raise OctopError(ErrorCode.NOT_FOUND, "Phone binding changed")
+    except CompanionError as exc:
+        raise OctopError(ErrorCode.NOT_FOUND, "Phone task not found") from exc
+    if not row:
+        raise OctopError(ErrorCode.NOT_FOUND, "Phone task not found")
+    return CompanionTaskStatus(**row)
+
+
+@router.get(
+    "/mobile/companion/devices/{device_id}/tasks/{task_id}/snapshot",
+    summary="Read the retained final frame, never the live phone screen",
+)
+async def companion_task_snapshot(
+    device_id: str,
+    response: Response,
+    task_id: str,
+    server: Any = Depends(get_server),
+    user: User = Depends(require_permission("mobile")),
+) -> CompanionSnapshotResponse:
+    response.headers["Cache-Control"] = "private, no-store"
+    hub = _hub(server)
+    try:
+        owner = hub.binding_for(device_id, None if user.is_admin else user.id)
+        result = await hub.saved_result(owner, task_id)
+        if owner != hub.binding_for(device_id, None if user.is_admin else user.id):
+            raise OctopError(ErrorCode.NOT_FOUND, "Phone binding changed")
+    except CompanionError as exc:
+        raise OctopError(ErrorCode.NOT_FOUND, "Phone task not found") from exc
+    if not result or not result.final_screenshot:
+        raise OctopError(ErrorCode.NOT_FOUND, "Phone task not found")
+    return CompanionSnapshotResponse(
+        jpeg_base64=base64.b64encode(result.final_screenshot).decode("ascii")
+    )
 
 
 @router.get(

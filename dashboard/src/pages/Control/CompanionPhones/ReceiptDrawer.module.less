@@ -1,0 +1,122 @@
+.body,
+.details,
+.rowName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+}
+.rowName {
+  gap: 4px;
+  flex: 1;
+}
+.top,
+.line,
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.top {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.line,
+.hint,
+.identity,
+.steps time {
+  color: var(--text-secondary, #666);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.line {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.line:empty {
+  display: none;
+}
+.item {
+  border: 1px solid var(--border-subtle, var(--fn-border-secondary));
+  border-radius: 12px;
+  overflow: hidden;
+}
+.heading {
+  padding: 14px;
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border: 0;
+  font: inherit;
+  background: transparent;
+}
+.heading[aria-expanded="true"],
+.heading:hover {
+  background: var(--surface-2, rgba(100, 115, 145, 0.06));
+}
+.heading[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.heading:focus-visible {
+  outline: 2px solid var(--accent, #1677ff);
+  outline-offset: -3px;
+}
+.heading :global(.ant-tag) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.details {
+  padding: 14px;
+}
+.identity,
+.error {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.error {
+  color: var(--fn-error, #c34739);
+}
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 275px;
+  overflow: auto;
+}
+.steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(84px, 1fr) 38px 1fr;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 6px 0 6px 16px;
+}
+.steps li::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent, #1677ff);
+}
+.check {
+  margin: 0 0 12px 4px;
+}
+.preview {
+  max-height: 60vh;
+  max-width: 100%;
+  object-fit: contain;
+  align-self: center;
+  border-radius: 8px;
+}
+
+.steps li[aria-current="step"] {
+  background: color-mix(in srgb, var(--accent, #1677ff) 9%, transparent);
+  color: var(--accent, #1677ff);
+  border-radius: 6px;
+}

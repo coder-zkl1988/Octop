@@ -45,6 +45,7 @@ class PhoneInfo:
     supported_apps: tuple[str, ...] = ()
     xhs_policy_version: int | None = None
     xhs_read_version: int | None = None
+    task_status_version: int | None = None
     background_restricted: bool | None = None
     battery_optimized: bool | None = None
     power_save: bool | None = None
@@ -97,6 +98,7 @@ class TaskResult:
     block_reason: str | None = None
     final_screenshot: bytes | None = None
     finished_at: float = field(default_factory=time.time)
+    runtime: dict[str, Any] = field(default_factory=dict)
 
     @property
     def success(self) -> bool:
@@ -224,6 +226,7 @@ def parse_phone_info(raw: object) -> PhoneInfo:
         supported_apps=_str_tuple(caps.get("supportedApps")),
         xhs_policy_version=_int_or_none(caps.get("xhsPolicyVersion")),
         xhs_read_version=_int_or_none(caps.get("xhsReadVersion")),
+        task_status_version=_int_or_none(caps.get("taskStatusVersion")),
         background_restricted=_bool_or_none(caps.get("backgroundRestricted")),
         battery_optimized=_bool_or_none(caps.get("batteryOptimized")),
         power_save=_bool_or_none(caps.get("powerSave")),
@@ -303,14 +306,58 @@ def parse_media_result(msg: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def runtime_summary(raw: object) -> dict[str, Any]:
+    """A small, closed set of counters. Never forward free text, prompts or keys."""
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, Any] = {}
+    if raw.get("coverage") in ("verified", "partial", "unknown", "conflict"):
+        out["coverage"] = raw["coverage"]
+    for field_name in ("skillBundleVersion", "mediaCount"):
+        n = raw.get(field_name)
+        if type(n) is int and 0 <= n <= 2**31 - 1:
+            out[field_name] = n
+    for group, keys in (
+        ("actionCounts", ("com.xingin.xhs",)),
+        ("interactions", ("like", "collect", "follow")),
+    ):
+        counts = raw.get(group)
+        if isinstance(counts, dict):
+            out[group] = {
+                k: counts[k]
+                for k in keys
+                if type(counts.get(k)) is int and 0 <= counts[k] <= 1000000
+            }
+    return out
+
+
+def task_status_message(task_id: str, query_id: str) -> dict[str, Any]:
+    return {
+        "channel": "task",
+        "method": "task.status",
+        "params": {"taskId": task_id, "queryId": query_id},
+    }
+
+
 def parse_result(msg: dict[str, Any], *, device_id: str) -> TaskResult | None:
     task_id = result_task_id(msg)
     result = msg.get("result")
-    if task_id is None or not isinstance(result, dict):
+    if (
+        not task_id
+        or len(task_id) > 256
+        or not isinstance(result, dict)
+        or ("taskId" in result and result["taskId"] != task_id)
+    ):
         return None
     status = _str(result.get("status"))
     if status not in TERMINAL_STATUSES:
-        status = "completed" if result.get("success") is True else "error"
+        if type(result.get("success")) is not bool:
+            return None
+        status = "completed" if result["success"] else "error"
+    if status == "completed" and (
+        ("success" in result and result["success"] is not True) or result.get("errorCode")
+    ):
+        status = "error"
     return TaskResult(
         task_id=task_id,
         device_id=device_id,
@@ -321,6 +368,7 @@ def parse_result(msg: dict[str, Any], *, device_id: str) -> TaskResult | None:
         error_code=_str(result.get("errorCode")) or None,
         block_reason=_str(result.get("blockReason")) or None,
         final_screenshot=decode_image(result.get("finalScreenshot")),
+        runtime=runtime_summary(result.get("runtime")),
     )
 
 

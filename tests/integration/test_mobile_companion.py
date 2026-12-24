@@ -21,7 +21,7 @@ from octop.infra.control.mobile.companion import vlm
 from octop.infra.control.mobile.companion.tools import build_phone_tools
 from octop.infra.server import OctopServer
 from tests.support.auth import create_user, resolve_user_id, seed_openai_provider
-from tests.support.companion import JPEG_B64, auth_frame, mirror_frame, progress_frame
+from tests.support.companion import JPEG_B64, auth_frame, mirror_frame, progress_frame, result_frame
 from tests.support.http import ASGIWebSocketSession, ws_connect
 
 pytestmark = pytest.mark.slow
@@ -237,6 +237,14 @@ async def test_agent_tool_runs_task_on_connected_phone(env: Env) -> None:
             "method": "agent.result_ack",
             "params": {"taskId": out["task_id"]},
         }
+        url = "/api/mobile/companion/devices/Pixel-1/tasks"
+        entries = (await client.get(url, headers=auth)).json()
+        assert len(entries) == 1 and entries[0]["task_id"] == out["task_id"]
+        assert entries[0]["state"] == "completed" and "Android 15" not in str(entries)
+        detail = (await client.get(f"{url}/{out['task_id']}", headers=auth)).json()
+        assert detail["terminal_ms"] and detail["steps"] == 4 and len(detail["trace"]) == 2
+        assert (await client.get(url + "/missing", headers=auth)).status_code == 404
+        assert (await client.get(url)).status_code in (401, 403)
         # The outcome is counted in the background; the baseline then shows it.
         for _ in range(50):
             stats = (await client.get("/api/mobile/companion/stats", headers=auth)).json()
@@ -575,3 +583,39 @@ async def test_enterprise_vision_follows_owner_grant_without_editing_global_sett
     finally:
         for phone in sessions:
             await phone.close()
+
+
+async def test_history_snapshot_is_bound_to_original_receipt_and_never_cached(env: Env) -> None:
+    client, server, admin = env
+    key = await _pair(client, admin)
+    app = client._octop_app  # type: ignore[attr-defined]
+    phone, _ = await _phone_connect(app, key)
+    path = "/api/mobile/companion/devices/Pixel-1/tasks"
+    try:
+        await phone.send_json(
+            result_frame(
+                "saved",
+                message="do not include task text",
+                extra={"runtime": {"coverage": "partial", "apiKey": "ignore this"}},
+            )
+        )
+        assert (await phone.receive_json())["method"] == "agent.result_ack"
+    finally:
+        await phone.close()
+    other = await create_user(client, admin, username="phone-auditor", permissions=["mobile"])
+    unprivileged = await create_user(client, admin, username="no-phone-access")
+    for url in (path, path + "/saved", path + "/saved/snapshot"):
+        response = await client.get(url, headers=admin)
+        assert response.status_code == 200 and "no-store" in response.headers["cache-control"]
+        assert "do not include" not in response.text and "ignore this" not in response.text
+        if url.endswith("snapshot"):
+            assert response.json() == {"jpeg_base64": JPEG_B64}
+        if url.endswith("saved"):
+            assert response.json()["summary"] == {"coverage": "partial"}
+        assert (await client.get(url, headers=other)).status_code == 404
+        assert (await client.get(url, headers=unprivileged)).status_code == 403
+    schema = app.openapi()["paths"]
+    assert "/api/mobile/companion/devices/{device_id}/tasks/{task_id}" in schema
+    assert server.app_runtime and server.app_runtime.companion_hub
+    assert await server.app_runtime.companion_hub.unpair("Pixel-1")
+    assert (await client.get(path + "/saved/snapshot", headers=admin)).status_code == 404

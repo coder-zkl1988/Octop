@@ -379,6 +379,22 @@ def build_phone_tools(
             results = hub.recent_results(visible)
             if task_id:
                 results = [r for r in results if r.task_id == task_id.strip()]
+                if not results and hub.journal:
+                    for serial in visible:
+                        binding = hub.binding_for(serial, owner)
+                        saved = await hub.saved_result(binding, task_id.strip())
+                        if saved:
+                            results.append(saved)
+                            if len(results) >= limit:
+                                break
+                    if not results and len(visible) == 1:
+                        status = await hub.task_status(
+                            hub.binding_for(next(iter(visible)), owner), task_id.strip()
+                        )
+                        if status:
+                            return json.dumps(
+                                {"results": [], "task_status": status}, ensure_ascii=False
+                            )
                 if not results:
                     return json.dumps(
                         {"error": f"no finished result for task {task_id}"}, ensure_ascii=False

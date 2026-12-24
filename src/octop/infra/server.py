@@ -27,6 +27,7 @@ from octop.infra.agents.plugins.manager import PluginManager
 from octop.infra.agents.providers.store import sync_provider_preset_models
 from octop.infra.agents.subagents.catalog import SubagentCatalog, default_package_root
 from octop.infra.control.mobile.companion.hub import CompanionHub
+from octop.infra.control.mobile.companion.receipts import ReceiptJournal
 from octop.infra.control.mobile.config_probe import ensure_mobile_capabilities_probed
 from octop.infra.cron.manager import CronManager
 from octop.infra.db.factory import open_database, should_defer_control_plane_db
@@ -342,6 +343,7 @@ class AppRuntime:
         )
         if self.companion_hub is not None:
             self.companion_hub.pairing.replace_settings(services.settings_repo)
+            self.companion_hub.journal = ReceiptJournal(services.db, services.secret_repo)
         if self.trajectory_service is not None:
             from octop.infra.history.trajectory.store import TrajectoryStore  # noqa: PLC0415
 
@@ -871,6 +873,7 @@ class OctopServer:
             PairingStore(self.services.settings_repo),
             _vlm_payload,
             stats=TaskStats(self.services.settings_repo),
+            journal=ReceiptJournal(self.services.db, self.services.secret_repo),
         )
 
     async def refresh_plugin_channels(self) -> None:

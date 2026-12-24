@@ -214,3 +214,12 @@ def test_unknown_foreground_app_is_treated_as_empty() -> None:
     frame = protocol.parse_mirror_frame(mirror_frame(current_app="unknown"))
     assert frame is not None and frame.current_app == ""
     assert protocol.parse_phone_info({"currentApp": "Unknown"}).current_app == ""
+
+
+def test_unbound_or_contradictory_result_does_not_look_successful() -> None:
+    wrong = result_frame("a", extra={"taskId": "b"})
+    assert protocol.parse_result(wrong, device_id="d") is None
+    assert protocol.parse_result({"id": "resp_empty", "result": {}}, device_id="d") is None
+    for extra in ({"success": False}, {"errorCode": "TASK_INTERRUPTED"}):
+        result = protocol.parse_result(result_frame("a", extra=extra), device_id="d")
+        assert result and not result.success

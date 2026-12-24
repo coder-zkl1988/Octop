@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from octop.infra.control.mobile.companion import protocol
+from tests.support.companion_inventory import inventory
 from tests.unit.test_xhs_app_domain import FakeContext, base_doc, domain
 
 
@@ -73,12 +74,7 @@ async def test_new_audit_after_confirmed_stop_but_not_unknown_or_same_id() -> No
     }
     ctx.receipts = [
         invalid,
-        {
-            **invalid,
-            "profile": {"nickname": "A", "bio": "B"},
-            "metrics": {"followers": 0},
-            "observations": [],
-        },
+        inventory(),
     ]
     await domain.command(ctx, "run.start", audit("audit-read-1"))
     await ctx.drain()
@@ -119,3 +115,108 @@ def test_failure_detail_never_persists_free_text() -> None:
     assert (
         domain.profile_read_failure(SimpleNamespace(error_code="message with private data")) is None
     )
+
+
+def with_card(**change: Any) -> dict[str, Any]:
+    metrics = {
+        **inventory()["metrics"],
+        "visibleNoteCount": 1,
+        "visibleReads": 9,
+        "visibleLikes": 0,
+    }
+    return inventory(
+        **{
+            "metrics": metrics,
+            "observedCardCount": 3,
+            "scrollPages": 2,
+            "deduplicatedNoteCount": 1,
+            "observations": [
+                {"type": "笔记", "title": "样本", "date": None, "likes": 0, "reads": 9}
+            ],
+            "stopReason": "stable_end",
+            **change,
+        }
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("proof", "coverage"),
+    [
+        (inventory(), "verified"),
+        (with_card(), "verified"),
+        (
+            with_card(
+                listEndObserved=False, stopReason="step_limit", evidenceCompleteness="partial"
+            ),
+            "partial",
+        ),
+        (with_card(listEndObserved=None), "unknown"),
+        (with_card(screenStability="unstable"), "unknown"),
+        (with_card(accountRechecked=False), "conflict"),
+        (with_card(ambiguousNoteCount=1), "conflict"),
+        (with_card(deduplicatedNoteCount=0), "conflict"),
+        (with_card(scrollPages=0), "conflict"),
+        (with_card(observedCardCount=True), "unknown"),
+        (with_card(listEndObserved=False, stopReason="step_limit"), "conflict"),
+        (with_card(auditEvidenceVersion=None), "unknown"),
+        (with_card(metrics={**with_card()["metrics"], "visibleLikes": 1}), "conflict"),
+        (with_card(metrics={**with_card()["metrics"], "visibleReads": True}), "conflict"),
+        (
+            with_card(
+                observations=[{"type": "笔记", "title": "样本", "likes": 0, "reads": None}],
+                unknownMetricCount=1,
+            ),
+            "conflict",
+        ),
+        (
+            with_card(
+                observations=[{"type": "笔记", "title": "样本", "likes": 0, "reads": None}],
+                unknownMetricCount=1,
+                metrics={k: v for k, v in with_card()["metrics"].items() if k != "visibleReads"},
+                evidenceCompleteness="partial",
+            ),
+            "partial",
+        ),
+    ],
+)
+async def test_evidence_separate_from_transport_and_baseline(
+    proof: dict[str, Any], coverage: str
+) -> None:
+    ctx = ReadingPhone(base_doc())
+    ctx.receipts = [proof]
+    await domain.command(ctx, "run.start", audit("inventory-1"))
+    await ctx.drain()
+    run = ctx.doc["runs"][0]
+    assert run["evidence"]["evidenceCompleteness"] == coverage
+    assert (run["status"] == "success") == (coverage == "verified")
+    assert not ctx.doc["accounts"][0].get("baseline_audit_id")
+    assert len(ctx.phone_calls) == 1
+    if coverage in ("partial", "verified"):
+        assert run["evidence"]["listEndObserved"] == proof["listEndObserved"]
+        assert run["evidence"]["metrics"]["followers"] == 0
+        assert ctx.doc["audits"][0]["status"] == (
+            "pending_confirmation" if coverage == "verified" else "partial"
+        )
+        if coverage == "partial":
+            with pytest.raises(domain.PluginAppError, match="verified_audit_required"):
+                await domain.command(ctx, "audit.confirm", {"id": run["id"], "confirmed": True})
+    else:
+        assert not ctx.doc["audits"]
+
+
+@pytest.mark.asyncio
+async def test_pre_upgrade_pending_audit_cannot_be_promoted_as_complete() -> None:
+    ctx = ReadingPhone(base_doc())
+    ctx.doc["audits"] = [
+        {
+            "id": "old",
+            "verified": True,
+            "status": "pending_confirmation",
+            "account_id": "a1",
+            "evidence": {"metrics": {}},
+        }
+    ]
+    with pytest.raises(domain.PluginAppError, match="verified_audit_required"):
+        await domain.command(ctx, "audit.baseline", {"id": "old", "confirmed": True})
+    assert not ctx.doc["accounts"][0].get("baseline_audit_id")

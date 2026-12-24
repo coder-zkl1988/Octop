@@ -28,7 +28,15 @@ from octop.infra.control.mobile.companion import protocol
 from octop.infra.control.mobile.companion.lan_pairing import PairRequestStore
 from octop.infra.control.mobile.companion.pairing import PairedDevice, PairingStore
 from octop.infra.control.mobile.companion.protocol import AuthHello, PhoneInfo, TaskResult
+from octop.infra.control.mobile.companion.receipts import (
+    LIVE_STATES,
+    ReceiptJournal,
+    now_ms,
+    progress_event,
+    task_operation,
+)
 from octop.infra.control.mobile.companion.stats import TaskStats
+from octop.infra.db.repos.companion_tasks import Binding
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +113,8 @@ class DeviceView:
     running_task_id: str | None = None
     running_task: str | None = None
     running_step: int | None = None
+    running_state: str | None = None
+    running_operation: str | None = None
     policy_mode: str | None = None
     skill_bundle_version: int | None = None
     skill_sync_status: str | None = None
@@ -138,6 +148,8 @@ class DeviceView:
             "running_task_id": self.running_task_id,
             "running_task": self.running_task,
             "running_step": self.running_step,
+            "running_state": self.running_state,
+            "running_operation": self.running_operation,
             "policy_mode": self.policy_mode,
             "skill_bundle_version": self.skill_bundle_version,
             "skill_sync_status": self.skill_sync_status,
@@ -161,6 +173,7 @@ class _LiveDevice:
     conn: PhoneConnection
     info: PhoneInfo
     last_seen: float
+    pairing_id: str = ""
     vlm_ready: bool = False
     frame: bytes | None = None
     frame_at: float | None = None
@@ -169,6 +182,10 @@ class _LiveDevice:
     keyframe: bytes | None = None
     """Latest binary H.264 keyframe, so a new viewer can start decoding at once."""
     expected_skill_bundle: tuple[int, int, str] | None = None
+
+    @property
+    def binding(self) -> Binding:
+        return Binding(self.user_id, self.pairing_id, self.device_id)
 
 
 @dataclass
@@ -179,6 +196,10 @@ class _RunningTask:
     started_at: float
     idle_timeout_s: float
     last_activity: float
+    binding: Binding
+    operation: str = "task"
+    state: str = "dispatched"
+    recovered: bool = False
     step: int = 0
     events: asyncio.Queue[TaskResult | NeedsInteraction] = field(default_factory=asyncio.Queue)
     done: asyncio.Event = field(default_factory=asyncio.Event)
@@ -199,9 +220,13 @@ class CompanionHub:
         first_step_timeout_s: float = FIRST_STEP_TIMEOUT_S,
         cancel_confirm_s: float = CANCEL_CONFIRM_S,
         stats: TaskStats | None = None,
+        journal: ReceiptJournal | None = None,
     ) -> None:
         self.pairing = pairing
         self.stats = stats
+        self.journal = journal
+        self._queries: dict[tuple[Binding, str, str], asyncio.Future[tuple[str, int]]] = {}
+        self._recent_owners: dict[str, Binding] = {}
         self.pair_requests = PairRequestStore()
         """Pending LAN pairing requests (in memory; see ``lan_pairing``)."""
         self._vlm_payload = vlm_payload
@@ -248,7 +273,14 @@ class CompanionHub:
             conn=conn,
             info=hello.info,
             last_seen=time.time(),
+            pairing_id=record.pairing_id,
         )
+        running = self._running.get(hello.device_id)
+        if running is not None and running.binding != live.binding:
+            self._finish(running, self._failed(running, "UNPAIRED", "the phone was paired again"))
+        if self._recent_owners.get(hello.device_id) != live.binding:
+            self._clear_recent(hello.device_id)
+        self._recent_owners[hello.device_id] = live.binding
         if previous is not None and previous.conn is not conn:
             with contextlib.suppress(Exception):
                 await previous.conn.close(4000, "replaced by a newer connection")
@@ -289,6 +321,25 @@ class CompanionHub:
             return
         live.last_seen = time.time()
 
+        if msg.get("channel") == "task" and msg.get("method") == "task.status.result":
+            params = msg.get("params")
+            if isinstance(params, dict):
+                pending = self._queries.get(
+                    (
+                        live.binding,
+                        protocol._str(params.get("taskId")),
+                        protocol._str(params.get("queryId")),
+                    )
+                )
+                state = protocol._str(params.get("state"))
+                if (
+                    pending
+                    and not pending.done()
+                    and state
+                    in LIVE_STATES | {"unknown", "interrupted", "received", "acknowledged"}
+                ):
+                    pending.set_result((state, protocol._int_or_none(params.get("step")) or 0))
+            return
         task_id = protocol.result_task_id(msg)
         if task_id is not None:
             await self._on_result(live, msg, task_id)
@@ -302,7 +353,31 @@ class CompanionHub:
             return
         progress = protocol.parse_progress(msg)
         if progress is not None:
-            self._on_progress(live, progress)
+            if (
+                not 0 <= progress.step <= 1_000_000
+                or progress.metadata.get("errorCode") == "TASK_ID_CONFLICT"
+            ):
+                return
+            if self.journal:
+                state, action = progress_event(progress)
+                try:
+                    await asyncio.to_thread(
+                        self.journal.repo.progress,
+                        live.binding,
+                        progress.task_id,
+                        now_ms(),
+                        progress.step,
+                        state,
+                        action,
+                    )
+                except Exception:
+                    logger.warning("Could not persist companion progress")
+                if device_id not in self._running:
+                    rows = await self.task_history(live.binding, task_id=progress.task_id)
+                    if rows:
+                        self._track_existing(live, rows[0], state)
+            if self._live.get(device_id) is live:
+                self._on_progress(live, progress)
             return
         frame = protocol.parse_mirror_frame(msg)
         if frame is not None:
@@ -430,24 +505,72 @@ class CompanionHub:
 
     async def _on_result(self, live: _LiveDevice, msg: dict[str, Any], task_id: str) -> None:
         result = protocol.parse_result(msg, device_id=live.device_id)
-        # Ack everything, replays included, or the phone resends on every reconnect.
-        with contextlib.suppress(Exception):
-            await live.conn.send_json(protocol.result_ack_message(task_id))
         if result is None:
             return
         running = self._running.get(live.device_id)
-        if running is not None and task_id in running.guidance_ids:
-            return  # transport receipt for delivered guidance, not the task result
-        if running is not None and running.task_id == task_id:
-            self._finish(running, result)
-        else:
-            self._remember(result)
+        guidance = running is not None and task_id in running.guidance_ids
+        journal = self.journal
+        fresh = True
+        if journal is not None and not guidance:
+            try:
+                fresh = await asyncio.to_thread(journal.save, live.binding, result)
+                if not fresh:
+                    # Never let an altered replay supply the payload to a waiting consumer.
+                    result = await asyncio.to_thread(journal.restore, live.binding, task_id)
+            except Exception:
+                # No ACK on a failed commit. The phone retains its encrypted pending receipt.
+                logger.warning("Could not commit companion receipt; awaiting replay")
+                return
+        if self._live.get(live.device_id) is not live or journal is not self.journal:
+            return
+        if result is not None and not guidance:
+            if running is not None and running.task_id == task_id and not running.done.is_set():
+                self._finish(running, result)
+            elif fresh:
+                self._remember(result)
+        try:
+            await live.conn.send_json(protocol.result_ack_message(task_id))
+            if journal is not None and not guidance:
+                await asyncio.to_thread(journal.repo.ack, live.binding, task_id, now_ms())
+        except Exception:
+            logger.warning("Companion receipt committed, ACK delivery not recorded")
+
+    def _track_existing(self, live: _LiveDevice, row: dict[str, Any], state: str) -> None:
+        """Rebuild the busy indicator only after the bound phone reports an active task.
+
+        No task text is reconstructed and no guidance or automatic input is dispatched.
+        """
+        if (
+            state not in LIVE_STATES
+            or row["terminal_ms"] is not None
+            or self._live.get(live.device_id) is not live
+            or live.device_id in self._running
+        ):
+            return
+        now = time.monotonic()
+        running = _RunningTask(
+            row["task_id"],
+            live.device_id,
+            "",
+            now,
+            DEFAULT_IDLE_TIMEOUT_S,
+            now,
+            live.binding,
+            operation=row["operation"],
+            state=state,
+            step=row["steps"],
+            recovered=True,
+        )
+        self._running[live.device_id] = running
+        running.watchdog = asyncio.create_task(self._watch(running))
 
     def _on_progress(self, live: _LiveDevice, progress: protocol.TaskProgress) -> None:
         running = self._running.get(live.device_id)
         if running is None or running.task_id != progress.task_id:
             return
         running.last_activity = time.monotonic()
+        if progress.step >= running.step:
+            running.state = progress_event(progress)[0]
         running.step = max(running.step, progress.step)
         policy_mode = progress.metadata.get("policyMode")
         if isinstance(policy_mode, str) and policy_mode:
@@ -467,7 +590,11 @@ class CompanionHub:
         shot = progress.screenshot or progress.interaction_screenshot
         if shot:
             live.frame, live.frame_at = shot, live.last_seen
-        if progress.interaction_message is not None:
+        if (
+            progress.interaction_message is not None
+            and running.operation == "task"
+            and not running.recovered
+        ):
             running.events.put_nowait(
                 NeedsInteraction(
                     task_id=running.task_id,
@@ -491,6 +618,7 @@ class CompanionHub:
         session_id: str | None = None,
         task_policy: dict[str, Any] | None = None,
         task_id: str | None = None,
+        source_key: str = "",
     ) -> TaskResult | NeedsInteraction:
         """Run *task* on the phone and wait for its result or a guidance request.
 
@@ -503,6 +631,10 @@ class CompanionHub:
             raise CompanionError("DEVICE_OFFLINE", f"phone {device_id} is not connected")
         running = self._running.get(device_id)
         if running is not None and session_id and session_id == running.task_id:
+            if running.recovered or running.operation != "task":
+                raise CompanionError(
+                    "SESSION_NOT_RUNNING", "Handle the request on the original phone"
+                )
             if not guidance:
                 return await self._await(running)
             guidance_id = new_task_id()
@@ -554,20 +686,46 @@ class CompanionHub:
             started_at=now,
             idle_timeout_s=max(1.0, min(idle_timeout_s, MAX_IDLE_TIMEOUT_S)),
             last_activity=now,
+            binding=live.binding,
+            operation=task_operation({"taskPolicy": task_policy}),
         )
         self._running[device_id] = running
+        frame = protocol.execute_message(
+            running.task_id,
+            task,
+            max_steps=max_steps,
+            guidance=guidance,
+            session_id=session_id,
+            task_policy=task_policy,
+        )
         try:
-            await live.conn.send_json(
-                protocol.execute_message(
-                    running.task_id,
-                    task,
-                    max_steps=max_steps,
-                    guidance=guidance,
-                    session_id=session_id,
-                    task_policy=task_policy,
+            if self.journal:
+                try:
+                    disposition = await asyncio.to_thread(
+                        self.journal.reserve, live.binding, frame["params"], source_key
+                    )
+                except Exception as exc:
+                    raise CompanionError(
+                        "RECEIPT_UNAVAILABLE", "Could not save the task before dispatch"
+                    ) from exc
+                if disposition != "new":
+                    raise CompanionError(
+                        "TASK_ID_CONFLICT"
+                        if disposition == "conflict"
+                        else "TASK_ALREADY_SUBMITTED",
+                        "This task id is already recorded. Query its status instead.",
+                    )
+            if self._live.get(device_id) is not live or running.done.is_set():
+                raise CompanionError(
+                    "DEVICE_OFFLINE", "The phone connection changed before dispatch"
                 )
-            )
+            await live.conn.send_json(frame)
+        except (CompanionError, asyncio.CancelledError):
+            if self._running.get(device_id) is running:
+                del self._running[device_id]
+            raise
         except Exception as exc:
+            await self._mark_uncertain(running, "SEND_FAILED")
             self._finish(running, self._failed(running, "SEND_FAILED", str(exc)))
             raise CompanionError("SEND_FAILED", f"could not reach phone {device_id}") from exc
         running.watchdog = asyncio.create_task(
@@ -641,7 +799,12 @@ class CompanionHub:
                     await asyncio.wait_for(running.done.wait(), timeout=wake - now)
                 continue
             logger.info("companion task %s timed out: %s", running.task_id, reason)
-            await self._cancel(running, reason=reason)
+            if running.recovered:
+                # Observing an old task is read-only. Never cancel it on a monitoring timeout.
+                await self._mark_uncertain(running, reason)
+                self._finish(running, self._failed(running, reason, "No recent phone update"))
+            else:
+                await self._cancel(running, reason=reason)
             return
 
     async def cancel_task(self, device_id: str, task_id: str | None = None) -> TaskResult:
@@ -663,9 +826,29 @@ class CompanionHub:
                 "NO_FIRST_STEP": "the phone made no progress after accepting the task",
                 "TIMEOUT": "no progress from the phone within the idle timeout",
             }.get(code, "the phone did not confirm the cancellation")
+            await self._mark_uncertain(running, code)
             self._finish(running, self._failed(running, code, message))
-        found = self.find_result(running.task_id)
+        found = next(
+            (r for r in self._recent.get(running.device_id, ()) if r.task_id == running.task_id),
+            None,
+        )
         return found or self._failed(running, reason or "CANCELLED", "cancelled")
+
+    async def _mark_uncertain(self, running: _RunningTask, code: str) -> None:
+        if self.journal:
+            try:
+                await asyncio.to_thread(
+                    self.journal.repo.progress,
+                    running.binding,
+                    running.task_id,
+                    now_ms(),
+                    running.step,
+                    "unknown",
+                    "check",
+                    code,
+                )
+            except Exception:
+                logger.warning("Could not persist local companion timeout")
 
     def _failed(self, running: _RunningTask, code: str, message: str) -> TaskResult:
         return TaskResult(
@@ -705,6 +888,11 @@ class CompanionHub:
             # Counted once per task, here. A phone result that later replaces a
             # timeout the hub wrote itself stays counted as that timeout.
             self._spawn(asyncio.to_thread(self.stats.record, result))
+
+    def _clear_recent(self, device_id: str) -> None:
+        for result in self._recent.pop(device_id, ()):
+            self._forget_screenshot(result)
+        self._recent_owners.pop(device_id, None)
 
     def _forget_screenshot(self, result: TaskResult) -> None:
         self._screenshot_bytes -= self._screenshots.pop((result.device_id, result.task_id), 0)
@@ -824,6 +1012,88 @@ class CompanionHub:
 
     # ----- queries -----
 
+    def binding_for(self, device_id: str, user_id: int | None) -> Binding:
+        record = self.pairing.get(device_id)
+        if not record or (user_id is not None and user_id != record.user_id):
+            raise CompanionError("NOT_FOUND", "No matching phone binding")
+        return Binding(record.user_id, record.pairing_id, device_id)
+
+    async def task_history(
+        self, owner: Binding, *, limit: int = 30, task_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        if not self.journal:
+            return []
+        rows = await asyncio.to_thread(self.journal.history, owner, limit, task_id)
+        running = self._running.get(owner.device_id)
+        for row in rows:
+            if (
+                row["terminal_ms"] is None
+                and row["state"] not in {"interrupted", "unknown"}
+                and not (running and running.binding == owner and running.task_id == row["task_id"])
+            ):
+                # An old executor may still be working. Losing this process is not evidence of a stop.
+                row["state"] = "unknown"
+        return rows
+
+    async def task_status(self, owner: Binding, task_id: str) -> dict[str, Any] | None:
+        """Read the original task. Never enqueue, steer, or manufacture a successful receipt."""
+        rows = await self.task_history(owner, task_id=task_id)
+        if not rows:
+            return None
+        row = rows[0]
+        live = self._live.get(owner.device_id)
+        if (
+            row["terminal_ms"] is not None
+            or live is None
+            or live.binding != owner
+            or live.info.task_status_version != 1
+        ):
+            return row
+        query_id = secrets.token_hex(12)
+        key = (owner, task_id, query_id)
+        future = asyncio.get_running_loop().create_future()
+        self._queries[key] = future
+        try:
+            async with asyncio.timeout(3):
+                await live.conn.send_json(protocol.task_status_message(task_id, query_id))
+                state, step = await future
+        except (TimeoutError, ConnectionError, RuntimeError, OSError):
+            return row
+        finally:
+            self._queries.pop(key, None)
+        if self._live.get(owner.device_id) is not live:
+            return row
+        # Phone has its terminal frame queued for regular delivery; status is never the ACK.
+        if state in {"acknowledged", "received"}:
+            state = "unknown"
+        if self.journal and state in LIVE_STATES | {"interrupted"}:
+            await asyncio.to_thread(
+                self.journal.repo.progress,
+                owner,
+                task_id,
+                now_ms(),
+                max(row["steps"], min(step, 1000000)),
+                state,
+                "check",
+            )
+        latest = await self.task_history(owner, task_id=task_id)
+        if not latest:
+            return None
+        row = latest[0]
+        if row["terminal_ms"] is None:
+            row["state"] = state
+            self._track_existing(live, row, state)
+        return row
+
+    async def saved_result(self, owner: Binding, task_id: str) -> TaskResult | None:
+        if self.journal:
+            return await asyncio.to_thread(self.journal.restore, owner, task_id)
+        if owner != self._recent_owners.get(owner.device_id):
+            return None
+        return next(
+            (r for r in self._recent.get(owner.device_id, ()) if r.task_id == task_id), None
+        )
+
     def find_result(self, task_id: str) -> TaskResult | None:
         for bucket in self._recent.values():
             for result in bucket:
@@ -879,8 +1149,12 @@ class CompanionHub:
                     last_seen=live.last_seen if live is not None else None,
                     has_snapshot=bool(live is not None and live.frame),
                     running_task_id=running.task_id if running else None,
-                    running_task=running.task if running else None,
+                    running_task=running.task
+                    if running and running.operation == "task" and not running.recovered
+                    else None,
                     running_step=running.step if running else None,
+                    running_state=running.state if running else None,
+                    running_operation=running.operation if running else None,
                     policy_mode=info.policy_mode,
                     skill_bundle_version=info.skill_bundle_version,
                     skill_sync_status=info.skill_sync_status,
@@ -915,6 +1189,11 @@ class CompanionHub:
         if live is not None:
             with contextlib.suppress(Exception):
                 await live.conn.close(4003, "unpaired")
+        self._clear_recent(device_id)
+        if removed and self.journal:
+            await asyncio.to_thread(
+                self.journal.repo.forget, Binding(removed.user_id, removed.pairing_id, device_id)
+            )
         await self._drop_viewers(device_id)
         return removed is not None
 

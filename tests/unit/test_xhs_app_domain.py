@@ -14,6 +14,8 @@ from typing import Any, ClassVar
 
 import pytest
 
+from tests.support.companion_inventory import inventory
+
 
 def _load() -> Any:
     path = Path(__file__).parents[2] / "src/octop/infra/agents/plugins/bundled/xhs-ops/domain.py"
@@ -525,6 +527,7 @@ async def test_single_field_change_requires_explicit_operator_verification() -> 
             "verified": True,
             "status": "pending_confirmation",
             "profile": {"nickname": "old", "bio": "old bio"},
+            "evidence": inventory(profile={"nickname": "old", "bio": "old bio"}),
             "account_snapshot": domain.account_identity(account),
             "created_at": domain.now(),
         }

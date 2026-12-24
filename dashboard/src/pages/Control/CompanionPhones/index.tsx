@@ -14,6 +14,7 @@ import {
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import DeviceCard from "./DeviceCard";
 import MirrorPanel from "./MirrorPanel";
+import ReceiptDrawer from "./ReceiptDrawer";
 import styles from "./index.module.less";
 
 const DEVICES_POLL_MS = 3000;
@@ -44,6 +45,14 @@ export default function CompanionPhonesPanel({
   const [pairingState, setPairingState] = useState<
     CompanionPairing | "loading" | "failed" | null
   >(null);
+  const [history, setHistory] = useState<CompanionDevice | null>(null);
+  const historyDevice =
+    history &&
+    devices?.find(
+      (d) =>
+        d.device_id === history.device_id &&
+        d.pairing_id === history.pairing_id,
+    );
   const [lastPaired, setLastPaired] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [mirrorDevice, setMirrorDevice] = useState<CompanionDevice | null>(
@@ -321,6 +330,7 @@ export default function CompanionPhonesPanel({
                 }
                 onStop={stopTask}
                 onViewScreen={viewScreen}
+                onHistory={setHistory}
                 onRename={renameDevice}
                 onUnpair={unpair}
               />
@@ -329,6 +339,13 @@ export default function CompanionPhonesPanel({
         )}
       </div>
 
+      {active && historyDevice && (
+        <ReceiptDrawer
+          key={historyDevice.pairing_id}
+          device={historyDevice}
+          onClose={() => setHistory(null)}
+        />
+      )}
       {active && mirrorDevice && (
         <div className={styles.mirrorColumn}>
           <MirrorPanel

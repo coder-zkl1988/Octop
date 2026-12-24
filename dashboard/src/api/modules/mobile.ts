@@ -152,6 +152,8 @@ export interface CompanionDevice {
   has_snapshot: boolean;
   running_task_id: string | null;
   running_task: string | null;
+  running_state?: string | null;
+  running_operation?: string | null;
   running_step: number | null;
   xhs_policy_version?: number | null;
   background_restricted?: boolean | null;
@@ -194,7 +196,50 @@ export interface CompanionSettings {
   candidates: CompanionVlmCandidate[];
 }
 
+export interface CompanionReceipt {
+  task_id: string;
+  device_id: string;
+  operation: string;
+  state: string;
+  steps: number;
+  started_ms: number;
+  updated_ms: number;
+  terminal_ms: number | null;
+  ack_ms: number | null;
+  duration_ms: number;
+  error_code: string | null;
+  has_body: boolean;
+  has_screenshot: boolean;
+  had_screenshot: boolean;
+  summary: {
+    coverage?: string;
+    skillBundleVersion?: number;
+    mediaCount?: number;
+    actionCounts?: Record<string, number>;
+  };
+  trace: { step: number; state: string; action: string; at_ms: number }[];
+}
+
+function receiptsPath(device: string) {
+  return "/mobile/companion/devices/" + encodeURIComponent(device) + "/tasks";
+}
+
 export const companionApi = {
+  receipts: (device: string, signal: AbortSignal) =>
+    request<CompanionReceipt[]>(receiptsPath(device), {
+      cache: "no-store",
+      signal,
+    }),
+  taskStatus: (device: string, id: string, signal: AbortSignal) =>
+    request<CompanionReceipt>(
+      receiptsPath(device) + "/" + encodeURIComponent(id),
+      { cache: "no-store", signal },
+    ),
+  taskSnapshot: (device: string, id: string, signal: AbortSignal) =>
+    request<{ jpeg_base64: string }>(
+      receiptsPath(device) + "/" + encodeURIComponent(id) + "/snapshot",
+      { cache: "no-store", signal },
+    ),
   devices: () =>
     request<{ devices: CompanionDevice[] }>("/mobile/companion/devices", {
       cache: "no-store",

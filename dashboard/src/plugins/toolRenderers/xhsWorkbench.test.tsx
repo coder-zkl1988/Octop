@@ -2066,3 +2066,73 @@ it("uses the chosen template for generation and retains it on the saved draft", 
   );
   expect(screen.queryByText("未保存")).toBeNull();
 });
+
+describe("原始回执与盘点完整性", () => {
+  it("offers recovery only for an unresolved read and does not redispatch or confirm", async () => {
+    const { snapshot, host, Page, posts } = fixture();
+    snapshot.data.runs = ["audit", "reply_delete"].map((kind) => ({
+      kind,
+      id: kind + "-1",
+      account_id: "a2",
+      task_id: "xhs_" + kind,
+      read_authorization: "active",
+      status: "interrupted",
+    }));
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("老号接管");
+    fireEvent.change(screen.getByLabelText("接管账号"), {
+      target: { value: "a2" },
+    });
+    const button = await screen.findByRole("button", { name: "恢复原回执" });
+    expect(posts).toHaveLength(0);
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(posts).toEqual([
+        {
+          command: "run.recover_read",
+          payload: { run_id: "audit-1", confirmed: true },
+        },
+      ]),
+    );
+  });
+  it("keeps partial and historical evidence visible without offering an active baseline action", async () => {
+    const { snapshot, host, Page, posts } = fixture();
+    snapshot.data.audits = [
+      {
+        id: "short",
+        account_id: "a2",
+        status: "partial",
+        verified: false,
+        evidence: {
+          evidenceCompleteness: "partial",
+          listEndObserved: false,
+          scrollPages: 9,
+          unknownMetricCount: 1,
+          metrics: { visibleNoteCount: 1, visibleLikes: 0 },
+          observations: [{ title: "样本记录", likes: 0, reads: null }],
+        },
+      },
+      {
+        id: "old",
+        account_id: "a2",
+        status: "pending_confirmation",
+        verified: true,
+        evidence: {},
+      },
+    ];
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("老号接管");
+    fireEvent.change(screen.getByLabelText("接管账号"), {
+      target: { value: "a2" },
+    });
+    expect(await screen.findByText(/未读到列表末尾/)).toHaveTextContent(
+      "1 项指标未知",
+    );
+    expect(screen.getByText("完整性未知")).toBeInTheDocument();
+    expect(screen.getByText(/逐篇核对/)).toHaveTextContent(
+      "阅读 未知 · 点赞 0",
+    );
+    expect(screen.getByRole("button", { name: "确认审计基线" })).toBeDisabled();
+    expect(posts).toHaveLength(0);
+  });
+});

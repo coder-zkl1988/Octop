@@ -138,6 +138,7 @@ const STATUS_TEXT = {
   paused: "已暂停",
   completed: "已完成",
   success: "成功",
+  partial: "部分完成",
   failed: "失败",
   error: "失败",
   unknown: "结果不明",
@@ -198,6 +199,10 @@ function operationError(error, locale) {
     EVIDENCE_NOT_AUTHORIZED: "未开启目标应用截图共享，请在手机的桌面控制中检查。",
     EVIDENCE_UNAVAILABLE: "未能获取本次目标应用的截图。",
     EVIDENCE_NOT_VERIFIED: "截图与本次读取内容未通过核对。",
+    AUDIT_CONFLICT: "盘点证据互相矛盾，请核查原任务和账号。",
+    receipt_not_found: "原回执未到达或已过期，请在设备的任务记录中核查。",
+    receipt_incomplete: "原回执证据不完整，请先核查手机现场。",
+    verified_audit_required: "仅可确认已读完可见列表且证据完整的盘点。",
     READBACK_NOT_VERIFIED: "没有收到完整的手机回执，请先核对手机任务记录。",
     quota_exceeded: "企业模型额度已用尽，请联系管理员调整配额。",
     insufficient_balance: "企业点数余额不足，请联系企业管理员。",
@@ -498,6 +503,7 @@ function Badge({ value }) {
         "pending",
         "pending_review",
         "awaiting_verification",
+        "partial",
         "awaiting_confirmation",
         "platform_reviewing",
         "unknown",
@@ -5807,6 +5813,63 @@ function ReportPanel({ snapshot, host, readOnly, refresh, go }) {
   );
 }
 
+function canConfirmInventory(audit) {
+  return audit?.status === "pending_confirmation" && audit.verified === true &&
+    audit.evidence?.listEndObserved === true && audit.evidence?.evidenceCompleteness === "verified";
+}
+
+function InventoryEvidence({ evidence }) {
+  if (!evidence) return null;
+  const level = evidence.evidenceCompleteness || "unknown";
+  const reasonText = {
+    legacy: "旧版回执缺少范围证明", truncated: "滑动或作品数量已达上限",
+    missing_metrics: "部分数字未显示或只有缩写", unreadable_card: "有卡片无法读取",
+    duplicate: "同名作品或指标发生冲突", account: "账号复核不一致",
+    totals: "合计与逐篇数据不一致", metrics: "指标格式不正确", count: "作品数量或列表位置不一致",
+    receipt: "缺少有效回执或结果截图", profile: "资料缺失", recheck: "页面稳定性或账号复核不足",
+    coverage: "缺少范围证明", card: "卡片无法核对", verdict: "手机结论与数据不符",
+  };
+  const notes = rows(evidence.observations).filter((n) => n && typeof n.title === "string");
+  const count = (v) => Number.isInteger(v) ? String(v) : "未知";
+  const metrics = evidence.metrics || {};
+  const end = evidence.listEndObserved;
+  const detail = [
+    end === true ? "已观察到列表末尾" : end === false ? "未读到列表末尾" : "列表范围未知",
+    Number.isInteger(evidence.scrollPages) && ("下滑 " + evidence.scrollPages + " 次"),
+    Number.isInteger(metrics.visibleNoteCount) && ("去重后 " + metrics.visibleNoteCount + " 篇"),
+    evidence.unknownMetricCount > 0 && (evidence.unknownMetricCount + " 项指标未知"),
+    ...rows(evidence.evidenceReasons).map((r) => reasonText[r]),
+  ].filter(Boolean);
+  return h("div", { className: "xhs-stack-sm" },
+    h("div", { className: "xhs-meta" },
+      h("strong", null, ({ verified: "可见范围完整", partial: "部分数据", conflict: "证据冲突", unknown: "完整性未知" })[level]),
+      " · " + detail.join(" · ")),
+    notes.length > 0 && h("details", { className: "xhs-meta" },
+      h("summary", { style: {cursor:"pointer"} }, "逐篇核对 · 阅读 " + count(metrics.visibleReads) + " · 点赞 " + count(metrics.visibleLikes)),
+      notes.map((n, index) => h("div", { key: index }, n.title + " · 阅读 " + count(n.reads) + " · 点赞 " + count(n.likes)))),
+  );
+}
+
+function RecoverRead({run, host, refresh, disabled}) {
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  if (!run?.read_authorization || !["audit","account_identity"].includes(run.kind) ||
+      !["interrupted","unknown"].includes(run.status)) return null;
+  return h("div",{ className:"xhs-stack-sm" },
+    h(Button, {disabled: disabled || busy, onClick: async () => {
+      if (busy || disabled) return;
+      setBusy(true); setError("");
+      try {
+        await send(host,"run.recover_read", {run_id:run.id,confirmed:true});
+        await refresh();
+      } catch (e) { setError(operationError(e,"zh")); }
+      finally { setBusy(false); }
+    }}, busy ? "正在核对原回执…" : "恢复原回执"),
+    h("span",{className:"xhs-meta"}, "仅核对本次已保存的只读结果，不会重新操作手机或确认基线。"),
+    error && h("div",{role:"alert"},error),
+  );
+}
+
 // Electron does not implement window.prompt. Keep the required reference
 // with the failed run and let the server verify the device is idle.
 function ReadStop({ disabled, onClick }) {
@@ -6163,6 +6226,10 @@ function RunPanel({ snapshot, host, readOnly, refresh, license, kind, focus, go 
                   fmt(r.created_at, tz(snapshot)),
                   r.error ? " · " + operationError(r.error, "zh") : "",
                 ),
+                r.task_id && h("div", { className: "xhs-meta", style: {userSelect:"all",overflowWrap:"anywhere"}}, "任务 ID · " + r.task_id),
+                r.kind === "audit" && h(InventoryEvidence, {evidence:r.evidence}),
+                r.recovered_at && h("div", {className:"xhs-meta"}, "已核对原回执 · " + fmt(r.recovered_at,tz(snapshot))),
+                h(RecoverRead, {run:r, host, refresh, disabled:readOnly || !hasFeature(license,"xhs.takeover")}),
                 [r.evidence_url, r.review_evidence_url].map(
                   (path, index) =>
                     path &&
@@ -7526,6 +7593,15 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef, license, focu
               ),
           );
         })(),
+      ...["audit","account_identity"].map(kind => {
+        const run = rows(snapshot.data.runs).filter(r=>r.account_id===accountId && r.kind===kind).slice(-1)[0];
+        if (!run || !["unknown","interrupted"].includes(run.status)) return null;
+        return h("div",{key:run.id,className:"xhs-callout warn"},
+          h("div",null,(kind==="audit" ? "只读盘点" : "账号识别") + " · 待对账"),
+          h("div",{className:"xhs-meta"},run.task_id),
+          kind==="audit" && h(InventoryEvidence,{evidence:run.evidence}),
+          h(RecoverRead, {run,host,refresh,disabled:readOnly}));
+      }),
       audits
         .filter((a) => !accountId || a.account_id === accountId)
         .map((a) =>
@@ -7539,8 +7615,9 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef, license, focu
               h(
                 "div",
                 { className: "xhs-meta" },
-                a.verified ? "已验证" : "待验证",
+                a.status === "confirmed" ? "基线已确认" : a.status === "cancelled" ? "已取消" : canConfirmInventory(a) ? "等待确认基线" : "仅供核查",
               ),
+              h(InventoryEvidence, {evidence:a.evidence}),
             ),
             h(
               "div",
@@ -7552,7 +7629,7 @@ function AuditPanel({ snapshot, host, readOnly, refresh, modelRef, license, focu
                     primary: true,
                     onClick: () =>
                       cmd("audit.confirm", { id: a.id, confirmed: true }),
-                    disabled: readOnly || !a.verified,
+                    disabled: readOnly || !canConfirmInventory(a),
                   },
                   "确认审计基线",
                 ),
@@ -20013,10 +20090,9 @@ function AuditChatCard({ snapshot, account, host, readOnly, refresh }) {
     .filter((r) => r.account_id === account.id && r.kind === "audit")
     .slice(-1)[0];
   const confirmed = audits.filter((a) => a.status === "confirmed").slice(-1)[0];
-  const pending = audits
-    .filter((a) => a.status === "pending_confirmation")
-    .slice(-1)[0];
-  const audit = pending || confirmed;
+  const latest = audits.filter(a=>a.id===run?.id).slice(-1)[0];
+  const pending = canConfirmInventory(latest) ? latest : null;
+  const audit = latest || (!run ? confirmed : null);
   const diagnosis = rows(d.diagnoses)
     .filter((x) => x.account_id === account.id && x.status !== "superseded")
     .slice(-1)[0];
@@ -20032,14 +20108,14 @@ function AuditChatCard({ snapshot, account, host, readOnly, refresh }) {
       .filter(([, v]) => v !== null && v !== "" && typeof v !== "object")
       .map(([k, v]) => `${k} ${v}`)
       .join(" · ") || "页面未显示指标";
-  const state = confirmed
+  const state = run && ["partial", "unknown", "interrupted"].includes(run.status)
+    ? STATUS_TEXT[run.status]
+    : pending ? "需要你确认" : confirmed
     ? diagnosis
       ? diagnosis.status === "confirmed"
         ? "已确认"
         : "需要你确认"
       : "基线已确认"
-    : pending
-    ? "需要你确认"
     : running
     ? "盘点中"
     : operationLabel(runStatus(run) || "pending");
@@ -20048,7 +20124,7 @@ function AuditChatCard({ snapshot, account, host, readOnly, refresh }) {
     {
       title: diagnosis ? `账号诊断 · ${name}` : `只读盘点 · ${name}`,
       state,
-      tone: confirmed && !diagnosis ? "ok" : running ? "ok" : "warn",
+      tone: !pending && confirmed && !diagnosis && audit === confirmed ? "ok" : running ? "ok" : "warn",
       tab: "audits",
       note: diagnosis
         ? "确认后才会生成变更单，改资料前还会逐项让你确认"
@@ -20111,16 +20187,13 @@ function AuditChatCard({ snapshot, account, host, readOnly, refresh }) {
               : "还没有盘点结果",
           ],
       audit && ["盘点", metricText],
-      audit &&
-        rows(audit.evidence?.observations).length > 0 && [
-          "观察",
-          rows(audit.evidence.observations).slice(0, 3).join("；"),
-        ],
       confirmed && [
         "基线",
         `${fmt(confirmed.confirmed_at || confirmed.created_at)} 已确认`,
       ],
     ]),
+    h(InventoryEvidence, {evidence:run?.evidence || audit?.evidence}),
+    h(RecoverRead,{run,host,refresh,disabled:readOnly}),
     pending &&
       !diagnosis &&
       h(Check, {

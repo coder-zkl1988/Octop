@@ -9,6 +9,7 @@ from typing import Any
 
 from octop.infra.plugin_apps.host import AppContext
 from tests.integration.test_plugin_apps import paid_app as imported_paid_app
+from tests.support.companion_inventory import inventory
 
 paid_app = imported_paid_app
 
@@ -262,7 +263,7 @@ async def test_xhs_migration_paid_app_flow(paid_app: Any, monkeypatch: Any) -> N
                 "status": "pending_confirmation",
                 "profile": {"nickname": "旧昵称", "bio": "旧简介"},
                 "account_snapshot": account_snapshot,
-                "evidence": {"profile": {"nickname": "旧昵称"}},
+                "evidence": inventory(profile={"nickname": "旧昵称", "bio": "旧简介"}),
                 "created_at": "2026-11-07T00:00:00+00:00",
             }
         ]

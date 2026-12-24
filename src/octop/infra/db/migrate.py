@@ -3250,6 +3250,14 @@ def run_migrations(db: DatabasePool) -> None:
         else:
             _apply_sqlite_migration(db, version, path)
     _reconcile_pre_squash_schema_version(db)
+    # A restored DB can have a newer watermark without the companion journal.
+    if _current_version(db) == 33 and not _table_exists(db, "companion_tasks"):
+        path = next(p for version, p in _discover(db.dialect) if version == 33)
+        if db.dialect == "postgresql":
+            with db.connect() as conn, conn.transaction():
+                _apply_postgresql_migration(conn, path.read_text(encoding="utf-8"))
+        else:
+            _apply_sqlite_migration(db, 33, path)
     _ensure_knowledge_bases_schema(db)
     _ensure_skill_packages_schema(db)
     _ensure_published_experts_schema(db)

@@ -24,6 +24,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field, ValidationError
 from octop.infra.plugin_apps.contracts import PluginAppError
 
 from . import (
+    audit_proof,
     batches,
     comments,
     daily,
@@ -113,6 +114,7 @@ FEATURES = {
     "change_order.review": "xhs.takeover",
     "change_order.rollback": "xhs.takeover",
     "run.reconcile": "xhs.analytics",
+    "run.recover_read": "xhs.takeover",
     "run.verify": "xhs.analytics",
     "run.note": "xhs.analytics",
     "run.create": "xhs.ops",
@@ -1767,6 +1769,182 @@ def _mark_draft_published(state: dict[str, Any], run: dict[str, Any]) -> None:
     draft.setdefault("review_log", []).append({"event": "已发布", "at": now(), "run_id": run["id"]})
 
 
+def recovery_target(state: dict[str, Any], run_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    run = find(state, "runs", run_id)
+    if (
+        run["kind"] not in {"audit", "account_identity"}
+        or run["status"] not in UNCERTAIN
+        or run.get("task_id") != "xhs_" + run_id
+    ):
+        fail("run_not_reconcilable", 409)
+    account = find(state, "accounts", run["account_id"])
+    if (
+        not run.get("read_authorization")
+        or account.get("authorized_at") != run["read_authorization"]
+    ):
+        fail("takeover_authorization_required", 409)
+    if (
+        account_identity(account) != run.get("account_snapshot")
+        or run["device_id"] != account.get("device_id")
+        or transfers.frozen(account)
+    ):
+        fail("account_snapshot_changed", 409)
+    latest = next(
+        r
+        for r in reversed(rows(state, "runs"))
+        if r["account_id"] == account["id"] and r["kind"] == run["kind"]
+    )
+    if latest["id"] != run_id or (
+        run["kind"] == "account_identity"
+        and (account.get("profile_identity") or {}).get("run_id") != run_id
+    ):
+        fail("run_not_reconcilable", 409)
+    return run, account
+
+
+async def recover_read(ctx: Any, run_id: str) -> None:
+    """Attach the original, already committed read. Never call run_phone or confirm a baseline."""
+    run, account = recovery_target(await ctx.read(), run_id)
+    result = await ctx.saved_phone_result(run["device_id"], run["task_id"], run["kind"])
+    if (
+        result.task_id != run["task_id"]
+        or result.device_id != run["device_id"]
+        or not result.success
+        or result.error_code
+        or not result.final_screenshot
+    ):
+        fail("receipt_not_found", 409)
+    if run["kind"] == "audit":
+        await record_inventory(ctx, run, account, result, True, recover=True)
+        return
+    parsed = profiles.identity_receipt(result)
+    if parsed.get("status") != "visible" or parsed.get("accountId") != account.get(
+        "platform_account_id"
+    ):
+        fail("identity_mismatch", 409)
+    # Reopening a task never extends the identity confirmation window.
+    read_at = datetime.fromisoformat(run["dispatched_at"])
+    if (
+        not datetime.fromisoformat(run["read_authorization"]) < read_at <= datetime.now(UTC)
+        or datetime.now(UTC) - read_at > IDENTITY_READ_TTL
+    ):
+        fail("identity_read_expired", 409)
+    url = await ctx.save_evidence(run_id, result.final_screenshot)
+    if not url:
+        fail("missing_evidence", 409)
+    await ctx.require("xhs.takeover")
+
+    def finish(state: dict[str, Any]) -> None:
+        record, owner = recovery_target(state, run_id)
+        if record.get("account_snapshot") != run.get("account_snapshot") or record.get(
+            "dispatched_at"
+        ) != run.get("dispatched_at"):
+            fail("account_snapshot_changed", 409)
+        record.update(
+            status="success",
+            phone_finished=True,
+            evidence_url=url,
+            recovered_at=now(),
+            updated_at=now(),
+            previous_error=record.pop("error", None),
+        )
+        profiles.record_identity(
+            owner,
+            {
+                "run_id": run_id,
+                "device_id": owner["device_id"],
+                "account_version": owner["version"],
+                "created_at": record["dispatched_at"],
+                "evidence_url": url,
+            },
+            parsed["accountId"],
+            record["dispatched_at"],
+        )
+
+    await ctx.update(finish)
+    await ctx.audit("run.recovered", run_id)
+
+
+async def record_inventory(
+    ctx: Any,
+    run: dict[str, Any],
+    account: dict[str, Any],
+    result: Any,
+    native: bool,
+    *,
+    recover: bool = False,
+) -> None:
+    proof = receipt(result)
+    screenshot = getattr(result, "final_screenshot", None)
+    trusted = bool(
+        getattr(result, "success", False)
+        and getattr(result, "task_id", None) == run["task_id"]
+        and getattr(result, "device_id", run["device_id"]) == run["device_id"]
+        and not getattr(result, "error_code", None)
+        and proof.get("verified") is True
+        and proof.get("account_matches") is True
+        and screenshot
+    )
+    code = profile_read_failure(result)
+    evidence = audit_proof.assess(proof, native=native, trusted=trusted, error=code)
+    coverage = evidence["evidenceCompleteness"]
+    if recover and coverage not in {"verified", "partial"}:
+        fail("receipt_incomplete", 409)
+    verified = coverage == "verified"
+    status = {"verified": "success", "partial": "partial"}.get(coverage, "unknown")
+    evidence_url = (
+        await ctx.save_evidence(run["id"], screenshot)
+        if trusted and coverage != "conflict"
+        else None
+    )
+    if verified and not evidence_url:
+        fail("missing_evidence", 409)
+    await ctx.require("xhs.takeover")
+
+    def finish(state: dict[str, Any]) -> None:
+        if recover:
+            recovery_target(state, run["id"])
+        r = find(state, "runs", run["id"])
+        current = find(state, "accounts", account["id"])
+        if (
+            r["kind"] != "audit"
+            or r.get("task_id") != run["task_id"]
+            or r["status"] not in (UNCERTAIN if recover else {"running"})
+        ):
+            fail("run_not_reconcilable", 409)
+        if account_identity(current) != r.get("account_snapshot") or current.get(
+            "authorized_at"
+        ) != r.get("read_authorization"):
+            fail("account_snapshot_changed", 409)
+        if any(item["id"] == r["id"] for item in rows(state, "audits")):
+            fail("run_not_reconcilable", 409)
+        r.update(status=status, evidence=evidence, evidence_url=evidence_url, updated_at=now())
+        if recover:
+            r["recovered_at"] = now()
+            r["previous_error"] = r.get("error")
+        if status == "unknown":
+            r["error"] = code or (
+                "AUDIT_CONFLICT" if coverage == "conflict" else "READBACK_NOT_VERIFIED"
+            )
+        else:
+            r.pop("error", None)
+            rows(state, "audits").append(
+                {
+                    "id": r["id"],
+                    "account_id": account["id"],
+                    "verified": verified,
+                    "status": "pending_confirmation" if verified else "partial",
+                    "account_snapshot": r["account_snapshot"],
+                    "profile": evidence["profile"],
+                    "evidence": evidence,
+                    "created_at": now(),
+                }
+            )
+
+    await ctx.update(finish)
+    await ctx.audit(f"run.{status}", run["id"])
+
+
 async def execute(ctx: Any, id: str) -> None:
     sent = False
     try:
@@ -1866,6 +2044,8 @@ async def execute(ctx: Any, id: str) -> None:
                 comments.validate_dispatch(ctx, sys.modules[__name__], state, current)
                 current["public_dispatched_at"] = now()
             current.update(status="running", updated_at=now())
+            if kind == "audit":
+                current["read_authorization"] = account.get("authorized_at")
 
         await ctx.update(dispatch)
         sent = True
@@ -1916,18 +2096,10 @@ async def execute(ctx: Any, id: str) -> None:
                 and int(getattr(result, "duration_ms", 0)) >= proof["browsed"] * 11_000
             )
         if kind == "audit":
-            verified = verified and isinstance(proof.get("profile"), dict)
-            if phone_policy.get("xhsScope", {}).get("kind") == "audit":
-                profile = proof.get("profile") or {}
-                verified = (
-                    verified
-                    and proof.get("status") == "read"
-                    and isinstance(profile.get("nickname"), str)
-                    and bool(profile["nickname"].strip())
-                    and isinstance(profile.get("bio"), str)
-                    and isinstance(proof.get("metrics"), dict)
-                    and isinstance(proof.get("observations"), list)
-                )
+            await record_inventory(
+                ctx, run, account, result, phone_policy.get("xhsScope", {}).get("kind") == "audit"
+            )
+            return
         if kind in workspace.INSTRUCTIONS:
             verified = verified and workspace.receipt_ok(kind, payload, proof)
         if kind == "profile":
@@ -1976,8 +2148,6 @@ async def execute(ctx: Any, id: str) -> None:
                 return
             committed = True
             r.update(status=status, evidence=evidence, evidence_url=evidence_url, updated_at=now())
-            if kind == "audit" and not verified:
-                r["error"] = profile_read_failure(result) or "READBACK_NOT_VERIFIED"
             if verified and kind == "publish":
                 publishing.apply_review(
                     ctx, sys.modules[__name__], state, r, publishing.platform_status(proof)
@@ -2002,19 +2172,6 @@ async def execute(ctx: Any, id: str) -> None:
                     r["error"] = "publish_check_inconclusive"
                     publishing.failed_check(state, r)
                     committed_status = "error"
-            if verified and kind == "audit":
-                rows(state, "audits").append(
-                    {
-                        "id": id,
-                        "account_id": account["id"],
-                        "verified": True,
-                        "status": "pending_confirmation",
-                        "account_snapshot": run["account_snapshot"],
-                        "profile": proof["profile"],
-                        "evidence": evidence,
-                        "created_at": now(),
-                    }
-                )
             if kind in workspace.INSTRUCTIONS:
                 workspace.on_finish(ctx, sys.modules[__name__], state, r, verified, proof)
             if kind == "comment":
@@ -2612,6 +2769,10 @@ async def _command(ctx: Any, name: str, payload: dict[str, Any]) -> None:
         fail("unknown_command")
     if name != "run.reconcile":
         await ctx.require(feature)
+    if name == "run.recover_read":
+        confirmed(payload)
+        await recover_read(ctx, str(payload["run_id"]))
+        return
     if name == "run.note":
         if (
             not isinstance(payload.get("notes"), str)
@@ -3293,7 +3454,12 @@ async def _command(ctx: Any, name: str, payload: dict[str, Any]) -> None:
         def confirm_audit(s: dict[str, Any]) -> None:
             audit = find(s, "audits", str(payload["id"]))
             account = find(s, "accounts", audit["account_id"])
-            if audit.get("status") != "pending_confirmation" or not audit.get("verified"):
+            if (
+                audit.get("status") != "pending_confirmation"
+                or audit.get("verified") is not True
+                or (audit.get("evidence") or {}).get("evidenceCompleteness") != "verified"
+                or (audit.get("evidence") or {}).get("listEndObserved") is not True
+            ):
                 fail("verified_audit_required", 409)
             if account_identity(account) != audit.get("account_snapshot"):
                 fail("audit_identity_changed", 409)
