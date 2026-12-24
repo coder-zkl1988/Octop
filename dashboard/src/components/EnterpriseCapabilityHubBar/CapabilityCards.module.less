@@ -1,0 +1,220 @@
+.grid.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 252px), 1fr));
+  min-width: 0;
+  gap: 12px;
+  padding: 4px 0 24px;
+}
+.card.card {
+  container: hub-card / inline-size;
+  --inset: clamp(12px, 4.8cqi, 16px);
+  box-sizing: border-box;
+  min-width: 0;
+  isolation: isolate;
+  border: 1px solid var(--border-tabby);
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: 0 2px 5px rgb(30 21 16 / 6%);
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease;
+  &:hover {
+    transform: none;
+  }
+  &:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--tabby-orange);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &[role="button"]:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgb(30 21 16 / 9%);
+    }
+  }
+}
+.card.folder {
+  border: none;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 2px rgb(30 21 16 / 6%));
+  &[role="button"]:hover {
+    box-shadow: none;
+  }
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 10px var(--inset) 0;
+  min-width: 0;
+  gap: 7px;
+  background: var(--surface-1);
+  border-radius: 0 0 14px 14px;
+}
+.folder .body {
+  border: 1px solid var(--border-tabby);
+  border-top: none;
+}
+.description {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 0 8px;
+  margin-top: auto;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.meta,
+.actions,
+.status,
+.action,
+.secondary,
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  svg {
+    flex: none;
+  }
+}
+.actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+.meta {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.action,
+.secondary,
+.link {
+  cursor: pointer;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  justify-content: center;
+  padding: 5px 11px;
+  background: none;
+  border: 1px solid transparent;
+  color: inherit;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.56;
+  }
+}
+.action {
+  background: var(--tabby-orange);
+  color: white;
+  &:hover:not(:disabled) {
+    background: var(--cta-hover);
+  }
+}
+.secondary {
+  color: var(--brand-ink);
+  border-color: var(--tabby-orange);
+  &:hover:not(:disabled) {
+    background: var(--tabby-orange-subtle);
+  }
+}
+.link {
+  font-weight: 500;
+  padding-inline: 0;
+  &:hover:not(:disabled) {
+    color: var(--brand-ink);
+  }
+}
+.status {
+  flex: none;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  background: var(--accent-subtle);
+  color: var(--text-secondary);
+}
+.success {
+  background: var(--success-subtle);
+  color: var(--success);
+}
+button.success:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--success) 10%, var(--success-subtle));
+}
+@container hub-card (max-width: 310px) {
+  .body {
+    padding-inline: 12px;
+  }
+  .footer {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .action,
+  .secondary {
+    padding: 5px 9px;
+  }
+}
+
+.folder .managedDesc {
+  flex: 1;
+  margin: 0;
+  padding: 9px var(--inset) 7px;
+  line-height: 1.5;
+  border-inline: 1px solid var(--border-tabby);
+  background: var(--surface-1);
+  overflow-wrap: anywhere;
+}
+.folder .managedFooter {
+  padding: 6px var(--inset);
+  border: 1px solid var(--border-tabby);
+  border-top-color: var(--border-subtle);
+  border-radius: 0 0 14px 14px;
+  flex-wrap: wrap;
+}
+.folder .managedFooter > div {
+  flex-wrap: wrap;
+}
+
+.nav:global(.ent-hub-subbar) {
+  max-width: 100%;
+  :global(.ent-hub-pills),
+  :global(.ent-hub-subbar-actions) {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  :global(.ent-hub-pill) {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  @media (max-width: 640px) {
+    :global(.ent-hub-pill) {
+      font-size: 12px;
+      padding-inline: 7px;
+      > svg {
+        display: none;
+      }
+    }
+  }
+}

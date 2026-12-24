@@ -1,3 +1,5 @@
+import { isEnterpriseDesktopShell } from "../../../../utils/enterpriseShell";
+import cards from "../../../../components/EnterpriseCapabilityHubBar/CapabilityCards.module.less";
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { Button, Checkbox, Form, Segmented, Tooltip } from "antd";
 import {
@@ -272,7 +274,11 @@ export default function InstalledSkillsTab({
         />
       )
     ) : showCardView ? (
-      <div className={styles.channelWidthGrid}>
+      <div
+        className={
+          isEnterpriseDesktopShell() ? cards.grid : styles.channelWidthGrid
+        }
+      >
         {filteredSkills.map((skill) => (
           <SkillCard
             key={`${skill.kind}-${skill.slug}`}

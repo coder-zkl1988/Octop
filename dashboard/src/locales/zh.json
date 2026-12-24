@@ -3375,6 +3375,18 @@
     "rankingTrending": "近期飙升",
     "rankingHot": "下载热榜",
     "rankingNewest": "最近上新",
+    "folders": {
+      "data": "数据分析",
+      "slides": "办公效率",
+      "search": "信息检索",
+      "document": "文档处理",
+      "code": "开发工具",
+      "media": "创意设计",
+      "workflow": "自动化",
+      "knowledge": "知识学习",
+      "general": "通用技能"
+    },
+    "verifiedBadge": "已认证",
     "requiresApiKey": "需配置 API Key",
     "rankingsEmpty": "该榜单暂无技能",
     "agentSkillsLib": "{{agent}} 的技能库 (/skills/<name>/SKILL.md)",
@@ -8966,6 +8978,17 @@
       "deleteConfirmHint": "已保存的服务器将立即删除；尚未保存的配置只会从当前编辑中移除。"
     },
     "configuredBadge": "已连接",
+    "card": {
+      "summary": "共 {{total}} 种服务，已连接 {{configured}} 种",
+      "connectedCount": "已连接 {{count}} 个",
+      "disconnected": "未连接",
+      "authorization": "需授权",
+      "unavailable": "不可用",
+      "add": "新增连接",
+      "manage": "管理",
+      "connect": "连接",
+      "noMatch": "没有匹配的连接器"
+    },
     "clickToConnect": "点击连接此连接器",
     "noInstancesHint": "在「服务目录」中选择服务并完成授权",
     "browseCatalog": "浏览服务目录",
@@ -10139,7 +10162,7 @@
       "downloadsCount": "下载量",
       "expertHelps": "专家帮你做",
       "discoverSkills": "精选与发现",
-      "installTarget": "安装目标",
+      "installTarget": "安装到",
       "installToExpert": "安装到专家",
       "installToPackage": "安装到技能包"
     },

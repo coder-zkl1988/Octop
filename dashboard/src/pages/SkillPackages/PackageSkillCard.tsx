@@ -1,3 +1,7 @@
+import cx from "classnames";
+import { isEnterpriseDesktopShell } from "../../utils/enterpriseShell";
+import cards from "../../components/EnterpriseCapabilityHubBar/CapabilityCards.module.less";
+import { SkillFolder } from "../Agent/Skills/components/SkillFolder";
 import { Popconfirm } from "antd";
 import { FileCode2, Info, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -36,6 +40,7 @@ export function PackageSkillCard({
   onClick,
   onDelete,
 }: PackageSkillCardProps) {
+  const enterprise = isEnterpriseDesktopShell();
   const { t } = useTranslation();
   const iconUrl = skill.icon_url || undefined;
   const emoji = skill.emoji;
@@ -44,47 +49,68 @@ export function PackageSkillCard({
 
   return (
     <OctopCard
-      className={skillStyles.shrinkCard}
+      className={
+        enterprise ? cx(cards.card, cards.folder) : skillStyles.shrinkCard
+      }
       clickable
       onClick={onClick}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => e.key === "Enter" && onClick()}
     >
-      <OctopCardHeader>
-        <OctopCardIcon
-          style={{
-            color: DEFAULT_COLOR,
-            backgroundColor: "transparent",
-          }}
+      {enterprise ? (
+        <SkillFolder
+          name={displayName}
+          slug={skill.slug}
+          emoji={skill.emoji}
+          iconUrl={iconUrl}
         >
-          {iconUrl ? (
-            <PackageIcon
-              iconUrl={iconUrl}
-              size={44}
-              imageClassName={styles.cardIconImage}
-            />
-          ) : emoji ? (
-            <span style={{ fontSize: 26, lineHeight: 1 }}>{emoji}</span>
-          ) : (
-            <FileCode2 size={26} strokeWidth={2} />
-          )}
-        </OctopCardIcon>
-        <OctopCardTitleBlock>
-          <OctopCardNameRow>
-            <OctopCardName>{displayName}</OctopCardName>
-          </OctopCardNameRow>
           <OctopCardId
             value={skill.slug}
             label={t("skills.idLabel")}
             copyTitle={t("skills.copyId")}
           />
-        </OctopCardTitleBlock>
-      </OctopCardHeader>
+        </SkillFolder>
+      ) : (
+        <OctopCardHeader>
+          <OctopCardIcon
+            style={{
+              color: DEFAULT_COLOR,
+              backgroundColor: "transparent",
+            }}
+          >
+            {iconUrl ? (
+              <PackageIcon
+                iconUrl={iconUrl}
+                size={44}
+                imageClassName={styles.cardIconImage}
+              />
+            ) : emoji ? (
+              <span style={{ fontSize: 26, lineHeight: 1 }}>{emoji}</span>
+            ) : (
+              <FileCode2 size={26} strokeWidth={2} />
+            )}
+          </OctopCardIcon>
+          <OctopCardTitleBlock>
+            <OctopCardNameRow>
+              <OctopCardName>{displayName}</OctopCardName>
+            </OctopCardNameRow>
+            <OctopCardId
+              value={skill.slug}
+              label={t("skills.idLabel")}
+              copyTitle={t("skills.copyId")}
+            />
+          </OctopCardTitleBlock>
+        </OctopCardHeader>
+      )}
 
-      <OctopCardDesc title={displayDesc}>{displayDesc}</OctopCardDesc>
+      <OctopCardDesc
+        className={enterprise ? cards.managedDesc : undefined}
+        title={displayDesc}
+      >
+        {displayDesc}
+      </OctopCardDesc>
 
-      <OctopCardFooter>
+      <OctopCardFooter className={enterprise ? cards.managedFooter : undefined}>
         <OctopCardFooterStart>
           <OctopCardChip
             onClick={(e) => {
@@ -105,12 +131,11 @@ export function PackageSkillCard({
               okButtonProps={{ danger: true }}
               onConfirm={onDelete}
             >
-              <OctopCardIconBtn
-                onClick={(e) => e.stopPropagation()}
-                aria-label={t("common.delete")}
-              >
-                <Trash2 size={14} />
-              </OctopCardIconBtn>
+              <span onClick={(e) => e.stopPropagation()}>
+                <OctopCardIconBtn aria-label={t("common.delete")}>
+                  <Trash2 size={14} />
+                </OctopCardIconBtn>
+              </span>
             </Popconfirm>
           </OctopCardFooterRight>
         ) : null}

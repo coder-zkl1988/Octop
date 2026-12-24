@@ -1,8 +1,6 @@
 import { memo } from "react";
-import { Tooltip } from "antd";
 import { CheckCircle2, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import cx from "classnames";
 import type {
   ConnectorCatalogEntry,
   ConnectorInstance,
@@ -26,11 +24,12 @@ import {
   OctopCardState,
   OctopCardTitleBlock,
 } from "../../../components/OctopCard";
-import styles from "./index.module.less";
+import { ConnectorCatalogCard } from "./ConnectorLink";
 import { ConnectorLogo, connectorAccent } from "./connectorDefs";
 
 interface ConnectorCardProps {
   entry: ConnectorCatalogEntry;
+  instances?: ConnectorInstance[];
   connectedCount?: number;
   connectedInstance?: ConnectorInstance | null;
   onConfigure: (
@@ -41,12 +40,31 @@ interface ConnectorCardProps {
 
 export const ConnectorCard = memo(function ConnectorCard({
   entry,
-  connectedCount = 0,
-  connectedInstance = null,
+  instances,
+  connectedCount: count,
+  connectedInstance: instance,
   onConfigure,
 }: ConnectorCardProps) {
   const { t } = useTranslation();
   const enterpriseShell = isEnterpriseDesktopShell();
+  if (enterpriseShell) {
+    return (
+      <ConnectorCatalogCard
+        entry={entry}
+        instances={instances ?? (instance ? [instance] : [])}
+        connectedCount={count}
+        onConfigure={onConfigure}
+      />
+    );
+  }
+
+  const configured = instances?.filter((item) => item.has_credentials) ?? [];
+  const connectedCount = count ?? configured.length;
+  const connectedInstance =
+    instance ??
+    configured.find((item) => item.can_manage && !item.shared) ??
+    configured.find((item) => item.can_manage) ??
+    null;
   const accent = connectorAccent(entry);
   const disabled = entry.phase !== "available";
   const isConnected = connectedCount > 0;
@@ -54,73 +72,6 @@ export const ConnectorCard = memo(function ConnectorCard({
     if (disabled) return;
     onConfigure(entry, isConnected ? connectedInstance : null);
   };
-
-  if (enterpriseShell) {
-    return (
-      <div
-        className={cx(
-          "ent-connector-card",
-          disabled && styles.typeCardDisabled,
-        )}
-        onClick={openTarget}
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        onKeyDown={(e) => e.key === "Enter" && openTarget()}
-      >
-        <div className="ent-connector-icon">
-          <ConnectorLogo kind={entry.kind} icon={entry.icon} size={36} />
-        </div>
-        <div className="ent-connector-body">
-          <div className="ent-connector-top">
-            <span className="ent-connector-name" title={entry.name}>
-              {entry.name}
-            </span>
-            {isConnected ? (
-              <Tooltip
-                title={`${t("connectors.configuredBadge", "已连接")}${
-                  connectedCount > 1 ? ` (${connectedCount})` : ""
-                }`}
-              >
-                <CheckCircle2
-                  size={14}
-                  style={{ color: "var(--success)", flexShrink: 0 }}
-                  aria-label={t("connectors.configuredBadge", "已连接")}
-                />
-              </Tooltip>
-            ) : null}
-            {!disabled && (
-              <Tooltip
-                title={
-                  isConnected && connectedInstance
-                    ? t("common.add", "添加")
-                    : t("connectors.clickToConnect", "连接")
-                }
-              >
-                <button
-                  type="button"
-                  className="ent-card-plus-btn"
-                  aria-label={
-                    isConnected && connectedInstance
-                      ? t("common.add", "添加")
-                      : t("connectors.clickToConnect", "连接")
-                  }
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onConfigure(entry, null);
-                  }}
-                >
-                  <Plus size={15} strokeWidth={2} />
-                </button>
-              </Tooltip>
-            )}
-          </div>
-          <div className="ent-connector-desc" title={entry.description}>
-            {entry.description}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <OctopCard
@@ -135,7 +86,6 @@ export const ConnectorCard = memo(function ConnectorCard({
       onClick={openTarget}
       role="button"
       tabIndex={disabled ? -1 : 0}
-      onKeyDown={(e) => e.key === "Enter" && openTarget()}
     >
       <OctopCardHeader>
         <OctopCardIcon style={{ color: accent, background: "transparent" }}>

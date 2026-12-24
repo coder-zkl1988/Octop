@@ -93,6 +93,8 @@ import { showConfirmModal } from "../../utils/confirmModal";
 import { saveBlobAsFile } from "../../utils/saveBlobAsFile";
 import { createDetailRequestGate } from "../../utils/detailRequestGate";
 import { PackageIcon } from "./PackageIcon";
+import { ExpertIcon } from "../Experts/components/iconForName";
+import cards from "../../components/EnterpriseCapabilityHubBar/CapabilityCards.module.less";
 import {
   ResourceVisibilityFields,
   ResourceVisibilityGate,
@@ -646,7 +648,9 @@ export default function SkillPackagesPage() {
         }
       />
     ) : showCardView ? (
-      <div className={skillStyles.channelWidthGrid}>
+      <div
+        className={enterpriseShell ? cards.grid : skillStyles.channelWidthGrid}
+      >
         {skills.map((skill) => (
           <PackageSkillCard
             key={skill.slug}
@@ -734,6 +738,28 @@ export default function SkillPackagesPage() {
     }
     return { type: "browse" };
   }, [effectiveEntTargetKey]);
+
+  const targetLabel = (value: string, label: React.ReactNode) => {
+    const agent = soloExperts.find(
+      (item) => "agent:" + item.agent_id === value,
+    );
+    return (
+      <span className={styles.targetLabel}>
+        {agent ? (
+          <span className={styles.targetAvatar}>
+            <ExpertIcon
+              iconName={agent.icon_name}
+              iconUrl={agent.icon_url}
+              size={22}
+            />
+          </span>
+        ) : (
+          <Package size={17} aria-hidden />
+        )}
+        <span>{label}</span>
+      </span>
+    );
+  };
 
   const myPackagesContent =
     loading && packages.length === 0 ? (
@@ -1171,7 +1197,7 @@ export default function SkillPackagesPage() {
     >
       {enterpriseShell ? (
         <>
-          <div className="ent-hub-subbar">
+          <div className={["ent-hub-subbar", cards.nav].join(" ")}>
             <div className="ent-hub-pills" role="tablist">
               <button
                 type="button"
@@ -1226,7 +1252,13 @@ export default function SkillPackagesPage() {
                   <Select
                     size="middle"
                     popupMatchSelectWidth={false}
-                    style={{ minWidth: 168 }}
+                    className={styles.targetSelect}
+                    labelRender={({ value, label }) =>
+                      targetLabel(String(value), label)
+                    }
+                    optionRender={({ value, label }) =>
+                      targetLabel(String(value), label)
+                    }
                     value={effectiveEntTargetKey}
                     onChange={setEntTargetKey}
                     options={entTargetGroups}

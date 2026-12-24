@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { App, Switch, Tooltip } from "antd";
 import {
   SharedAvatarMark,
@@ -34,6 +35,14 @@ import {
   OctopCardDesc,
 } from "../../../components/OctopCard";
 import { ConnectorLogo, connectorAccent } from "./connectorDefs";
+import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
+import {
+  ConnectionStatus,
+  ConnectorLink,
+  connectionState,
+} from "./ConnectorLink";
+import cards from "../../../components/EnterpriseCapabilityHubBar/CapabilityCards.module.less";
+import linkStyles from "./ConnectorLink.module.less";
 import styles from "./index.module.less";
 
 interface ConnectorInstanceCardProps {
@@ -59,7 +68,8 @@ export function ConnectorInstanceCard({
   const editable =
     instance.can_manage &&
     (catalogEntry != null || (instance.kind === "custom-mcp" && isOwner));
-  const active = instance.status === "active";
+  const active = instance.status === "active" || instance.status === "ready";
+  const [toggling, setToggling] = useState(false);
 
   const handleDelete = () => {
     modal.confirm({
@@ -76,6 +86,7 @@ export function ConnectorInstanceCard({
   };
 
   const handleToggle = async (enabled: boolean) => {
+    setToggling(true);
     try {
       await connectorsApi.patchInstance(instance.instance_id, {
         status: enabled ? "active" : "disabled",
@@ -89,6 +100,8 @@ export function ConnectorInstanceCard({
     } catch (error) {
       console.error(error);
       message.error(t("connectors.toggleFailed", "更新失败"));
+    } finally {
+      setToggling(false);
     }
   };
 
@@ -98,6 +111,105 @@ export function ConnectorInstanceCard({
     catalogEntry?.name ||
     instance.kind;
 
+  const logo =
+    instance.kind === "custom-mcp" &&
+    (instance.avatar_url || instance.avatar_icon) ? (
+      <ResourceAvatar
+        url={instance.avatar_url}
+        icon={instance.avatar_icon}
+        presets={CONNECTOR_AVATAR_PRESETS}
+        className={styles.customMcpAvatarMark}
+      />
+    ) : (
+      <ConnectorLogo kind={instance.kind} icon={catalogEntry?.icon} size={44} />
+    );
+  if (isEnterpriseDesktopShell()) {
+    const state = connectionState(instance);
+    return (
+      <OctopCard
+        className={cards.card}
+        clickable={editable}
+        onClick={editable ? () => onEdit(instance) : undefined}
+        aria-label={instance.display_name}
+      >
+        <ConnectorLink
+          connected={state === "connected"}
+          logo={
+            <SharedAvatarMark
+              shared={instance.shared}
+              owned={isOwner}
+              ownerName={ownerLabel}
+            >
+              {logo}
+            </SharedAvatarMark>
+          }
+        />
+        <div className={cards.body}>
+          <div className={linkStyles.nameRow}>
+            <span className={linkStyles.name} title={instance.display_name}>
+              {instance.display_name}
+            </span>
+            <SharedResourceBadge
+              shared={instance.shared && isOwner}
+              owned
+              ownerName={ownerLabel}
+            />
+            <ConnectionStatus state={state} />
+          </div>
+          <div className={linkStyles.instanceTools}>
+            <OctopCardId
+              value={instance.instance_id}
+              display={connectorCardId(instance.instance_id)}
+              copyTitle={instance.instance_id}
+            />
+            {instance.can_manage && (
+              <Switch
+                size="small"
+                aria-label={instance.display_name}
+                checked={active}
+                loading={toggling}
+                onChange={(enabled) => void handleToggle(enabled)}
+                onClick={(_, event) => event.stopPropagation()}
+              />
+            )}
+          </div>
+          <p className={cards.description} title={desc}>
+            {desc}
+          </p>
+          <div
+            className={cards.footer}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {!instance.can_manage && (
+              <span className={cards.meta}>
+                {t("connectors.sharedReadonly")}
+              </span>
+            )}
+            {instance.can_manage && (
+              <OctopCardIconBtn
+                onClick={handleDelete}
+                aria-label={t("common.delete")}
+                title={t("common.delete")}
+                danger
+              >
+                <Trash2 size={15} />
+              </OctopCardIconBtn>
+            )}
+            {editable && (
+              <button
+                type="button"
+                className={cards.secondary}
+                onClick={() => onEdit(instance)}
+              >
+                {t("connectors.card.manage")}
+              </button>
+            )}
+          </div>
+        </div>
+      </OctopCard>
+    );
+  }
+
   return (
     <OctopCard
       clickable={editable}
@@ -105,7 +217,6 @@ export function ConnectorInstanceCard({
       onClick={() => editable && onEdit(instance)}
       role={editable ? "button" : undefined}
       tabIndex={editable ? 0 : -1}
-      onKeyDown={(e) => e.key === "Enter" && editable && onEdit(instance)}
     >
       <OctopCardHeader>
         <SharedAvatarMark
@@ -114,21 +225,7 @@ export function ConnectorInstanceCard({
           ownerName={ownerLabel}
         >
           <OctopCardIcon style={{ color: accent, background: "transparent" }}>
-            {instance.kind === "custom-mcp" &&
-            (instance.avatar_url || instance.avatar_icon) ? (
-              <ResourceAvatar
-                url={instance.avatar_url}
-                icon={instance.avatar_icon}
-                presets={CONNECTOR_AVATAR_PRESETS}
-                className={styles.customMcpAvatarMark}
-              />
-            ) : (
-              <ConnectorLogo
-                kind={instance.kind}
-                icon={catalogEntry?.icon}
-                size={44}
-              />
-            )}
+            {logo}
           </OctopCardIcon>
         </SharedAvatarMark>
         <OctopCardTitleBlock>
@@ -170,6 +267,7 @@ export function ConnectorInstanceCard({
             <Switch
               size="small"
               checked={active}
+              loading={toggling}
               onChange={(enabled) => void handleToggle(enabled)}
             />
           </OctopCardHeaderActions>
@@ -194,12 +292,14 @@ export function ConnectorInstanceCard({
             onKeyDown={(e) => e.stopPropagation()}
           >
             <Tooltip title={t("common.delete")} mouseEnterDelay={0.5}>
-              <OctopCardIconBtn
-                onClick={handleDelete}
-                aria-label={t("common.delete")}
-              >
-                <Trash2 size={13} />
-              </OctopCardIconBtn>
+              <span>
+                <OctopCardIconBtn
+                  onClick={handleDelete}
+                  aria-label={t("common.delete")}
+                >
+                  <Trash2 size={13} />
+                </OctopCardIconBtn>
+              </span>
             </Tooltip>
           </OctopCardFooterRight>
         ) : null}

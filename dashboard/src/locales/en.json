@@ -3375,6 +3375,18 @@
     "rankingTrending": "Trending",
     "rankingHot": "Top Downloads",
     "rankingNewest": "Newest",
+    "folders": {
+      "data": "Data analysis",
+      "slides": "Productivity",
+      "search": "Search",
+      "document": "Documents",
+      "code": "Development",
+      "media": "Creative",
+      "workflow": "Automation",
+      "knowledge": "Knowledge",
+      "general": "General"
+    },
+    "verifiedBadge": "Verified",
     "requiresApiKey": "API Key required",
     "rankingsEmpty": "No skills in this ranking yet",
     "agentSkillsLib": "{{agent}}'s skills library (/skills/<name>/SKILL.md)",
@@ -8966,6 +8978,17 @@
       "deleteConfirmHint": "Saved servers are removed immediately; unsaved drafts are dropped from this editor only."
     },
     "configuredBadge": "Connected",
+    "card": {
+      "summary": "{{total}} services, {{configured}} connected",
+      "connectedCount": "{{count}} connected",
+      "disconnected": "Not connected",
+      "authorization": "Authorization required",
+      "unavailable": "Unavailable",
+      "add": "Add connection",
+      "manage": "Manage",
+      "connect": "Connect",
+      "noMatch": "No matching connectors"
+    },
     "clickToConnect": "Click to connect this connector",
     "noInstancesHint": "Pick a service in Catalog and complete authorization",
     "browseCatalog": "Browse catalog",

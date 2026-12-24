@@ -1,17 +1,9 @@
 // dashboard/src/pages/Agent/Skills/components/SkillHubTab.tsx
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { Button, Input, Spin, Tag, Tooltip } from "antd";
+import { Button, Input, Spin } from "antd";
 import { message } from "@/utils/antdMessage";
 
-import {
-  Check,
-  CircleCheck,
-  Download,
-  Link,
-  Plus,
-  RefreshCw,
-  Zap,
-} from "lucide-react";
+import { CircleCheck, Download, Link, RefreshCw, Zap } from "lucide-react";
 import { isEnterpriseDesktopShell } from "../../../../utils/enterpriseShell";
 import { useTranslation } from "react-i18next";
 import PillScroller from "../../../../components/PillScroller";
@@ -44,6 +36,8 @@ import {
   skillListPath,
   type SkillInstallTarget,
 } from "./skillInstallTarget";
+import { SkillHubCard } from "./SkillHubCard";
+import cards from "../../../../components/EnterpriseCapabilityHubBar/CapabilityCards.module.less";
 import styles from "../index.module.less";
 
 interface SkillHubTabProps {
@@ -119,6 +113,8 @@ function normalizeHubSkill(raw: Record<string, unknown>): SkillHubSkill {
   return {
     ...(raw as unknown as SkillHubSkill),
     slug,
+    category: typeof raw.category === "string" ? raw.category : undefined,
+    verified: raw.verified === true,
     name: String(raw.name ?? raw.display_name_zh ?? raw.display_name ?? slug),
     iconUrl:
       (raw.iconUrl as string | null | undefined) ??
@@ -151,9 +147,14 @@ export default function SkillHubTab({
     null,
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [installingSlug, setInstallingSlug] = useState<string | null>(null);
-  const [installedSlugs, setInstalledSlugs] = useState<Set<string>>(new Set());
-  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [installing, setInstalling] = useState<{
+    target: SkillInstallTarget;
+    slug: string;
+  } | null>(null);
+  const [installed, setInstalled] = useState<{
+    target: SkillInstallTarget;
+    slugs: Set<string>;
+  } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const agentId = target?.type === "agent" ? target.agentId : undefined;
@@ -256,39 +257,59 @@ export default function SkillHubTab({
   );
 
   useEffect(() => {
-    if (debounceTimer.current) clearTimeout(debounceTimer.current);
     if (!searchKeyword) {
+      setSearching(false);
       void fetchRankings();
-      return;
+      return () => abortRef.current?.abort();
     }
-    debounceTimer.current = setTimeout(() => {
+    const timer = setTimeout(() => {
       void fetchHubSkills(searchKeyword.trim());
     }, 350);
     return () => {
-      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+      clearTimeout(timer);
+      abortRef.current?.abort();
     };
   }, [searchKeyword, fetchRankings, fetchHubSkills]);
 
   useEffect(() => {
-    if (!installTarget) {
-      setInstalledSlugs(new Set());
-      return;
-    }
+    setInstalled(installTarget && { target: installTarget, slugs: new Set() });
+    if (!installTarget) return;
+    const controller = new AbortController();
     request<Array<{ name: string; slug?: string }>>(
       skillListPath(installTarget),
+      { signal: controller.signal },
     )
-      .then((rows) =>
-        setInstalledSlugs(new Set((rows ?? []).map((r) => r.slug ?? r.name))),
-      )
+      .then((rows) => {
+        if (controller.signal.aborted) return;
+        const slugs = new Set((rows ?? []).map((row) => row.slug ?? row.name));
+        // A concurrent install can finish before this initial list resolves.
+        setInstalled((prev) => ({
+          target: installTarget,
+          slugs:
+            prev?.target === installTarget
+              ? new Set([...slugs, ...prev.slugs])
+              : slugs,
+        }));
+      })
       .catch(() => {
-        // non-critical: installed indicators may be stale
+        // A failed list request must not leak the previous target's badges.
       });
+    return () => controller.abort();
   }, [installTarget]);
 
   const isInstalled = useCallback(
-    (slug: string) => pickedSlugs?.has(slug) || installedSlugs.has(slug),
-    [installedSlugs, pickedSlugs],
+    (slug: string) =>
+      Boolean(
+        pickedSlugs?.has(slug) ||
+          (installed &&
+            installed.target === installTarget &&
+            installed.slugs.has(slug)),
+      ),
+    [installed, installTarget, pickedSlugs],
   );
+
+  const installingSlug =
+    installing?.target === installTarget ? installing.slug : null;
 
   const handleInstall = useCallback(
     async (skill: SkillHubSkill) => {
@@ -297,13 +318,13 @@ export default function SkillHubTab({
         setDrawerOpen(false);
         return;
       }
-      if (installingSlug) return;
+      if (installing) return;
       if (!installTarget) {
         message.warning(t("skills.noAgentSelected"));
         return;
       }
       setDrawerOpen(false);
-      setInstallingSlug(skill.slug);
+      setInstalling({ target: installTarget, slug: skill.slug });
       try {
         const presentation = hubInstallPresentation(skill);
         const body: Record<string, unknown> = {
@@ -325,7 +346,14 @@ export default function SkillHubTab({
         );
         if (result?.installed) {
           message.success(t("skills.installSuccess"));
-          setInstalledSlugs((prev) => new Set([...prev, skill.slug]));
+          setInstalled((prev) =>
+            prev?.target === installTarget
+              ? {
+                  target: installTarget,
+                  slugs: new Set([...prev.slugs, skill.slug]),
+                }
+              : prev,
+          );
           onInstalled?.();
         } else {
           message.error(t("skills.installFailed"));
@@ -333,10 +361,10 @@ export default function SkillHubTab({
       } catch (err) {
         message.error(apiErrorMessage(err, t("skills.installFailed"), t));
       } finally {
-        setInstallingSlug(null);
+        setInstalling(null);
       }
     },
-    [installTarget, installingSlug, onInstalled, onPick, t],
+    [installTarget, installing, onInstalled, onPick, t],
   );
 
   const displaySkills = useMemo(() => {
@@ -385,7 +413,11 @@ export default function SkillHubTab({
         </div>
         <Button
           icon={<RefreshCw size={14} />}
-          onClick={() => void fetchRankings(true)}
+          onClick={() =>
+            void (searchKeyword
+              ? fetchHubSkills(searchKeyword.trim())
+              : fetchRankings(true))
+          }
         >
           {t("common.refresh")}
         </Button>
@@ -433,7 +465,11 @@ export default function SkillHubTab({
             type="text"
             size="small"
             style={{ color: "var(--fn-text-tertiary)" }}
-            onClick={() => void fetchRankings(true)}
+            onClick={() =>
+              void (searchKeyword
+                ? fetchHubSkills(searchKeyword.trim())
+                : fetchRankings(true))
+            }
           >
             {t("common.refresh")}
           </Button>
@@ -451,95 +487,24 @@ export default function SkillHubTab({
           {t("skills.rankingsEmpty")}
         </div>
       ) : (
-        <div
-          className={
-            enterpriseShell
-              ? `${styles.hubGrid} ent-skill-hub-grid`
-              : styles.hubGrid
-          }
-        >
+        <div className={enterpriseShell ? cards.grid : styles.hubGrid}>
           {displaySkills.map((skill) => {
             const installed = isInstalled(skill.slug);
             const desc = skillDesc(skill) || t("skills.noDescription");
             if (enterpriseShell) {
               return (
-                <div
+                <SkillHubCard
                   key={skill.slug}
-                  className={`${styles.hubCard} ent-skill-hub-card`}
-                  onClick={() => handleCardClick(skill)}
-                >
-                  <div className={styles.hubCardHeader}>
-                    {skill.iconUrl ? (
-                      <img
-                        src={skill.iconUrl}
-                        alt=""
-                        className={styles.hubCardIcon}
-                      />
-                    ) : (
-                      <span className={styles.hubCardIconFallback}>
-                        <Zap size={16} fill="currentColor" />
-                      </span>
-                    )}
-                    <span className={styles.hubCardName}>{skill.name}</span>
-                    {skill.verified && (
-                      <CircleCheck
-                        size={14}
-                        style={{ color: "var(--fn-text-brand)", flexShrink: 0 }}
-                      />
-                    )}
-                    {requiresApiKey(skill) && (
-                      <Tag
-                        color="orange"
-                        style={{
-                          fontSize: 11,
-                          lineHeight: "18px",
-                          padding: "0 6px",
-                          margin: 0,
-                          flexShrink: 0,
-                        }}
-                      >
-                        {t("skills.requiresApiKey")}
-                      </Tag>
-                    )}
-                    <Tooltip
-                      title={
-                        onPick
-                          ? installed
-                            ? t("experts.skillAlreadySelected")
-                            : t("experts.pickSkill")
-                          : installed
-                          ? t("skills.reinstall")
-                          : t("skills.install")
-                      }
-                    >
-                      <button
-                        type="button"
-                        className="ent-card-plus-btn"
-                        disabled={installingSlug === skill.slug}
-                        aria-label={t("skills.install")}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleInstall(skill);
-                        }}
-                      >
-                        {installed ? (
-                          <Check size={14} strokeWidth={2.2} />
-                        ) : (
-                          <Plus size={15} strokeWidth={2} />
-                        )}
-                      </button>
-                    </Tooltip>
-                  </div>
-                  <div className={styles.hubCardDesc}>{desc}</div>
-                  <div className={styles.hubCardFooter}>
-                    {typeof skill.downloads === "number" && (
-                      <span className={styles.hubCardStat}>
-                        <Download size={14} />{" "}
-                        {skill.downloads.toLocaleString()}
-                      </span>
-                    )}
-                  </div>
-                </div>
+                  skill={skill}
+                  description={desc}
+                  requiresKey={requiresApiKey(skill)}
+                  installed={installed}
+                  installing={installingSlug === skill.slug}
+                  busy={!!installing}
+                  picking={Boolean(onPick)}
+                  onOpen={() => handleCardClick(skill)}
+                  onInstall={() => void handleInstall(skill)}
+                />
               );
             }
             return (
@@ -660,7 +625,9 @@ export default function SkillHubTab({
         onClose={() => setDrawerOpen(false)}
         onInstall={(skill) => void handleInstall(skill)}
         installing={installingSlug === selectedSkill?.slug}
+        busy={!!installing}
         isInstalled={!!selectedSkill && isInstalled(selectedSkill.slug)}
+        picking={Boolean(onPick)}
       />
     </div>
   );

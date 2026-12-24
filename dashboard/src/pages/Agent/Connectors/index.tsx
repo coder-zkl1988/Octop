@@ -14,6 +14,7 @@ import {
   Plug,
   Plus,
   RefreshCw,
+  Search,
   Sparkles,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -58,6 +59,7 @@ import {
 } from "../../../api/modules/connectors";
 import { OctopCardGrid } from "../../../components/OctopCard";
 import { ConnectorCard } from "./ConnectorCard";
+import { connectionState } from "./ConnectorLink";
 import { AgentlyAuth } from "./AgentlyAuth";
 import { ConnectorInstanceCard } from "./ConnectorInstanceCard";
 import { CustomMcpDrawer } from "./CustomMcpDrawer";
@@ -92,6 +94,7 @@ import {
   type ResourceAudience,
 } from "../../../utils/resourceAudience";
 import styles from "./index.module.less";
+import cards from "../../../components/EnterpriseCapabilityHubBar/CapabilityCards.module.less";
 
 type BrowserLoginPhase =
   | "idle"
@@ -2752,6 +2755,8 @@ export default function ConnectorsPage() {
   const [activeTab, setActiveTab] = useState<ConnectorTab>(() =>
     enterpriseShell ? "builtin" : "enabled",
   );
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const query = catalogQuery.trim().toLowerCase();
   const [activeCategory, setActiveCategory] = useState(CONNECTOR_CATEGORY_ALL);
   const [drawerEntry, setDrawerEntry] = useState<ConnectorCatalogEntry | null>(
     null,
@@ -2790,10 +2795,6 @@ export default function ConnectorsPage() {
     [audience, instances, user],
   );
 
-  const configuredCount = useMemo(() => {
-    return instances.filter((instance) => instance.has_credentials).length;
-  }, [instances]);
-
   const categoryOptions = useMemo(
     () =>
       connectorCategoryOptions(
@@ -2822,10 +2823,18 @@ export default function ConnectorsPage() {
 
   const visibleCatalog = useMemo(
     () =>
-      catalog.filter((entry) =>
-        matchesConnectorCategory(entry.category, activeCategory),
+      catalog.filter(
+        (entry) =>
+          matchesConnectorCategory(entry.category, activeCategory) &&
+          (!query ||
+            [
+              entry.name,
+              entry.kind,
+              entry.description,
+              t("connectors.category." + entry.category, entry.category),
+            ].some((text) => text.toLowerCase().includes(query))),
       ),
-    [activeCategory, catalog],
+    [activeCategory, catalog, query, t],
   );
   const categoryInstances = useMemo(
     () =>
@@ -2837,38 +2846,28 @@ export default function ConnectorsPage() {
       ),
     [activeCategory, catalogByKind, visibleInstances],
   );
-  const visibleConfiguredCount = useMemo(() => {
-    if (!activeCategory) return configuredCount;
-    const kinds = new Set(visibleCatalog.map((entry) => entry.kind));
-    return instances.filter(
-      (instance) => instance.has_credentials && kinds.has(instance.kind),
-    ).length;
-  }, [activeCategory, configuredCount, instances, visibleCatalog]);
-
-  const connectedByKind = useMemo(() => {
-    const map = new Map<
-      string,
-      { count: number; editableInstance: ConnectorInstance | null }
-    >();
-    for (const item of instances) {
-      if (!item.has_credentials) continue;
-      let bucket = map.get(item.kind);
-      if (!bucket) {
-        bucket = { count: 0, editableInstance: null };
-        map.set(item.kind, bucket);
-      }
-      bucket.count += 1;
-      if (item.can_manage) {
-        if (
-          !bucket.editableInstance ||
-          (bucket.editableInstance.shared && !item.shared)
-        ) {
-          bucket.editableInstance = item;
-        }
-      }
+  const instancesByKind = useMemo(() => {
+    const groups = new Map<string, ConnectorInstance[]>();
+    for (const instance of instances) {
+      const rows = groups.get(instance.kind);
+      if (rows) rows.push(instance);
+      else groups.set(instance.kind, [instance]);
     }
-    return map;
+    return groups;
   }, [instances]);
+
+  // Count services here. Each card separately shows its number of live connections.
+  const visibleConfiguredCount = visibleCatalog.filter(
+    (entry) =>
+      instancesByKind
+        .get(entry.kind)
+        ?.some((item) =>
+          enterpriseShell
+            ? entry.phase === "available" &&
+              connectionState(item) === "connected"
+            : item.has_credentials,
+        ),
+  ).length;
 
   const existingDisplayNames = useMemo(() => {
     const names = new Set<string>();
@@ -2957,7 +2956,10 @@ export default function ConnectorsPage() {
       subtitle={t("pageShell.connectors.subtitle")}
       tabBar={
         enterpriseShell ? (
-          <div className="ent-hub-subbar" style={{ marginBottom: 4 }}>
+          <div
+            className={["ent-hub-subbar", cards.nav].join(" ")}
+            style={{ marginBottom: 4 }}
+          >
             <div className="ent-hub-pills" role="tablist">
               {visibleConnectorTabs
                 .slice()
@@ -3020,7 +3022,7 @@ export default function ConnectorsPage() {
       }
     >
       {resolvedConnectorTab === "enabled" ? (
-        loading ? (
+        loading && instances.length === 0 ? (
           <div className={styles.loadingState}>
             <Spin />
           </div>
@@ -3089,7 +3091,7 @@ export default function ConnectorsPage() {
                     />
                   </div>
                   <div className={styles.listToolbarActions}>
-                    {canAddCustom ? (
+                    {canAddCustom && !enterpriseShell ? (
                       <Button
                         type="primary"
                         icon={<Plus size={14} />}
@@ -3123,7 +3125,9 @@ export default function ConnectorsPage() {
                     {t("connectors.categoryEmpty")}
                   </div>
                 ) : (
-                  <OctopCardGrid className={styles.typeGrid}>
+                  <OctopCardGrid
+                    className={enterpriseShell ? cards.grid : styles.typeGrid}
+                  >
                     {categoryInstances.map((instance) => (
                       <ConnectorInstanceCard
                         key={instance.instance_id}
@@ -3158,44 +3162,62 @@ export default function ConnectorsPage() {
         <>
           <div className={styles.listToolbar}>
             <span className={styles.listToolbarMeta}>
-              {t("connectors.listSummary", {
-                total: visibleCatalog.length,
-                configured: visibleConfiguredCount,
-                defaultValue:
-                  "当前支持 {{total}} 个连接器，已配置 {{configured}} 个",
-              })}
+              {t(
+                enterpriseShell
+                  ? "connectors.card.summary"
+                  : "connectors.listSummary",
+                {
+                  total: visibleCatalog.length,
+                  configured: visibleConfiguredCount,
+                  defaultValue:
+                    "当前支持 {{total}} 个连接器，已配置 {{configured}} 个",
+                },
+              )}
             </span>
-            <Button
-              icon={<RefreshCw size={14} />}
-              loading={loading}
-              onClick={() => void refresh()}
-            >
-              {t("common.refresh")}
-            </Button>
+            <div className={styles.listToolbarActions}>
+              {enterpriseShell && (
+                <Input
+                  className={styles.catalogSearch}
+                  prefix={<Search size={15} aria-hidden />}
+                  placeholder={t("connectors.chatPickerSearch")}
+                  aria-label={t("connectors.chatPickerSearch")}
+                  allowClear
+                  value={catalogQuery}
+                  onChange={(e) => setCatalogQuery(e.target.value)}
+                />
+              )}
+              <Button
+                icon={<RefreshCw size={14} />}
+                loading={loading}
+                onClick={() => void refresh()}
+              >
+                {t("common.refresh")}
+              </Button>
+            </div>
           </div>
           {categoryPills}
-          {loading ? (
+          {loading && catalog.length === 0 ? (
             <div className={styles.loadingState}>
               <Spin />
             </div>
-          ) : activeCategory && visibleCatalog.length === 0 ? (
-            <div className={styles.filterEmpty}>
-              {t("connectors.categoryEmpty")}
+          ) : (query || activeCategory) && visibleCatalog.length === 0 ? (
+            <div className={styles.filterEmpty} role="status">
+              {t(
+                query ? "connectors.card.noMatch" : "connectors.categoryEmpty",
+              )}
             </div>
           ) : (
-            <OctopCardGrid className={styles.typeGrid}>
-              {visibleCatalog.map((entry) => {
-                const connected = connectedByKind.get(entry.kind);
-                return (
-                  <ConnectorCard
-                    key={entry.kind}
-                    entry={entry}
-                    connectedCount={connected?.count ?? 0}
-                    connectedInstance={connected?.editableInstance ?? null}
-                    onConfigure={handleConfigure}
-                  />
-                );
-              })}
+            <OctopCardGrid
+              className={enterpriseShell ? cards.grid : styles.typeGrid}
+            >
+              {visibleCatalog.map((entry) => (
+                <ConnectorCard
+                  key={entry.kind}
+                  entry={entry}
+                  instances={instancesByKind.get(entry.kind)}
+                  onConfigure={handleConfigure}
+                />
+              ))}
             </OctopCardGrid>
           )}
         </>

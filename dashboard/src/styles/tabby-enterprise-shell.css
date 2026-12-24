@@ -170,129 +170,6 @@ html[data-enterprise-shell="tabby"]
   padding: 6px 0 24px !important;
 }
 
-.ent-card-plus-btn {
-  margin-left: auto;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  border: none;
-  background: var(--surface-2, #f4f2ec);
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-
-.ent-card-plus-btn:hover:not(:disabled) {
-  background: var(--accent, #181715);
-  color: var(--accent-fg, #ffffff);
-}
-
-.ent-connector-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 15px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-1);
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.12s ease;
-}
-
-.ent-connector-card:hover {
-  border-color: var(--border-hover);
-  box-shadow: 0 4px 16px rgba(24, 23, 21, 0.05);
-  transform: translateY(-1px);
-}
-
-.ent-connector-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: var(--surface-2);
-}
-
-.ent-connector-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ent-connector-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.ent-connector-name {
-  font-size: 14.5px;
-  font-weight: 650;
-  color: var(--text-heading);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ent-connector-desc {
-  font-size: 12.5px;
-  color: var(--text-tertiary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Uniform 3-column crisp white cards for SkillHub in enterprise mode */
-html[data-enterprise-shell="tabby"] .ent-skill-hub-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 14px !important;
-}
-
-@media (max-width: 1024px) {
-  html[data-enterprise-shell="tabby"] .ent-skill-hub-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-}
-
-@media (max-width: 680px) {
-  html[data-enterprise-shell="tabby"] .ent-skill-hub-grid {
-    grid-template-columns: 1fr !important;
-  }
-}
-
-html[data-enterprise-shell="tabby"] .ent-skill-hub-card {
-  border-radius: 14px !important;
-  border: 1px solid var(--border-subtle) !important;
-  background: var(--surface-1) !important;
-  padding: 16px 18px !important;
-  box-shadow: none !important;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.12s ease !important;
-}
-
-html[data-enterprise-shell="tabby"] .ent-skill-hub-card:hover {
-  border-color: var(--border-hover) !important;
-  box-shadow: 0 4px 16px rgba(24, 23, 21, 0.05) !important;
-  transform: translateY(-1px);
-}
-
 /* Shared sub-mode pill bar for Capability Hub pages (/experts, /skill-packages, /connectors) */
 .ent-hub-subbar {
   display: flex;
@@ -349,6 +226,8 @@ html[data-enterprise-shell="tabby"] .ent-skill-hub-card:hover {
 }
 
 .ent-hub-target-picker {
+  max-width: 100%;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;

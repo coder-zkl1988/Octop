@@ -1,3 +1,7 @@
+import cx from "classnames";
+import { isEnterpriseDesktopShell } from "../../../../utils/enterpriseShell";
+import cards from "../../../../components/EnterpriseCapabilityHubBar/CapabilityCards.module.less";
+import { SkillFolder } from "./SkillFolder";
 import { Checkbox } from "antd";
 import {
   Archive,
@@ -200,6 +204,7 @@ export function SkillCard({
   onToggleSelected,
   showEnableToggle = true,
 }: SkillCardProps) {
+  const enterprise = isEnterpriseDesktopShell();
   const { t } = useTranslation();
   const skillDisplayName = useSkillDisplayName();
   const isBuiltin = skill.kind === "builtin";
@@ -224,68 +229,98 @@ export function SkillCard({
 
   return (
     <OctopCard
-      className={styles.shrinkCard}
+      className={enterprise ? cx(cards.card, cards.folder) : styles.shrinkCard}
       clickable
       onClick={onClick}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => e.key === "Enter" && onClick()}
     >
-      <OctopCardHeader>
-        {onToggleSelected ? (
-          <Checkbox
-            className={styles.cardSelect}
-            checked={selected}
-            onClick={(event) => event.stopPropagation()}
-            onChange={() => onToggleSelected()}
-          />
-        ) : null}
-        <OctopCardIcon
-          style={{
-            color: iconColor,
-            backgroundColor: "transparent",
-          }}
+      {enterprise ? (
+        <SkillFolder
+          name={displayName}
+          slug={skill.slug}
+          emoji={skill.emoji}
+          iconUrl={hubIcon}
+          selection={
+            onToggleSelected && (
+              <Checkbox
+                checked={selected}
+                aria-label={displayName}
+                onClick={(event) => event.stopPropagation()}
+                onChange={onToggleSelected}
+              />
+            )
+          }
         >
-          {hubIcon ? (
-            <img
-              src={hubIcon}
-              alt=""
-              style={{
-                width: "100%",
-                height: "100%",
-                borderRadius: "inherit",
-                objectFit: "cover",
-                display: "block",
-              }}
-            />
-          ) : tileVisual ? (
-            tileVisual.node
-          ) : (
-            renderSkillIcon(skill)
+          {isBuiltin && (
+            <OctopCardFlag>{t("skills.kindBuiltin")}</OctopCardFlag>
           )}
-        </OctopCardIcon>
-        <OctopCardTitleBlock>
-          <OctopCardNameRow>
-            <OctopCardName>{displayName}</OctopCardName>
-            {isBuiltin ? (
-              <OctopCardFlag>{t("skills.kindBuiltin")}</OctopCardFlag>
-            ) : null}
-          </OctopCardNameRow>
           <OctopCardId
             value={skill.slug}
             label={t("skills.idLabel")}
             copyTitle={t("skills.copyId")}
           />
-        </OctopCardTitleBlock>
-      </OctopCardHeader>
+        </SkillFolder>
+      ) : (
+        <OctopCardHeader>
+          {onToggleSelected ? (
+            <Checkbox
+              className={styles.cardSelect}
+              checked={selected}
+              onClick={(event) => event.stopPropagation()}
+              onChange={() => onToggleSelected()}
+            />
+          ) : null}
+          <OctopCardIcon
+            style={{
+              color: iconColor,
+              backgroundColor: "transparent",
+            }}
+          >
+            {hubIcon ? (
+              <img
+                src={hubIcon}
+                alt=""
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: "inherit",
+                  objectFit: "cover",
+                  display: "block",
+                }}
+              />
+            ) : tileVisual ? (
+              tileVisual.node
+            ) : (
+              renderSkillIcon(skill)
+            )}
+          </OctopCardIcon>
+          <OctopCardTitleBlock>
+            <OctopCardNameRow>
+              <OctopCardName>{displayName}</OctopCardName>
+              {isBuiltin ? (
+                <OctopCardFlag>{t("skills.kindBuiltin")}</OctopCardFlag>
+              ) : null}
+            </OctopCardNameRow>
+            <OctopCardId
+              value={skill.slug}
+              label={t("skills.idLabel")}
+              copyTitle={t("skills.copyId")}
+            />
+          </OctopCardTitleBlock>
+        </OctopCardHeader>
+      )}
 
-      <OctopCardDesc title={displayDesc || undefined}>
+      <OctopCardDesc
+        className={enterprise ? cards.managedDesc : undefined}
+        title={displayDesc || undefined}
+      >
         {displayDesc || t("skills.noDescription")}
       </OctopCardDesc>
 
-      <OctopCardFooter>
+      <OctopCardFooter className={enterprise ? cards.managedFooter : undefined}>
         <OctopCardFooterStart>
           <OctopCardChip
             onClick={(e) => {

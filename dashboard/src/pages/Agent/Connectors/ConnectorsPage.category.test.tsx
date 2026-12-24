@@ -168,3 +168,29 @@ describe("ConnectorsPage category pills", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+it("combines the enterprise search query with category selection without filtering enabled instances", async () => {
+  vi.stubEnv("VITE_ENTERPRISE_MODE", "1");
+  try {
+    const user = userEvent.setup();
+    renderPage();
+    const field = screen.getByRole("textbox", {
+      name: "connectors.chatPickerSearch",
+    });
+    await user.type(field, "NOTION");
+    expect(screen.getByText("Notion")).toBeInTheDocument();
+    expect(screen.queryByText("Docs")).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "connectors.category.travel" }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "connectors.card.noMatch",
+    );
+    await user.click(
+      screen.getByRole("tab", { name: /connectors.tabEnabled/ }),
+    );
+    expect(screen.getByText("My Maps")).toBeInTheDocument();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

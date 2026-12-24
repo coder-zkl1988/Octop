@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { isEnterpriseDesktopShell } from "../../../../utils/enterpriseShell";
+import { SkillArtwork, skillTopic } from "./SkillFolder";
 import detailModalStyles from "../../../../components/EnterpriseCapabilityHubBar/EnterpriseDetailModal.module.less";
 
 export interface SkillHubSkill {
@@ -38,6 +39,8 @@ interface SkillHubDetailDrawerProps {
   onInstall: (skill: SkillHubSkill) => void;
   installing: boolean;
   isInstalled: boolean;
+  picking?: boolean;
+  busy?: boolean;
 }
 
 function requiresApiKey(skill: SkillHubSkill): boolean {
@@ -119,6 +122,8 @@ export function SkillHubDetailDrawer({
   onInstall,
   installing,
   isInstalled,
+  picking = false,
+  busy,
 }: SkillHubDetailDrawerProps) {
   const { t } = useTranslation();
   const enterpriseShell = isEnterpriseDesktopShell();
@@ -147,15 +152,11 @@ export function SkillHubDetailDrawer({
           <div className={detailModalStyles.topRow}>
             <div className={detailModalStyles.identity}>
               <div className={detailModalStyles.avatarBox}>
-                {skill.iconUrl ? (
-                  <img
-                    src={skill.iconUrl}
-                    alt=""
-                    className={detailModalStyles.avatarImg}
-                  />
-                ) : (
-                  <Zap size={24} fill="currentColor" />
-                )}
+                <SkillArtwork
+                  compact
+                  topic={skillTopic(skill)}
+                  iconUrl={skill.iconUrl}
+                />
               </div>
               <div className={detailModalStyles.titleCol}>
                 <div className={detailModalStyles.titleLine}>
@@ -173,11 +174,17 @@ export function SkillHubDetailDrawer({
                 <button
                   type="button"
                   className={detailModalStyles.ctaBtn}
-                  disabled={installing}
+                  disabled={busy || installing || (picking && isInstalled)}
                   onClick={() => onInstall(skill)}
                 >
                   {installing
                     ? t("common.loading", "安装中…")
+                    : picking
+                    ? t(
+                        isInstalled
+                          ? "experts.skillAlreadySelected"
+                          : "experts.pickSkill",
+                      )
                     : isInstalled
                     ? t("skills.reinstall", "重新安装")
                     : t("skills.install", "安装")}
