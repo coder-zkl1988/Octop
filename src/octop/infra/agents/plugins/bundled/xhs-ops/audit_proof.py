@@ -70,7 +70,9 @@ def assess(
             not isinstance(note, dict)
             or note.get("type") not in ("笔记", "图文", "视频")
             or not isinstance(note.get("title"), str)
-            or not 0 < len(note["title"].strip()) <= 350
+            or len(note["title"]) > 350
+            or note.get("untitled", False) is not (note["title"] == "")
+            or (note["title"] != "" and not note["title"].strip())
         ):
             return verdict("conflict", "card")
         key = (note["type"], note["title"].strip())
@@ -84,7 +86,10 @@ def assess(
                 missing += 1
             elif not _count(note[field]):
                 return verdict("conflict", "metrics")
-        observations.append({k: note.get(k) for k in ("type", "title", "date", "reads", "likes")})
+        row = {k: note.get(k) for k in ("type", "title", "date", "reads", "likes")}
+        if note.get("untitled") is True:
+            row["untitled"] = True
+        observations.append(row)
     evidence.update(metrics=selected, observations=observations)
     end = proof.get("listEndObserved")
     if type(end) is bool:
@@ -95,6 +100,12 @@ def assess(
     if not all(_count(proof.get(k), limit) for k, limit in _LIMITS.items()):
         return verdict("unknown", "coverage")
     evidence.update({k: proof[k] for k in _LIMITS})
+    # Older phones did not report adjacent page overlap. Never infer it from the bottom alone.
+    gaps = proof.get("pageGapCount", 0)
+    if not _count(gaps, proof["scrollPages"]):
+        return verdict("conflict", "coverage")
+    if "pageGapCount" in proof:
+        evidence["pageGapCount"] = gaps
     if proof.get("accountRechecked") is not True or proof.get("screenStability") != "stable":
         return verdict("unknown", "recheck")
     evidence.update(accountRechecked=True, screenStability="stable")
@@ -123,6 +134,8 @@ def assess(
     reasons = []
     if not end:
         reasons.append("truncated")
+    if gaps:
+        reasons.append("page_gap")
     if missing:
         reasons.append("missing_metrics")
     if proof["unparsedCardCount"]:

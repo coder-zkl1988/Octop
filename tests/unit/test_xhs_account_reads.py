@@ -145,6 +145,10 @@ def with_card(**change: Any) -> dict[str, Any]:
     [
         (inventory(), "verified"),
         (with_card(), "verified"),
+        (with_card(pageGapCount=1, evidenceCompleteness="partial"), "partial"),
+        (with_card(pageGapCount=1), "conflict"),
+        (with_card(pageGapCount=3), "conflict"),
+        (with_card(pageGapCount=True), "conflict"),
         (
             with_card(
                 listEndObserved=False, stopReason="step_limit", evidenceCompleteness="partial"
@@ -203,6 +207,31 @@ async def test_evidence_separate_from_transport_and_baseline(
                 await domain.command(ctx, "audit.confirm", {"id": run["id"], "confirmed": True})
     else:
         assert not ctx.doc["audits"]
+
+
+@pytest.mark.parametrize(
+    ("title", "marker", "level"),
+    [
+        ("", True, "verified"),
+        ("", None, "conflict"),
+        ("", 1, "conflict"),
+        (" ", True, "conflict"),
+        ("样本", True, "conflict"),
+    ],
+)
+def test_only_explicitly_untitled_cards_can_lack_a_title(
+    title: str, marker: Any, level: str
+) -> None:
+    proof = with_card()
+    row = proof["observations"][0]
+    row.update(title=title, date="07-27")
+    if marker is not None:
+        row["untitled"] = marker
+    result = domain.audit_proof.assess(proof, native=True, trusted=True)
+    assert result["evidenceCompleteness"] == level
+    if level == "verified":
+        assert result["observations"] == [row]
+        assert result["metrics"]["visibleReads"] == 9
 
 
 @pytest.mark.asyncio

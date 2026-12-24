@@ -5824,6 +5824,7 @@ function InventoryEvidence({ evidence }) {
   const reasonText = {
     legacy: "旧版回执缺少范围证明", truncated: "滑动或作品数量已达上限",
     missing_metrics: "部分数字未显示或只有缩写", unreadable_card: "有卡片无法读取",
+    page_gap: "相邻页面没有重叠卡片，可能漏读作品",
     duplicate: "同名作品或指标发生冲突", account: "账号复核不一致",
     totals: "合计与逐篇数据不一致", metrics: "指标格式不正确", count: "作品数量或列表位置不一致",
     receipt: "缺少有效回执或结果截图", profile: "资料缺失", recheck: "页面稳定性或账号复核不足",
@@ -5846,7 +5847,9 @@ function InventoryEvidence({ evidence }) {
       " · " + detail.join(" · ")),
     notes.length > 0 && h("details", { className: "xhs-meta" },
       h("summary", { style: {cursor:"pointer"} }, "逐篇核对 · 阅读 " + count(metrics.visibleReads) + " · 点赞 " + count(metrics.visibleLikes)),
-      notes.map((n, index) => h("div", { key: index }, n.title + " · 阅读 " + count(n.reads) + " · 点赞 " + count(n.likes)))),
+      notes.map((n, index) => h("div", { key: index },
+        (n.untitled === true ? "无标题" + n.type : n.title) + (n.date ? " · " + n.date : "") +
+        " · 阅读 " + count(n.reads) + " · 点赞 " + count(n.likes)))),
   );
 }
 

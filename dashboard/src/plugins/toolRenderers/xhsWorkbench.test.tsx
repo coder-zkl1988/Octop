@@ -2068,6 +2068,50 @@ it("uses the chosen template for generation and retains it on the saved draft", 
 });
 
 describe("原始回执与盘点完整性", () => {
+  it("shows an untitled post and a missing overlap even after reaching the end", async () => {
+    const { snapshot, host, Page, posts } = fixture();
+    snapshot.data.audits = [
+      {
+        id: "after-skip",
+        account_id: "a2",
+        status: "partial",
+        verified: false,
+        evidence: {
+          evidenceCompleteness: "partial",
+          evidenceReasons: ["page_gap"],
+          listEndObserved: true,
+          scrollPages: 4,
+          pageGapCount: 1,
+          metrics: { visibleNoteCount: 1, visibleLikes: 0, visibleReads: 96 },
+          observations: [
+            {
+              type: "笔记",
+              title: "",
+              untitled: true,
+              date: "07-27",
+              likes: 0,
+              reads: 96,
+            },
+          ],
+        },
+      },
+    ];
+    render(<Page host={host} license={snapshot.license} />);
+    await openXhsTab("老号接管");
+    fireEvent.change(screen.getByLabelText("接管账号"), {
+      target: { value: "a2" },
+    });
+    expect(await screen.findByText(/已观察到列表末尾/)).toHaveTextContent(
+      "可能漏读作品",
+    );
+    fireEvent.click(screen.getByText(/逐篇核对/));
+    expect(
+      screen.getByText("无标题笔记 · 07-27 · 阅读 96 · 点赞 0"),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "确认审计基线" })).toBeNull();
+    expect(posts).toHaveLength(0);
+  });
+
   it("offers recovery only for an unresolved read and does not redispatch or confirm", async () => {
     const { snapshot, host, Page, posts } = fixture();
     snapshot.data.runs = ["audit", "reply_delete"].map((kind) => ({
