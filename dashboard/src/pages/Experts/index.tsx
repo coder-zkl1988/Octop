@@ -61,6 +61,7 @@ import { useExpertCatalog } from "../../hooks/useExpertCatalog";
 import type { TeamRecord } from "../../api/modules/teams";
 import { TeamCard } from "./components/TeamCard";
 import { TeamPresets } from "./components/TeamPresetGallery";
+import { presetKeys } from "./components/presetRoster";
 import AgentExpertsTable from "./components/AgentExpertsTable";
 import ExpertMarketTab from "./components/ExpertMarketTab";
 import { OctopEmptyMascot } from "../../components/EmptyState";
@@ -75,10 +76,12 @@ import { isEnterpriseDesktopShell } from "../../utils/enterpriseShell";
 import { navAllowed } from "../../utils/permissions";
 import styles from "./index.module.less";
 
-type TabKey = "my" | "teams" | "market";
+type TabKey = "my" | "teams" | "market" | "team-market";
 
 function tabFromQuery(raw: string | null): TabKey | null {
   if (raw === "library" || raw === "market") return "market";
+  if (raw === "team-market" || raw === "teamMarket" || raw === "team_market")
+    return "team-market";
   if (raw === "managed") return "my";
   if (raw === "my" || raw === "teams") return raw;
   return null;
@@ -104,22 +107,12 @@ function textMatchesQuery(
   return parts.some((part) => (part ?? "").toLowerCase().includes(query));
 }
 
-function installedExpertIdsFromAgents(
-  agents: Pick<OctopAgent, "template_name" | "config">[],
-): Set<string> {
-  const ids = new Set<string>();
-  for (const agent of agents) {
-    const fromTemplate = agent.template_name?.trim();
-    if (fromTemplate) {
-      ids.add(fromTemplate);
-      continue;
-    }
-    const legacy = agent.config?.expert_id;
-    if (typeof legacy === "string" && legacy.trim()) {
-      ids.add(legacy.trim());
-    }
-  }
-  return ids;
+function templateId(agent: Pick<OctopAgent, "template_name" | "config">) {
+  const legacy = agent.config?.expert_id;
+  return (
+    agent.template_name?.trim() ||
+    (typeof legacy === "string" ? legacy.trim() : "")
+  );
 }
 
 export default function ExpertsPage() {
@@ -146,15 +139,22 @@ export default function ExpertsPage() {
       (enterpriseShell ? "market" : "my")
     );
   });
-  const catalog = useExpertCatalog(
-    activeTab === "market" || activeTab === "teams",
-  );
   const { viewMode, setViewMode, showCardView } = useCardTableView(
     loadViewMode(),
+  );
+  // Resolve the same template labels on direct entry and after visiting Discover.
+  const catalog = useExpertCatalog(
+    activeTab !== "my" || (showCardView && agents.some(templateId)),
+  );
+  const templatesById = useMemo(
+    () => new Map(catalog.items.map((item) => [item.id, item])),
+    [catalog.items],
   );
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchNeedle = searchQuery.trim().toLowerCase();
+  const [teamMarketQuery, setTeamMarketQuery] = useState("");
+  const teamMarketNeedle = teamMarketQuery.trim().toLowerCase();
   const [locationFilter, setLocationFilter] =
     useState<ExpertLocationFilter>("all");
 
@@ -412,9 +412,13 @@ export default function ExpertsPage() {
     setActiveTab("market");
   }, []);
 
+  const openTeamMarket = useCallback(() => {
+    setActiveTab("team-market");
+  }, []);
+
   // ── "Installed" badge lookup (template_name column; legacy config.expert_id) ──
   const agentExpertIds = useMemo(
-    () => installedExpertIdsFromAgents(ownedAgents),
+    () => new Set(ownedAgents.map(templateId).filter(Boolean)),
     [ownedAgents],
   );
 
@@ -630,6 +634,7 @@ export default function ExpertsPage() {
                   iconName={agent.icon_name}
                   iconUrl={agent.icon_url}
                   accentColor={agent.color}
+                  template={templatesById.get(templateId(agent))}
                   publishedExpert={publishedByAgentId[agent.agent_id] ?? null}
                   onPublishedChange={() => {
                     void refreshPublishedExperts();
@@ -682,10 +687,61 @@ export default function ExpertsPage() {
     showCardView,
     t,
     toolbarSearch,
+    templatesById,
     visibleExpertAgents,
   ]);
 
   const teamsContent = useMemo(() => {
+    if (teamAgents.length === 0) {
+      return (
+        <div
+          className={cx(
+            styles.emptyLayout,
+            isMobile && styles.emptyLayoutMobile,
+          )}
+        >
+          <StreamSetupGuide
+            className={styles.emptyGuide}
+            wide
+            plain
+            icon={<OctopEmptyMascot />}
+            title={t("experts.teams.emptyGuideTitle")}
+            description={t("experts.teams.emptyGuideDesc")}
+            steps={[
+              {
+                label: t("experts.teams.emptyGuideStepWhat"),
+                detail: t("experts.teams.emptyGuideStepWhatDetail"),
+              },
+              {
+                label: t("experts.teams.emptyGuideStepHow"),
+                detail: t("experts.teams.emptyGuideStepHowDetail"),
+              },
+              {
+                label: t("experts.teams.emptyGuideStepChat"),
+                detail: t("experts.teams.emptyGuideStepChatDetail"),
+              },
+            ]}
+            primaryAction={{
+              label: t("experts.teams.goToMarket"),
+              onClick: openTeamMarket,
+              icon: <Store size={14} />,
+            }}
+            secondaryAction={{
+              label: t("experts.teams.customTeam"),
+              onClick: () => setTeamDrawer({ mode: "create" }),
+              icon: <Plus size={14} />,
+              type: "default",
+              disabled: localTeamMembers.length < 2,
+              title:
+                localTeamMembers.length < 2
+                  ? t("experts.teams.membersMin")
+                  : undefined,
+            }}
+          />
+        </div>
+      );
+    }
+
     return (
       <>
         <div className={styles.gridToolbar}>
@@ -698,6 +754,14 @@ export default function ExpertsPage() {
           <div className={styles.gridToolbarRight}>
             {toolbarSearch}
             {refreshButton}
+            <button
+              className={styles.toolbarBtn}
+              type="button"
+              onClick={openTeamMarket}
+            >
+              <Store size={14} />
+              {t("experts.teams.goToMarket")}
+            </button>
             <button
               className={styles.toolbarBtnPrimary}
               type="button"
@@ -714,7 +778,7 @@ export default function ExpertsPage() {
             </button>
           </div>
         </div>
-        {teamAgents.length === 0 ? null : visibleTeamAgents.length === 0 ? (
+        {visibleTeamAgents.length === 0 ? (
           <div className={styles.searchEmpty}>
             {searchNeedle || locationFilter !== "all"
               ? t("experts.filterEmpty")
@@ -742,22 +806,16 @@ export default function ExpertsPage() {
             ))}
           </div>
         )}
-        <TeamPresets
-          catalog={catalog}
-          lang={lang}
-          hasTeams={teamAgents.length > 0}
-          query={searchNeedle}
-        />
       </>
     );
   }, [
     handleDeleted,
     handleStateChange,
-    catalog,
-    lang,
+    isMobile,
     localTeamMembers,
     locationFilter,
     locationFilterControl,
+    openTeamMarket,
     pickableExperts,
     refreshButton,
     searchNeedle,
@@ -766,6 +824,53 @@ export default function ExpertsPage() {
     toolbarSearch,
     visibleTeamAgents,
   ]);
+
+  const teamMarketContent = useMemo(
+    () => (
+      <div className={styles.marketContainer}>
+        <div className={cx(styles.gridToolbar, styles.marketSourceRow)}>
+          <div className={styles.gridToolbarLeft}>
+            <span className={styles.marketBlockTitle}>
+              {t("experts.teams.presetTitle")} ({presetKeys.length})
+            </span>
+          </div>
+          <div
+            className={cx(styles.gridToolbarRight, styles.marketToolbarRight)}
+          >
+            <Input
+              className={styles.marketSearch}
+              prefix={<Search size={14} />}
+              allowClear
+              value={teamMarketQuery}
+              placeholder={t("experts.teams.search")}
+              onChange={(event) => setTeamMarketQuery(event.target.value)}
+            />
+            <Tooltip title={t("common.refresh")}>
+              <button
+                className={styles.toolbarIconBtn}
+                disabled={catalog.loading}
+                onClick={() => void catalog.reload()}
+                type="button"
+              >
+                <RefreshCw
+                  size={14}
+                  className={catalog.loading ? styles.spinning : undefined}
+                />
+              </button>
+            </Tooltip>
+          </div>
+        </div>
+        <TeamPresets
+          catalog={catalog}
+          lang={lang}
+          hasTeams={false}
+          query={teamMarketNeedle}
+          standalone
+        />
+      </div>
+    ),
+    [catalog, lang, t, teamMarketNeedle, teamMarketQuery],
+  );
 
   const marketContent = useMemo(
     () => (
@@ -833,7 +938,19 @@ export default function ExpertsPage() {
                 )}
                 onClick={() => setActiveTab("market")}
               >
-                <span>{t("experts.expertMarket", "专家市场")}</span>
+                <span>{t("experts.expertMarket", "发现专家")}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "team-market"}
+                className={cx(
+                  "ent-hub-pill",
+                  activeTab === "team-market" && "ent-hub-pill-active",
+                )}
+                onClick={() => setActiveTab("team-market")}
+              >
+                <span>{t("experts.teamMarket", "发现团队")}</span>
               </button>
               <button
                 type="button"
@@ -860,7 +977,7 @@ export default function ExpertsPage() {
                 onClick={() => setActiveTab("teams")}
               >
                 <span>
-                  {t("experts.myTeams", "专家团队")} ({teamAgents.length})
+                  {t("experts.myTeams", "我的团队")} ({teamAgents.length})
                 </span>
               </button>
             </div>
@@ -877,12 +994,32 @@ export default function ExpertsPage() {
                 </button>
               </div>
             )}
+            {activeTab === "team-market" && (
+              <div className="ent-hub-subbar-actions">
+                <button
+                  type="button"
+                  className={styles.toolbarBtnPrimary}
+                  disabled={localTeamMembers.length < 2}
+                  title={
+                    localTeamMembers.length < 2
+                      ? t("experts.teams.membersMin")
+                      : undefined
+                  }
+                  onClick={() => setTeamDrawer({ mode: "create" })}
+                >
+                  <Plus size={14} />
+                  {t("experts.teams.customTeam")}
+                </button>
+              </div>
+            )}
           </div>
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
             {activeTab === "my"
               ? myExpertsContent
               : activeTab === "teams"
               ? teamsContent
+              : activeTab === "team-market"
+              ? teamMarketContent
               : marketContent}
           </div>
         </div>
@@ -906,6 +1043,11 @@ export default function ExpertsPage() {
               key: "market",
               label: <TabLabel>{t("experts.expertMarket")}</TabLabel>,
               children: marketContent,
+            },
+            {
+              key: "team-market",
+              label: <TabLabel>{t("experts.teamMarket")}</TabLabel>,
+              children: teamMarketContent,
             },
           ]}
         />

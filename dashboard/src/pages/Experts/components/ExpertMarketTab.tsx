@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
 import { Button, Drawer, Input, Modal, Result, Spin, Tag, Tooltip } from "antd";
 import { message } from "@/utils/antdMessage";
 
@@ -31,6 +30,7 @@ import {
   type MarketExpert,
 } from "../../../api/modules/expertMarket";
 import type { PublishedExpert } from "../../../api/modules/publishedExperts";
+import { ExpertBadge } from "./ExpertBadge";
 import { PublishedExpertCard } from "./PublishedExpertCard";
 import { OctopEmptyMascot } from "../../../components/EmptyState";
 import { FadeInImg } from "../../../components/FadeInImg";
@@ -45,7 +45,7 @@ import {
   parseWorkflowFrontmatterMeta,
   splitMarkdownFrontmatter,
 } from "../../../utils/markdown";
-import { ExpertIcon, iconForName } from "./iconForName";
+import { iconForName } from "./iconForName";
 import {
   matchesTemplate,
   MARKET_SCENE_FEATURED,
@@ -433,65 +433,65 @@ export default function ExpertMarketTab({
                 const desc = descOf(expert, lang);
                 const accent = expert.color || "#ee5c2a";
                 const featured = expert.featured === true;
+                const deptLabel = expert.scene
+                  ? sceneLabel(expert.scene, t)
+                  : t("experts.badgeRole");
+                const serialCode = (expert.slug || expert.id).toUpperCase();
                 return (
                   <div
                     key={expert.id}
-                    className={styles.expertTemplateCard}
+                    className={cx(
+                      styles.expertTemplateCard,
+                      styles.expertBadgeCard,
+                    )}
                     {...interactiveDivProps(() => void openDetail(expert))}
-                    style={
-                      {
-                        "--expert-accent": accent,
-                      } as CSSProperties
-                    }
                   >
-                    {featured ? (
-                      <Tooltip title={t("experts.featuredHint")}>
+                    <ExpertBadge
+                      heading={deptLabel}
+                      template={expert}
+                      iconUrl={expert.icon_url}
+                      iconName={expert.icon_name}
+                      color={accent}
+                      name={label}
+                      description={desc || t("experts.noMarketDescription")}
+                      serial={
                         <span
-                          className={styles.marketFeaturedMark}
-                          aria-label={t("experts.sceneFeatured", "精选")}
+                          className={styles.agentCardIdValue}
+                          title={serialCode}
                         >
-                          <Bookmark
-                            size={16}
-                            fill="currentColor"
-                            strokeWidth={1.75}
-                            aria-hidden
-                          />
+                          {serialCode}
                         </span>
-                      </Tooltip>
-                    ) : null}
-                    <div
-                      className={cx(
-                        styles.agentCard2Header,
-                        styles.agentCard2HeaderCentered,
-                        featured && styles.marketCardHeaderFeatured,
+                      }
+                      labels={expert.quick_prompts?.map((item) =>
+                        pickLocale(item.title, lang),
                       )}
-                    >
-                      <div
-                        className={styles.agentCard2Icon}
-                        style={{ color: accent }}
-                      >
-                        <ExpertIcon
-                          iconUrl={expert.icon_url}
-                          iconName={expert.icon_name || "zap"}
-                          size={expert.icon_url ? 44 : 26}
-                          className={
-                            expert.icon_url
-                              ? styles.agentCard2IconFill
-                              : undefined
-                          }
-                        />
-                      </div>
-                      <div className={styles.agentCard2TitleBlock}>
-                        <div className={styles.agentCard2NameRow}>
-                          <div className={styles.agentCard2Name} title={label}>
-                            {label}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className={styles.agentCard2Desc}>
-                      {desc || t("experts.noMarketDescription")}
-                    </div>
+                      status={
+                        installed && (
+                          <span className={styles.badgeInstalledPill}>
+                            <CheckCircle size={12} />
+                            {t("experts.installedBadge")}
+                          </span>
+                        )
+                      }
+                      actions={
+                        featured ? (
+                          <Tooltip title={t("experts.featuredHint")}>
+                            <span
+                              className={styles.badgeFeaturedPill}
+                              aria-label={t("experts.sceneFeatured", "精选")}
+                            >
+                              <Bookmark
+                                size={11}
+                                fill="currentColor"
+                                strokeWidth={2}
+                                aria-hidden
+                              />
+                              {t("experts.sceneFeatured", "精选")}
+                            </span>
+                          </Tooltip>
+                        ) : null
+                      }
+                    />
                     <div className={styles.agentCard2Footer}>
                       <div className={styles.agentCard2Chips}>
                         <span className={styles.marketMeta}>
@@ -503,17 +503,10 @@ export default function ExpertMarketTab({
                               0,
                           })}
                         </span>
-                        {installed ? (
-                          <div className={styles.expertInstalledLabel}>
-                            <CheckCircle size={12} />
-                            {t("experts.installedBadge")}
-                          </div>
-                        ) : null}
                       </div>
-                      <Button
-                        size="small"
-                        type="primary"
-                        className={styles.marketCreateBtn}
+                      <button
+                        type="button"
+                        className={styles.agentCard2ChatBtn}
                         onClick={(e) => {
                           e.stopPropagation();
                           openCreate(expert);
@@ -522,7 +515,7 @@ export default function ExpertMarketTab({
                         {installed
                           ? t("experts.createAgainFromMarket")
                           : t("experts.createFromMarket")}
-                      </Button>
+                      </button>
                     </div>
                   </div>
                 );

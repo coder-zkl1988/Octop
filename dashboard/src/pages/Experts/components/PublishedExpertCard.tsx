@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Button, Modal, Tooltip, message } from "antd";
 import { Download, Trash2, Zap } from "lucide-react";
 import cx from "classnames";
-import { ExpertIcon } from "./iconForName";
+import { ExpertBadge } from "./ExpertBadge";
+import { pickLocale } from "../../../utils/localizedText";
 import {
   publishedExpertsApi,
   type PublishedExpert,
@@ -24,7 +25,8 @@ export const PublishedExpertCard = memo(function PublishedExpertCard({
   onInstall,
   onDeleted,
 }: PublishedExpertCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language?.startsWith("zh") ? "zh" : "en";
   const user = useCurrentUser();
   const accent = expert.color || "var(--fn-color-brand)";
   const canDelete = Boolean(
@@ -56,35 +58,44 @@ export const PublishedExpertCard = memo(function PublishedExpertCard({
 
   return (
     <div
-      className={styles.expertTemplateCard}
+      className={cx(styles.expertTemplateCard, styles.expertBadgeCard)}
       {...interactiveDivProps(() => onInstall(expert))}
-      style={{ "--expert-accent": accent } as React.CSSProperties}
     >
-      <div
-        className={cx(styles.agentCard2Header, styles.agentCard2HeaderCentered)}
-      >
-        <div className={styles.agentCard2Icon} style={{ color: accent }}>
-          <ExpertIcon
-            iconUrl={expert.icon_url}
-            iconName={expert.icon_name}
-            size={expert.icon_url ? 44 : 26}
-            className={expert.icon_url ? styles.agentCard2IconFill : undefined}
-          />
-        </div>
-        <div className={styles.agentCard2TitleBlock}>
-          <div className={styles.marketCardTitleRow}>
-            <div className={styles.agentCard2Name}>{expert.name}</div>
-            {expert.creator_username ? (
-              <span className={styles.marketMeta}>
-                {t("experts.published.by", { name: expert.creator_username })}
-              </span>
-            ) : null}
-          </div>
-        </div>
-      </div>
-      <div className={styles.agentCard2Desc}>
-        {expert.description || "\u00a0"}
-      </div>
+      <ExpertBadge
+        heading={t("experts.badgePublished")}
+        iconUrl={expert.icon_url}
+        iconName={expert.icon_name}
+        color={accent}
+        name={expert.name}
+        description={expert.description}
+        serial={
+          expert.creator_username && (
+            <span
+              className={styles.agentCardIdValue}
+              title={expert.creator_username}
+            >
+              {t("experts.published.by", { name: expert.creator_username })}
+            </span>
+          )
+        }
+        labels={expert.quick_prompts?.map((item) =>
+          pickLocale(item.title, lang),
+        )}
+        actions={
+          canDelete && (
+            <Tooltip title={t("experts.published.unpublish")}>
+              <Button
+                size="small"
+                type="text"
+                className={styles.agentCard2More}
+                icon={<Trash2 size={14} />}
+                aria-label={t("experts.published.unpublish")}
+                onClick={handleDelete}
+              />
+            </Tooltip>
+          )
+        }
+      />
       <div className={styles.agentCard2Footer}>
         <div className={styles.agentCard2Chips}>
           <span className={styles.marketMeta}>
@@ -92,32 +103,17 @@ export const PublishedExpertCard = memo(function PublishedExpertCard({
             {t("experts.marketSkillCount", { count: expert.skill_count ?? 0 })}
           </span>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          {canDelete ? (
-            <Tooltip title={t("experts.published.unpublish")}>
-              <Button
-                size="small"
-                type="text"
-                danger
-                icon={<Trash2 size={14} />}
-                aria-label={t("experts.published.unpublish")}
-                onClick={handleDelete}
-              />
-            </Tooltip>
-          ) : null}
-          <Button
-            size="small"
-            type="primary"
-            icon={<Download size={14} />}
-            className={styles.marketCreateBtn}
-            onClick={(event) => {
-              event.stopPropagation();
-              onInstall(expert);
-            }}
-          >
-            {t("experts.createFromMarket")}
-          </Button>
-        </div>
+        <button
+          type="button"
+          className={styles.agentCard2ChatBtn}
+          onClick={(event) => {
+            event.stopPropagation();
+            onInstall(expert);
+          }}
+        >
+          <Download size={14} aria-hidden />
+          {t("experts.createFromMarket")}
+        </button>
       </div>
     </div>
   );

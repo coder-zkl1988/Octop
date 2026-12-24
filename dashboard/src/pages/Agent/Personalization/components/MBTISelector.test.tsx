@@ -10,6 +10,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
+// The selector reloads when the language changes. Keep t stable across renders
+// so resolving the mocked API doesn't itself start another catalogue request.
+vi.mock("react-i18next", async () => {
+  const { createInstance } = await import("i18next");
+  const { default: zh } = await import("../../../../locales/zh.json");
+  const i18n = createInstance();
+  await i18n.init({
+    lng: "zh",
+    resources: { zh: { translation: zh } },
+    showSupportNotice: false,
+  });
+  const t = i18n.getFixedT("zh");
+  return { useTranslation: () => ({ t, i18n }) };
+});
+
 vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn() }));
 
 vi.mock("../../../../context/AgentContext", () => ({
@@ -100,5 +115,7 @@ describe("<MBTISelector /> selection line", () => {
     render(<MBTISelector agentId="ag1" showHeader={false} />);
 
     expect(await meta(0)).toHaveTextContent("已选中「ENTP」");
+    expect(api.listMBTITypes).toHaveBeenCalledTimes(1);
+    expect(api.getCurrentMBTI).toHaveBeenCalledTimes(1);
   });
 });

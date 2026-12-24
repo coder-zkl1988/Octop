@@ -1,15 +1,17 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Dropdown, Switch, Tooltip } from "antd";
+import { Dropdown, Modal, Switch, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import { message } from "@/utils/antdMessage";
 import { showConfirmModal } from "@/utils/confirmModal";
-import { copyText } from "@/utils/copyText";
+import { CardId } from "./ExpertBadge";
+import { TeamHeading, TeamRoster, type RosterMember } from "./TeamRoster";
 
 import {
   AlertCircle,
-  Copy,
+  ChevronRight,
+  Play,
   FolderOpen,
   MoreHorizontal,
   Notebook,
@@ -33,7 +35,7 @@ import {
   canReadAgentRuntimeStatus,
 } from "../../../utils/sharedExpert";
 import { ExpertIcon } from "./iconForName";
-import { ManagedAvatarMark, managedRunnerId } from "./ManagedAvatarMark";
+import { managedRunnerId } from "./ManagedAvatarMark";
 import {
   formatAgentError,
   formatAgentState,
@@ -43,7 +45,11 @@ import {
 } from "../../../utils/agentError";
 import { apiErrorMessage } from "../../../utils/apiError";
 import { agentStateStyle } from "../../../utils/agentStateStyle";
-import { TEAM_ICON_NAME, teamPortraitUrl } from "../../../utils/teamAgent";
+import {
+  TEAM_AVATAR_URL,
+  TEAM_ICON_NAME,
+  teamPortraitUrl,
+} from "../../../utils/teamAgent";
 import {
   incomingShareProps,
   SharedAvatarMark,
@@ -57,16 +63,6 @@ import styles from "../index.module.less";
 
 const TRANSIENT = new Set(["starting", "stopping"]);
 
-function getStateMeta(state: string) {
-  const chrome = agentStateStyle(state);
-  return {
-    color: String(chrome.color),
-    bg: String(chrome.background),
-    spin: TRANSIENT.has(state),
-  };
-}
-const MAX_VISIBLE_MEMBERS = 6;
-
 export interface TeamCardProps {
   agent: OctopAgent;
   experts: OctopAgent[];
@@ -75,36 +71,24 @@ export interface TeamCardProps {
   onStateChange: (agentId: string, newState: string) => void;
 }
 
-interface MemberChip {
-  id: string;
-  name: string;
-  color: string;
-  iconName?: string | null;
-  iconUrl?: string | null;
-  runner?: string | null;
-  shared?: boolean;
-  owned?: boolean;
-  ownerName?: string | null;
-}
-
 function resolveMembers(
   memberIds: string[] | undefined,
   experts: OctopAgent[],
   summaries: OctopAgent["members"],
   viewerId: number | null | undefined,
-): MemberChip[] {
+): RosterMember[] {
   const byId = new Map(experts.map((item) => [item.agent_id, item]));
   const extra = new Map((summaries ?? []).map((item) => [item.agent_id, item]));
-  const chips: MemberChip[] = [];
+  const chips: RosterMember[] = [];
   for (const id of memberIds ?? []) {
     const expert = byId.get(id);
     if (expert) {
       chips.push({
         id,
         name: expert.name,
-        color: expert.color || "#0d9488",
+        color: expert.color || "#ee5c2a",
         iconName: expert.icon_name,
-        iconUrl: expert.icon_url,
+        avatar: expert.icon_url,
         runner: managedRunnerId(expert),
         ...incomingShareProps(expert),
       });
@@ -119,9 +103,9 @@ function resolveMembers(
     chips.push({
       id,
       name: member.name,
-      color: member.color || "#0d9488",
+      color: member.color || "#ee5c2a",
       iconName: member.icon_name,
-      iconUrl: member.icon_url,
+      avatar: member.icon_url,
       runner: member.managed_runner ?? null,
       shared: Boolean(member.is_shared),
       owned,
@@ -155,8 +139,7 @@ export const TeamCard = memo(function TeamCard({
     () => resolveMembers(agent.member_ids, experts, agent.members, user?.id),
     [agent.member_ids, agent.members, experts, user?.id],
   );
-  const visibleMembers = members.slice(0, MAX_VISIBLE_MEMBERS);
-  const hiddenCount = Math.max(0, members.length - visibleMembers.length);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   useEffect(() => {
     setLocalState(agent.state);
@@ -204,7 +187,7 @@ export const TeamCard = memo(function TeamCard({
   const chatReady = isAgentChatReady(localState);
   const isOwner = agent.is_owner !== false;
   const canManage = canManageExpert(agent, user);
-  const meta = getStateMeta(localState);
+  const stateLabel = formatAgentState(localState, t);
   const friendlyError = formatAgentError(localError, t);
   const cardError = shortAgentError(localError, t);
   const modelConfigError = isAgentModelConfigError(localError);
@@ -282,173 +265,123 @@ export const TeamCard = memo(function TeamCard({
     navigate(`/chat/${agent.agent_id}`);
   }, [agent.agent_id, setActiveAgent, navigate]);
 
-  const copyTeamId = useCallback(async () => {
-    const ok = await copyText(agent.agent_id);
-    if (ok) message.success(t("common.copied"));
-    else message.error(t("common.copyFailed"));
-  }, [agent.agent_id, t]);
+  const portrait = teamPortraitUrl(agent.icon_url);
+  const showDetails = () => setDetailsOpen(true);
 
   return (
     <>
       <div className={cx(styles.agentCard2, styles.teamCard)}>
-        <div className={styles.agentCard2Header}>
-          <SharedAvatarMark
-            shared={agent.is_shared}
-            owned={isOwner}
-            ownerName={agent.owner_username}
-          >
-            <div className={cx(styles.agentCard2Icon, styles.teamCardIcon)}>
-              <ExpertIcon
-                iconUrl={teamPortraitUrl(agent.icon_url)}
-                iconName={TEAM_ICON_NAME}
-                size={agent.icon_url ? 44 : 26}
-                className={
-                  agent.icon_url ? styles.agentCard2IconFill : undefined
-                }
-              />
-            </div>
-          </SharedAvatarMark>
-
-          <div className={styles.agentCard2TitleBlock}>
-            <div className={styles.agentCard2NameRow}>
-              <div className={styles.agentCard2Name}>{agent.name}</div>
-              <span className={styles.teamCardBadge}>
-                <Users size={10} strokeWidth={2.4} aria-hidden />
-                {t("chat.teamBadge")}
-              </span>
+        <TeamHeading
+          name={agent.name}
+          icon={
+            <SharedAvatarMark
+              shared={agent.is_shared}
+              owned={isOwner}
+              ownerName={agent.owner_username}
+            >
+              {portrait === TEAM_AVATAR_URL ? (
+                <Users size={32} strokeWidth={1.6} aria-hidden />
+              ) : (
+                <span className={styles.teamCardIcon}>
+                  <ExpertIcon
+                    iconUrl={portrait}
+                    iconName={TEAM_ICON_NAME}
+                    size={28}
+                    className={styles.agentCard2IconFill}
+                  />
+                </span>
+              )}
+            </SharedAvatarMark>
+          }
+          status={
+            <>
               <RemoteExpertHint agent={agent} compact />
-              <Tooltip title={formatAgentState(localState, t)}>
+              <Tooltip title={stateLabel}>
                 <span
                   className={
-                    meta.spin ? styles.stateDotSpin : styles.teamCardStateDot
+                    isTransient ? styles.stateDotSpin : styles.teamCardStateDot
                   }
-                  style={!meta.spin ? { background: meta.color } : undefined}
-                  aria-label={formatAgentState(localState, t)}
+                  style={{
+                    background: isTransient
+                      ? undefined
+                      : agentStateStyle(localState).color,
+                  }}
+                  aria-label={stateLabel}
                 />
               </Tooltip>
-            </div>
-            <div className={styles.agentCardIdRow}>
-              <Tooltip title={t("experts.copyTeamId")}>
-                <button
-                  type="button"
-                  className={styles.agentCardId}
-                  onClick={() => void copyTeamId()}
+            </>
+          }
+          subtitle={<CardId id={agent.agent_id} team />}
+          actions={
+            canManage && (
+              <div className={styles.agentCard2HeaderActions}>
+                <Switch
+                  size="small"
+                  aria-label={
+                    t(switchChecked ? "common.stop" : "experts.startAgent") +
+                    " " +
+                    agent.name
+                  }
+                  checked={switchChecked}
+                  loading={isTransient || actionLoading}
+                  onChange={(checked) => void handleToggle(checked)}
+                  className={styles.agentCard2Switch}
+                />
+                <Dropdown
+                  menu={{
+                    items: [
+                      {
+                        key: "reload",
+                        icon: <RefreshCw size={14} />,
+                        label: t("experts.reloadAgent"),
+                        disabled: isTransient || actionLoading,
+                        onClick: () => void handleReload(),
+                      },
+                      {
+                        key: "edit",
+                        icon: <Pencil size={14} />,
+                        label: t("common.edit", "Edit"),
+                        onClick: () => onEdit(agent.agent_id),
+                      },
+                      {
+                        key: "delete",
+                        icon: <Trash2 size={14} />,
+                        label: t("common.delete", "Delete"),
+                        danger: true,
+                        onClick: () => handleDelete(),
+                      },
+                    ] satisfies MenuProps["items"],
+                  }}
+                  trigger={["click"]}
+                  placement="bottomRight"
                 >
-                  <span className={styles.agentCardIdLabel}>
-                    {t("experts.teamId")}
-                  </span>
-                  <span className={styles.agentCardIdValue}>
-                    {agent.agent_id}
-                  </span>
-                  <Copy size={11} className={styles.agentCardIdIcon} />
-                </button>
-              </Tooltip>
-            </div>
-          </div>
-
-          {canManage && (
-            <div className={styles.agentCard2HeaderActions}>
-              <Switch
-                size="small"
-                checked={switchChecked}
-                loading={isTransient || actionLoading}
-                onChange={(checked) => void handleToggle(checked)}
-                className={styles.agentCard2Switch}
-              />
-              <Dropdown
-                menu={{
-                  items: [
-                    {
-                      key: "reload",
-                      icon: <RefreshCw size={14} />,
-                      label: t("experts.reloadAgent"),
-                      disabled: isTransient || actionLoading,
-                      onClick: () => void handleReload(),
-                    },
-                    {
-                      key: "edit",
-                      icon: <Pencil size={14} />,
-                      label: t("common.edit", "Edit"),
-                      onClick: () => onEdit(agent.agent_id),
-                    },
-                    {
-                      key: "delete",
-                      icon: <Trash2 size={14} />,
-                      label: t("common.delete", "Delete"),
-                      danger: true,
-                      onClick: () => handleDelete(),
-                    },
-                  ] satisfies MenuProps["items"],
-                }}
-                trigger={["click"]}
-                placement="bottomRight"
-              >
-                <Tooltip title={t("common.more")} mouseEnterDelay={0.5}>
-                  <button
-                    type="button"
-                    className={styles.agentCard2More}
-                    aria-label={t("common.more")}
-                  >
-                    <MoreHorizontal size={13} />
-                  </button>
-                </Tooltip>
-              </Dropdown>
-            </div>
-          )}
-        </div>
-
-        {agent.description?.trim() ? (
+                  <Tooltip title={t("common.more")} mouseEnterDelay={0.5}>
+                    <button
+                      type="button"
+                      className={styles.agentCard2More}
+                      aria-label={t("common.more")}
+                    >
+                      <MoreHorizontal size={13} />
+                    </button>
+                  </Tooltip>
+                </Dropdown>
+              </div>
+            )
+          }
+        />
+        <TeamRoster members={members} onShowAll={showDetails} />
+        {agent.description && (
           <p className={styles.teamCardDesc} title={agent.description}>
             {agent.description}
           </p>
-        ) : null}
-
-        <div className={styles.teamCardRoster}>
-          <span className={styles.teamCardRosterLabel}>
-            {t("experts.teams.memberAvatars")}
-          </span>
-          {visibleMembers.map((member) => (
-            <Tooltip key={member.id} title={member.name}>
-              <SharedAvatarMark
-                shared={member.shared}
-                owned={member.owned ?? true}
-                ownerName={member.ownerName}
-              >
-                <ManagedAvatarMark runner={member.runner}>
-                  <div
-                    className={styles.teamMemberAvatar}
-                    style={{
-                      color: member.color,
-                      background: `${member.color}1a`,
-                    }}
-                  >
-                    {member.iconUrl || member.iconName ? (
-                      <ExpertIcon
-                        iconUrl={member.iconUrl}
-                        iconName={member.iconName}
-                        size={member.iconUrl ? 22 : 13}
-                      />
-                    ) : (
-                      member.name.slice(0, 1)
-                    )}
-                  </div>
-                </ManagedAvatarMark>
-              </SharedAvatarMark>
-            </Tooltip>
-          ))}
-          {hiddenCount > 0 && (
-            <span className={styles.teamMemberMore}>
-              {t("experts.teams.memberMore", { count: hiddenCount })}
-            </span>
-          )}
-        </div>
+        )}
 
         {localState === "failed" && friendlyError && (
           <div className={styles.agentCardErrorWrap}>
             <Tooltip
               title={friendlyError}
               mouseEnterDelay={0.3}
-              overlayStyle={{ maxWidth: 360 }}
+              styles={{ root: { maxWidth: 360 } }}
             >
               <div className={styles.agentCardError}>
                 <AlertCircle size={13} className={styles.agentCardErrorIcon} />
@@ -467,77 +400,101 @@ export const TeamCard = memo(function TeamCard({
           </div>
         )}
 
-        <div className={styles.agentCard2Footer}>
-          <div className={styles.agentCard2Chips}>
-            <Tooltip
-              title={
-                chatReady
-                  ? t("pageShell.workspace.title")
-                  : t("workspace.requiresRunning")
-              }
-              mouseEnterDelay={0.5}
+        <div className={styles.agentCard2Chips}>
+          <Tooltip
+            title={
+              chatReady
+                ? t("pageShell.workspace.title")
+                : t("workspace.requiresRunning")
+            }
+            mouseEnterDelay={0.5}
+          >
+            <button
+              type="button"
+              className={styles.agentCard2Chip}
+              disabled={!chatReady}
+              onClick={() => setWorkspaceDrawerOpen(true)}
             >
-              <button
-                type="button"
-                className={styles.agentCard2Chip}
-                disabled={!chatReady}
-                onClick={() => setWorkspaceDrawerOpen(true)}
-              >
-                <FolderOpen size={12} />
-                {t("experts.chips.workspace", "工作区")}
-              </button>
-            </Tooltip>
-            {canManage ? (
-              <button
-                type="button"
-                className={styles.agentCard2Chip}
-                onClick={() => {
-                  setActiveAgent(agent.agent_id);
-                  navigate(memoryPaths.library);
-                }}
-              >
-                <Notebook size={12} />
-                {t("experts.teams.memoryBtn")}
-              </button>
-            ) : null}
-            {canManage ? (
-              <button
-                type="button"
-                className={styles.agentCard2Chip}
-                onClick={() => setChannelCatalogOpen(true)}
-              >
-                <Waypoints size={12} />
-                {t("experts.channelsBtn")}
-              </button>
-            ) : null}
-          </div>
-          <div className={styles.agentCard2FooterRight}>
-            {chatReady ? (
-              <button
-                type="button"
-                className={styles.agentCard2ChatBtn}
-                onClick={handleOpenChat}
-              >
-                {t("experts.chips.startChat", "开始对话")}
-              </button>
-            ) : canManage &&
-              (localState === "failed" ||
-                localState === "stopped" ||
-                localState === "created") ? (
-              <button
-                type="button"
-                className={styles.agentCard2ChatBtn}
-                disabled={isTransient || actionLoading}
-                onClick={() => void handleToggle(true)}
-              >
-                {localState === "failed"
-                  ? t("experts.retryStart", "重试启动")
-                  : t("experts.startAgent", "启动")}
-              </button>
-            ) : null}
-          </div>
+              <FolderOpen size={12} />
+              {t("experts.chips.workspace", "工作区")}
+            </button>
+          </Tooltip>
+          {canManage ? (
+            <button
+              type="button"
+              className={styles.agentCard2Chip}
+              onClick={() => {
+                setActiveAgent(agent.agent_id);
+                navigate(memoryPaths.library);
+              }}
+            >
+              <Notebook size={12} />
+              {t("experts.teams.memoryBtn")}
+            </button>
+          ) : null}
+          {canManage ? (
+            <button
+              type="button"
+              className={styles.agentCard2Chip}
+              onClick={() => setChannelCatalogOpen(true)}
+            >
+              <Waypoints size={12} />
+              {t("experts.channelsBtn")}
+            </button>
+          ) : null}
+        </div>
+        <div className={styles.agentCard2Footer}>
+          {chatReady ? (
+            <button
+              type="button"
+              className={styles.agentCard2ChatBtn}
+              onClick={handleOpenChat}
+            >
+              <Play size={13} aria-hidden />
+              {t("experts.chips.startChat", "开始对话")}
+            </button>
+          ) : canManage &&
+            (localState === "failed" ||
+              localState === "stopped" ||
+              localState === "created") ? (
+            <button
+              type="button"
+              className={styles.agentCard2ChatBtn}
+              disabled={isTransient || actionLoading}
+              onClick={() => void handleToggle(true)}
+            >
+              {localState === "failed"
+                ? t("experts.retryStart", "重试启动")
+                : t("experts.startAgent", "启动")}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={styles.teamDetailBtn}
+            onClick={showDetails}
+          >
+            {t("common.detail")} <ChevronRight size={15} aria-hidden />
+          </button>
         </div>
       </div>
+      {detailsOpen && (
+        <Modal
+          open
+          title={agent.name}
+          footer={null}
+          onCancel={() => setDetailsOpen(false)}
+          centered
+        >
+          <div className={styles.teamDetails}>
+            <CardId id={agent.agent_id} team />
+            {agent.description && <p>{agent.description}</p>}
+            <strong>
+              {t("experts.teams.membersCount", { count: members.length })}
+            </strong>
+            <TeamRoster members={members} full />
+          </div>
+        </Modal>
+      )}
       <WorkspaceDrawer
         agentId={agent.agent_id}
         open={workspaceDrawerOpen}

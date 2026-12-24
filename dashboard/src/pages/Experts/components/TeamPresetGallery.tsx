@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Button, Checkbox, Input, Modal, Tag, Tooltip } from "antd";
+import { Button, Checkbox, Input, Modal, Tag } from "antd";
+import { CheckCircle2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import cx from "classnames";
 import {
   pluginAppAccess,
   pluginAppsApi,
@@ -12,21 +14,10 @@ import { userCan } from "../../../utils/permissions";
 import { useAgent } from "../../../context/AgentContext";
 import { message } from "../../../utils/antdMessage";
 import { apiErrorMessage } from "../../../utils/apiError";
-import {
-  OctopCard,
-  OctopCardGrid,
-  OctopCardHeader,
-  OctopCardIcon,
-  OctopCardTitleBlock,
-  OctopCardNameRow,
-  OctopCardName,
-  OctopCardState,
-  OctopCardDesc,
-  OctopCardFooter,
-  OctopCardFooterStart,
-  OctopCardFooterRight,
-} from "../../../components/OctopCard";
+import { interactiveDivProps } from "@/utils/a11y";
 import { ExpertIcon } from "./iconForName";
+import { TeamHeading, TeamRoster } from "./TeamRoster";
+import cards from "../index.module.less";
 import {
   presetKeys,
   presetRoster,
@@ -105,11 +96,13 @@ export function TeamPresets({
   lang,
   hasTeams,
   query,
+  standalone = false,
 }: {
   catalog: ExpertCatalogState;
   lang: "zh" | "en";
   hasTeams: boolean;
   query: string;
+  standalone?: boolean;
 }) {
   const { t } = useTranslation();
   const { agents, refresh, setActiveAgent } = useAgent();
@@ -124,7 +117,17 @@ export function TeamPresets({
   const presets = presetKeys.map((key) => {
     const title = t("experts.teams.presets." + key + ".name");
     const description = t("experts.teams.presets." + key + ".description");
-    const members = presetRoster(key, agents, catalog.items, lang);
+    const members = presetRoster(key, agents, catalog.items, lang).map(
+      (member) =>
+        member.existing || member.template
+          ? member
+          : {
+              ...member,
+              name: t("experts.teams.offlineRoles." + member.id, {
+                defaultValue: member.name,
+              }),
+            },
+    );
     const created = agents.find(
       (a) =>
         a.kind === "team" &&
@@ -148,7 +151,7 @@ export function TeamPresets({
   const taken = agents.some(
     (a) => a.is_owner === true && !a.bridge && a.name.trim() === name.trim(),
   );
-  const open = !hasTeams || expanded || Boolean(query);
+  const open = standalone || !hasTeams || expanded || Boolean(query);
   const visible = query
     ? presets.filter((p) =>
         [p.title, p.description, ...p.members.map((m) => m.name)].some((text) =>
@@ -192,33 +195,43 @@ export function TeamPresets({
     }
   }
 
-  if (!visible.length) return null;
+  if (!visible.length) {
+    if (!standalone) return null;
+    return (
+      <div className={styles.emptySearch}>{t("experts.teams.presetEmpty")}</div>
+    );
+  }
   return (
-    <section className={styles.presets}>
-      <div className={styles.heading}>
-        <h3>
-          {t("experts.teams.presetTitle")} <span>{visible.length}</span>
-        </h3>
-        {hasTeams && !query ? (
-          <Button
-            type="link"
-            size="small"
-            aria-expanded={open}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {t(
-              expanded
-                ? "experts.teams.hideTemplates"
-                : "experts.teams.showTemplates",
-            )}
-          </Button>
-        ) : null}
-      </div>
+    <section
+      className={cx(styles.presets, standalone && styles.presetsStandalone)}
+    >
+      {!standalone ? (
+        <div className={styles.heading}>
+          <h3>
+            {t("experts.teams.presetTitle")} <span>{visible.length}</span>
+          </h3>
+          {hasTeams && !query ? (
+            <Button
+              type="link"
+              size="small"
+              aria-expanded={open}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {t(
+                expanded
+                  ? "experts.teams.hideTemplates"
+                  : "experts.teams.showTemplates",
+              )}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {open ? (
         <>
           <p className={styles.caption}>{t("experts.teams.presetGuide")}</p>
-          <OctopCardGrid className={styles.grid}>
+          <div className={cards.cardGrid}>
             {visible.map((p) => {
+              const reusedCount = p.members.filter((m) => m.existing).length;
               const action = () => {
                 if (p.created) {
                   setActiveAgent(p.created.agent_id);
@@ -230,72 +243,56 @@ export function TeamPresets({
                 }
               };
               return (
-                <OctopCard
+                <div
                   key={p.key}
-                  className={styles.card}
-                  clickable
-                  onClick={action}
+                  className={cx(cards.expertTemplateCard, cards.teamCard)}
+                  {...interactiveDivProps(action)}
                 >
-                  <OctopCardHeader centered>
-                    <OctopCardIcon className={styles.icon}>
-                      <img
-                        src={`/experts/avatars/team-${p.key}.webp`}
-                        alt=""
-                        loading="lazy"
-                      />
-                    </OctopCardIcon>
-                    <OctopCardTitleBlock>
-                      <OctopCardNameRow>
-                        <OctopCardName title={p.title}>{p.title}</OctopCardName>
-                        {p.created && (
-                          <OctopCardState tone="success">
-                            {t("experts.teams.alreadyCreated")}
-                          </OctopCardState>
-                        )}
-                      </OctopCardNameRow>
-                    </OctopCardTitleBlock>
-                  </OctopCardHeader>
-                  <OctopCardDesc title={p.description}>
+                  <TeamHeading
+                    name={p.title}
+                    subtitle={
+                      <span className={cards.teamSubtitle}>
+                        {t("experts.teams.squadLabel")}
+                      </span>
+                    }
+                    actions={
+                      p.created && (
+                        <span className={cards.badgeInstalledPill}>
+                          <CheckCircle2 size={12} />
+                          {t("experts.teams.alreadyCreated")}
+                        </span>
+                      )
+                    }
+                  />
+                  <TeamRoster members={p.members} />
+                  <p className={cards.teamCardDesc} title={p.description}>
                     {p.description}
-                  </OctopCardDesc>
-                  <OctopCardFooter>
-                    <OctopCardFooterStart>
-                      <div
-                        className={styles.faces}
-                        aria-label={t("experts.teams.membersCount", {
-                          count: p.members.length,
-                        })}
-                      >
-                        {p.members.map((m) => (
-                          <Tooltip key={m.id} title={m.name}>
-                            <span className={styles.face}>
-                              <ExpertIcon iconUrl={m.avatar} size={24} />
-                            </span>
-                          </Tooltip>
-                        ))}
-                      </div>
-                    </OctopCardFooterStart>
-                    <OctopCardFooterRight>
-                      <Button
-                        type="primary"
-                        size="small"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          action();
-                        }}
-                      >
-                        {t(
-                          p.created
-                            ? "experts.teams.openTeam"
-                            : "experts.teams.preview",
-                        )}
-                      </Button>
-                    </OctopCardFooterRight>
-                  </OctopCardFooter>
-                </OctopCard>
+                  </p>
+                  <div className={cards.agentCard2Footer}>
+                    <span className={styles.squadFooterHint}>
+                      {reusedCount > 0
+                        ? t("experts.teams.reuseReady", { count: reusedCount })
+                        : t("experts.teams.presetActionHint")}
+                    </span>
+                    <button
+                      type="button"
+                      className={cards.agentCard2ChatBtn}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        action();
+                      }}
+                    >
+                      {t(
+                        p.created
+                          ? "experts.teams.openTeam"
+                          : "experts.teams.preview",
+                      )}
+                    </button>
+                  </div>
+                </div>
               );
             })}
-          </OctopCardGrid>
+          </div>
         </>
       ) : null}
       <Modal

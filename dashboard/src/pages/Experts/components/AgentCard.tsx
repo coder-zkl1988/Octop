@@ -3,12 +3,12 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Switch, Tag, Tooltip } from "antd";
+import cx from "classnames";
 import { message } from "@/utils/antdMessage";
 import { showConfirmModal } from "@/utils/confirmModal";
-import { copyText } from "@/utils/copyText";
+import type { MarketExpert } from "../../../api/modules/expertMarket";
 
 import {
-  Copy,
   Pencil,
   Trash2,
   AlertCircle,
@@ -28,8 +28,7 @@ import PluginCatalogDrawer from "./PluginCatalogDrawer";
 import { request } from "../../../api/request";
 import type { OctopAgent } from "../../../context/AgentContext";
 import { useAgent } from "../../../context/AgentContext";
-import { ExpertIcon } from "./iconForName";
-import { ManagedAvatarMark } from "./ManagedAvatarMark";
+import { CardId, ExpertBadge } from "./ExpertBadge";
 import {
   formatAgentError,
   formatAgentState,
@@ -42,10 +41,7 @@ import { apiErrorMessage } from "../../../utils/apiError";
 import styles from "../index.module.less";
 import RemoteExpertHint from "../../Chat/components/RemoteExpertHint";
 import { expertDeleteConfirm } from "../../../utils/remoteExpert";
-import {
-  SharedAvatarMark,
-  SharedResourceBadge,
-} from "../../../components/SharedResourceBadge";
+import { SharedResourceBadge } from "../../../components/SharedResourceBadge";
 import {
   canManageExpert,
   canReadAgentRuntimeStatus,
@@ -63,6 +59,7 @@ export interface AgentCardProps {
   iconName?: string | null;
   iconUrl?: string | null;
   accentColor?: string | null;
+  template?: MarketExpert;
   publishedExpert?: PublishedExpert | null;
   onPublishedChange?: () => void;
   onEdit: (agentId: string) => void;
@@ -77,6 +74,7 @@ export const AgentCard = memo(function AgentCard({
   iconName,
   iconUrl,
   accentColor,
+  template,
   publishedExpert = null,
   onPublishedChange,
   onEdit,
@@ -267,12 +265,6 @@ export const AgentCard = memo(function AgentCard({
     navigate(`/chat/${agent.agent_id}`);
   }, [agent.agent_id, setActiveAgent, navigate]);
 
-  const copyAgentId = useCallback(async () => {
-    const ok = await copyText(agent.agent_id);
-    if (ok) message.success(t("common.copied"));
-    else message.error(t("common.copyFailed"));
-  }, [agent.agent_id, t]);
-
   const reloadInstalledSubagents = useCallback(async () => {
     if (!isAgentChatReady(localState)) {
       setInstalledSubagentSlugs(new Set());
@@ -293,7 +285,6 @@ export const AgentCard = memo(function AgentCard({
     void reloadInstalledSubagents();
   }, [reloadInstalledSubagents]);
 
-  const accent = accentColor || "#ee5c2a";
   const stateChrome = agentStateStyle(localState);
   const friendlyError = formatAgentError(localError, t);
   const cardError = shortAgentError(localError, t);
@@ -304,46 +295,93 @@ export const AgentCard = memo(function AgentCard({
 
   return (
     <>
-      <div
-        className={styles.agentCard2}
-        style={{ "--agent-accent": accent } as React.CSSProperties}
-      >
-        {/* Header */}
-        <div className={styles.agentCard2Header}>
-          <SharedAvatarMark
-            shared={agent.is_shared}
-            owned={!sharedViewer}
-            ownerName={agent.owner_username}
-          >
-            <ManagedAvatarMark
-              runner={
-                agent.kind === "managed" &&
-                typeof agent.config?.managed_runner === "string"
-                  ? agent.config.managed_runner
-                  : null
-              }
+      <div className={cx(styles.agentCard2, styles.expertBadgeCard)}>
+        <ExpertBadge
+          agent={agent}
+          template={template}
+          name={agent.name}
+          description={agent.description}
+          iconUrl={iconUrl ?? agent.icon_url}
+          iconName={iconName ?? agent.icon_name}
+          color={accentColor ?? agent.color}
+          status={
+            <span
+              className={styles.agentCard2State}
+              style={{ color: stateChrome.color }}
             >
-              <div className={styles.agentCard2Icon} style={{ color: accent }}>
-                <ExpertIcon
-                  iconUrl={iconUrl ?? agent.icon_url}
-                  iconName={iconName ?? agent.icon_name}
-                  size={iconUrl ?? agent.icon_url ? 44 : 26}
-                  className={
-                    iconUrl ?? agent.icon_url
-                      ? styles.agentCard2IconFill
-                      : undefined
+              {formatAgentState(localState, t)}
+            </span>
+          }
+          serial={<CardId id={agent.agent_id} />}
+          labels={[
+            agent.expert_extension?.name,
+            agent.persona_mbti,
+            agent.default_model,
+          ]}
+          actions={
+            canManage && (
+              <div className={styles.agentCard2HeaderActions}>
+                <Switch
+                  size="small"
+                  aria-label={
+                    t(switchChecked ? "common.stop" : "experts.startAgent") +
+                    " " +
+                    agent.name
                   }
+                  checked={switchChecked}
+                  loading={isTransient || actionLoading}
+                  onChange={(checked) => void handleToggle(checked)}
+                  className={styles.agentCard2Switch}
+                />
+                <PublishTemplateButton
+                  agent={agent}
+                  published={publishedExpert}
+                  onChanged={onPublishedChange ?? (() => {})}
+                  buttonClassName={styles.agentCard2More}
+                />
+                <AgentMoreActions
+                  buttonClassName={styles.agentCard2More}
+                  extraItems={[
+                    {
+                      key: "reload",
+                      icon: <RefreshCw size={14} />,
+                      label: t("experts.reloadAgent"),
+                      disabled: isTransient || actionLoading,
+                      onClick: () => void handleReload(),
+                    },
+                    {
+                      key: "edit",
+                      icon: <Pencil size={14} />,
+                      label: t("common.edit", "Edit"),
+                      onClick: () => onEdit(agent.agent_id),
+                    },
+                    {
+                      key: "delete",
+                      icon: <Trash2 size={14} />,
+                      label: t("common.delete", "Delete"),
+                      danger: true,
+                      onClick: () => void handleDelete(),
+                    },
+                  ]}
+                  onSkills={() => setSkillCatalogOpen(true)}
+                  onSubagents={openSubagentCatalog}
+                  onTools={() => setToolSettingsOpen(true)}
+                  onPlugins={() => setPluginCatalogOpen(true)}
+                  onMbti={() => setMbtiCatalogOpen(true)}
+                  onMemory={() => {
+                    setActiveAgent(agent.agent_id);
+                    navigate(memoryPaths.library);
+                  }}
+                  onChannels={() => setChannelCatalogOpen(true)}
                 />
               </div>
-            </ManagedAvatarMark>
-          </SharedAvatarMark>
-
-          <div className={styles.agentCard2TitleBlock}>
-            <div className={styles.agentCard2NameRow}>
-              <div className={styles.agentCard2Name}>{agent.name}</div>
-              <div className={styles.agentCard2State} style={stateChrome}>
-                {formatAgentState(localState, t)}
-              </div>
+            )
+          }
+        >
+          {(memorySlimming ||
+            (agent.is_shared && !sharedViewer) ||
+            agent.bridge) && (
+            <div className={styles.badgeNotes}>
               {memorySlimming && (
                 <Tag color="processing">{t("experts.memorySlimming")}</Tag>
               )}
@@ -354,81 +392,8 @@ export const AgentCard = memo(function AgentCard({
               />
               <RemoteExpertHint agent={agent} compact />
             </div>
-            <div className={styles.agentCardIdRow}>
-              <Tooltip title={t("experts.copyAgentId")}>
-                <button
-                  type="button"
-                  className={styles.agentCardId}
-                  onClick={() => void copyAgentId()}
-                >
-                  <span className={styles.agentCardIdLabel}>
-                    {t("experts.agentId")}
-                  </span>
-                  <span className={styles.agentCardIdValue}>
-                    {agent.agent_id}
-                  </span>
-                  <Copy size={11} className={styles.agentCardIdIcon} />
-                </button>
-              </Tooltip>
-            </div>
-          </div>
-
-          {canManage && (
-            <div className={styles.agentCard2HeaderActions}>
-              <Switch
-                size="small"
-                checked={switchChecked}
-                loading={isTransient || actionLoading}
-                onChange={(checked) => void handleToggle(checked)}
-                className={styles.agentCard2Switch}
-              />
-              <PublishTemplateButton
-                agent={agent}
-                published={publishedExpert}
-                onChanged={onPublishedChange ?? (() => {})}
-                buttonClassName={styles.agentCard2More}
-              />
-              <AgentMoreActions
-                buttonClassName={styles.agentCard2More}
-                extraItems={[
-                  {
-                    key: "reload",
-                    icon: <RefreshCw size={14} />,
-                    label: t("experts.reloadAgent"),
-                    disabled: isTransient || actionLoading,
-                    onClick: () => void handleReload(),
-                  },
-                  {
-                    key: "edit",
-                    icon: <Pencil size={14} />,
-                    label: t("common.edit", "Edit"),
-                    onClick: () => onEdit(agent.agent_id),
-                  },
-                  {
-                    key: "delete",
-                    icon: <Trash2 size={14} />,
-                    label: t("common.delete", "Delete"),
-                    danger: true,
-                    onClick: () => void handleDelete(),
-                  },
-                ]}
-                onSkills={() => setSkillCatalogOpen(true)}
-                onSubagents={openSubagentCatalog}
-                onTools={() => setToolSettingsOpen(true)}
-                onPlugins={() => setPluginCatalogOpen(true)}
-                onMbti={() => setMbtiCatalogOpen(true)}
-                onMemory={() => {
-                  setActiveAgent(agent.agent_id);
-                  navigate(memoryPaths.library);
-                }}
-                onChannels={() => setChannelCatalogOpen(true)}
-              />
-            </div>
           )}
-        </div>
-
-        {/* Description */}
-        <p className={styles.agentCard2Desc}>{agent.description || "\u00a0"}</p>
+        </ExpertBadge>
 
         {/* Error */}
         {localState === "failed" && friendlyError && (
@@ -436,7 +401,7 @@ export const AgentCard = memo(function AgentCard({
             <Tooltip
               title={friendlyError}
               mouseEnterDelay={0.3}
-              overlayStyle={{ maxWidth: 360 }}
+              styles={{ root: { maxWidth: 360 } }}
             >
               <div className={styles.agentCardError}>
                 <AlertCircle size={13} className={styles.agentCardErrorIcon} />
