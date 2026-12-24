@@ -1,17 +1,15 @@
 .linkPanel {
-  --wire: #a3a6aa;
+  --wire: color-mix(in srgb, var(--text-tertiary) 88%, var(--surface-1));
   --socket-gap: 9px;
-  --well: color-mix(in srgb, var(--text-tertiary) 6%, var(--surface-1));
   display: flex;
   align-items: center;
   padding: 11px 8%;
-  background: var(--well);
+  background: var(--hub-panel);
+  box-shadow: inset 0 -1px var(--border-subtle);
   min-width: 0;
-  transition: background-color 220ms ease;
   &[data-connected="true"] {
-    --wire: #27ac43;
+    --wire: color-mix(in srgb, var(--success) 72%, var(--text-tertiary));
     --socket-gap: 1px;
-    --well: color-mix(in srgb, #48b34a 8%, var(--surface-1));
   }
 }
 .endpoint {
@@ -63,8 +61,7 @@
   }
   [data-connected="true"] &::before,
   [data-connected="true"] &::after {
-    background: linear-gradient(#47c64d, #148e2a);
-    height: 4px;
+    background: var(--wire);
   }
 }
 .plug,
@@ -131,8 +128,7 @@
   background: currentColor;
   border-radius: 50%;
 }
-.status.warning {
-  background: var(--warning-subtle);
+.status.warning::before {
   color: var(--warning);
 }
 .instanceTools {
@@ -161,7 +157,6 @@
 @media (prefers-reduced-motion: reduce) {
   .plug,
   .socket,
-  .linkPanel,
   .plug::after {
     transition: none;
   }

@@ -8,6 +8,7 @@
 .card.card {
   container: hub-card / inline-size;
   --inset: clamp(12px, 4.8cqi, 16px);
+  --hub-panel: color-mix(in srgb, var(--surface-2) 45%, var(--surface-1));
   box-sizing: border-box;
   min-width: 0;
   isolation: isolate;
@@ -23,7 +24,7 @@
   }
   &:focus-visible,
   button:focus-visible {
-    outline: 2px solid var(--tabby-orange);
+    outline: 2px solid var(--brand-ink);
     outline-offset: 2px;
   }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -124,18 +125,15 @@
     opacity: 0.56;
   }
 }
-.action {
-  background: var(--tabby-orange);
-  color: white;
-  &:hover:not(:disabled) {
-    background: var(--cta-hover);
-  }
-}
+.card .action,
 .secondary {
-  color: var(--brand-ink);
-  border-color: var(--tabby-orange);
-  &:hover:not(:disabled) {
-    background: var(--tabby-orange-subtle);
+  background: var(--hub-panel);
+  color: var(--text-primary);
+  border-color: var(--border-tabby);
+  &:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) {
+    background: var(--brand-wash);
+    color: var(--brand-ink);
+    border-color: var(--prompt-border);
   }
 }
 .link {
@@ -152,15 +150,23 @@
   font-size: 12px;
   line-height: 18px;
   font-weight: 600;
-  background: var(--accent-subtle);
+  background: var(--hub-panel);
   color: var(--text-secondary);
 }
-.success {
-  background: var(--success-subtle);
-  color: var(--success);
+.card .success {
+  color: var(--text-primary);
+  &::before,
+  > svg:first-child {
+    color: var(--success);
+  }
 }
-button.success:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--success) 10%, var(--success-subtle));
+.card
+  button.success:is(:hover, :focus-visible, [aria-expanded="true"]):not(
+    :disabled
+  ) {
+  background: var(--success-subtle);
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--success) 32%, var(--border-tabby));
 }
 @container hub-card (max-width: 310px) {
   .body {
@@ -181,6 +187,7 @@ button.success:hover:not(:disabled) {
   margin: 0;
   padding: 9px var(--inset) 7px;
   line-height: 1.5;
+  color: var(--text-secondary);
   border-inline: 1px solid var(--border-tabby);
   background: var(--surface-1);
   overflow-wrap: anywhere;

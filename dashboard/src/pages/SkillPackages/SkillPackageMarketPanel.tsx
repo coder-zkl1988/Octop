@@ -3,8 +3,8 @@ import { isEnterpriseDesktopShell } from "../../utils/enterpriseShell";
 import cards from "../../components/EnterpriseCapabilityHubBar/CapabilityCards.module.less";
 import { SkillFolder } from "../Agent/Skills/components/SkillFolder";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Empty, Spin, Tooltip } from "antd";
-import { Download, RefreshCw } from "lucide-react";
+import { Button, Empty, Modal, Spin, Tooltip, Typography } from "antd";
+import { ChevronRight, Download, Puzzle, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -32,8 +32,10 @@ import {
 import { pickLocale } from "../../utils/localizedText";
 import { showApiError } from "../../utils/showApiToast";
 import skillStyles from "../Agent/Skills/index.module.less";
+import { useSkillDisplayName } from "../Agent/Skills/skillDisplayNames";
 import { PackageIcon } from "./PackageIcon";
 import styles from "./index.module.less";
+import market from "./SkillPackageMarketPanel.module.less";
 
 interface SkillPackageMarketPanelProps {
   onCreated: (pkg: SkillPackageDetail) => void;
@@ -48,6 +50,10 @@ export function SkillPackageMarketPanel({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [importingSlug, setImportingSlug] = useState<string | null>(null);
+  const [detailSlug, setDetailSlug] = useState<string | null>(null);
+  // The expert detail endpoint can add skills that package imports don't include.
+  const selected = items.find((item) => item.slug === detailSlug);
+  const skillName = useSkillDisplayName();
   const tRef = useRef(t);
   tRef.current = t;
   const lang = i18n.language.startsWith("zh") ? "zh" : "en";
@@ -100,6 +106,7 @@ export function SkillPackageMarketPanel({
     setImportingSlug(expert.slug);
     try {
       const pkg = await skillPackagesApi.fromSkillHub({ slug: expert.slug });
+      setDetailSlug(null);
       await onCreated(pkg);
     } catch (error) {
       showApiError(error, t("skillPackages.importFailed"), t);
@@ -141,7 +148,7 @@ export function SkillPackageMarketPanel({
       {items.length === 0 ? (
         <Empty description={t("skillPackages.marketEmpty")} />
       ) : (
-        <OctopCardGrid className={enterprise ? cards.grid : undefined}>
+        <OctopCardGrid className={cx(market.grid, enterprise && cards.grid)}>
           {items.map((expert) => {
             const name = pickLocale(expert.label, lang) || expert.slug;
             const description = pickLocale(expert.description, lang);
@@ -150,6 +157,8 @@ export function SkillPackageMarketPanel({
             return (
               <OctopCard
                 key={expert.slug}
+                role="group"
+                aria-label={name}
                 className={
                   enterprise ? cx(cards.card, cards.folder) : undefined
                 }
@@ -202,15 +211,44 @@ export function SkillPackageMarketPanel({
                   </OctopCardHeader>
                 )}
                 <OctopCardDesc
-                  className={enterprise ? cards.managedDesc : undefined}
-                  title={description || undefined}
+                  className={cx(
+                    market.summary,
+                    enterprise && cards.managedDesc,
+                  )}
                 >
-                  {description || t("skillPackages.noDescription")}
+                  <Typography.Paragraph
+                    className={market.preview}
+                    ellipsis={{
+                      rows: 3,
+                      expandable: "collapsible",
+                      symbol: (expanded) =>
+                        t(
+                          expanded
+                            ? "skillPackages.collapseIntro"
+                            : "skillPackages.expandIntro",
+                        ),
+                    }}
+                  >
+                    {description || t("skillPackages.noDescription")}
+                  </Typography.Paragraph>
                 </OctopCardDesc>
                 <OctopCardFooter
-                  className={enterprise ? cards.managedFooter : undefined}
+                  className={cx(
+                    market.footer,
+                    enterprise && cards.managedFooter,
+                  )}
                 >
-                  <OctopCardFooterStart />
+                  <OctopCardFooterStart className={market.detailStart}>
+                    <button
+                      type="button"
+                      className={market.detailLink}
+                      aria-haspopup="dialog"
+                      onClick={() => setDetailSlug(expert.slug)}
+                    >
+                      {t("common.viewDetail")}
+                      <ChevronRight size={14} aria-hidden />
+                    </button>
+                  </OctopCardFooterStart>
                   <OctopCardFooterRight>
                     <OctopCardOutlineBtn
                       className={enterprise ? cards.action : undefined}
@@ -229,6 +267,77 @@ export function SkillPackageMarketPanel({
           })}
         </OctopCardGrid>
       )}
+      <Modal
+        open={Boolean(selected)}
+        onCancel={() => setDetailSlug(null)}
+        centered
+        destroyOnHidden
+        width={560}
+        rootClassName={market.detailRoot}
+        classNames={{ content: market.dialog, body: market.detailBody }}
+        title={
+          selected && (
+            <div className={market.identity}>
+              <span className={market.portrait}>
+                <PackageIcon
+                  iconUrl={selected.icon_url ?? undefined}
+                  iconName={selected.icon_name ?? undefined}
+                  size={selected.icon_url ? 48 : 26}
+                  imageClassName={
+                    selected.icon_url ? styles.cardIconImage : undefined
+                  }
+                />
+              </span>
+              <div className={market.heading}>
+                {pickLocale(selected.label, lang) || selected.slug}
+                <OctopCardId value={selected.slug} />
+              </div>
+            </div>
+          )
+        }
+        footer={
+          selected && (
+            <Button
+              type="primary"
+              icon={<Download size={15} />}
+              loading={importingSlug === selected.slug}
+              disabled={Boolean(importingSlug)}
+              onClick={() => void importSkillset(selected)}
+            >
+              {t("skillPackages.addAsPackage")}
+            </Button>
+          )
+        }
+      >
+        {selected && (
+          <>
+            <p className={market.intro}>
+              {pickLocale(selected.description, lang) ||
+                t("skillPackages.noDescription")}
+            </p>
+            <h3 className={market.included}>
+              {t("experts.marketIncludedSkills")}
+              <span>
+                {selected.skill_count ?? selected.skill_slugs?.length ?? 0}
+              </span>
+            </h3>
+            {selected.skill_slugs?.length ? (
+              <ul className={market.skills}>
+                {selected.skill_slugs.map((slug) => (
+                  <li key={slug}>
+                    <Puzzle size={15} aria-hidden />
+                    {skillName({ slug, label: selected.skill_labels?.[slug] })}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={market.intro}>
+                {t("skillPackages.noSkillPreview")}
+              </p>
+            )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

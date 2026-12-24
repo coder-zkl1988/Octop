@@ -483,6 +483,7 @@
     "backToList": "返回列表",
     "noDescription": "暂无描述",
     "skillCount": "{{count}} 个技能",
+    "skillCount_one": "{{count}} 个技能",
     "skills": "技能",
     "createSkill": "添加技能",
     "editSkill": "编辑技能",
@@ -537,7 +538,11 @@
     "myTab": "我的技能包",
     "marketTab": "技能包市场",
     "marketEmpty": "市场暂无技能包",
-    "marketTotal": "共 {{count}} 个技能包"
+    "expandIntro": "展开",
+    "collapseIntro": "收起",
+    "noSkillPreview": "市场暂未提供技能清单。",
+    "marketTotal": "共 {{count}} 个技能包",
+    "marketTotal_one": "共 {{count}} 个技能包"
   },
   "knowledgeBases": {
     "title": "知识图谱",

@@ -7,7 +7,13 @@ import {
   it,
   vi,
 } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("../../api/modules/expertMarket", () => ({
@@ -22,8 +28,12 @@ vi.mock("../../api/modules/skillPackages", () => ({
   },
 }));
 
+vi.mock("../../utils/showApiToast", () => ({ showApiError: vi.fn() }));
+
 import { expertMarketApi } from "../../api/modules/expertMarket";
 import { skillPackagesApi } from "../../api/modules/skillPackages";
+import { showApiError } from "../../utils/showApiToast";
+import { SkillPackageMarketPanel } from "./SkillPackageMarketPanel";
 import { SkillsetFromHubDrawer } from "./SkillsetFromHubDrawer";
 
 const createdPackage = {
@@ -93,5 +103,79 @@ describe("<SkillsetFromHubDrawer />", () => {
       });
       expect(onCreated).toHaveBeenCalledWith(createdPackage);
     });
+  });
+
+  it("previews the full introduction and the package's own skills without importing", async () => {
+    const user = userEvent.setup();
+    const description =
+      "从单元测试到跨语言端到端测试。".repeat(15) + "生成覆盖率报告。";
+    marketApi.list.mockResolvedValueOnce({
+      items: [
+        {
+          id: "test-kit",
+          slug: "test-kit",
+          label: { zh: "自动化测试专家" },
+          description: { zh: description },
+          skill_slugs: ["unit-test", "e2e-testing"],
+          skill_labels: { "unit-test": { zh: "单元测试" } },
+        },
+      ],
+      scenes: [],
+    });
+    render(<SkillPackageMarketPanel onCreated={vi.fn()} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "common.viewDetail" }),
+    );
+    const modal = await screen.findByRole("dialog", { name: /自动化测试专家/ });
+    const dialog = within(modal);
+    await waitFor(() => expect(dialog.getByText(description)).toBeVisible());
+    expect(
+      dialog.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual(["单元测试", "e2e-testing"]);
+    fireEvent.keyDown(modal, { key: "Escape", keyCode: 27 });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(marketApi.list).toHaveBeenCalledTimes(1);
+    expect(packagesApi.fromSkillHub).not.toHaveBeenCalled();
+  });
+
+  it("keeps details available for retry when import fails, then imports only the chosen package", async () => {
+    const user = userEvent.setup();
+    const onCreated = vi.fn();
+    const error = new Error("Import failed");
+    packagesApi.fromSkillHub
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(createdPackage);
+    render(<SkillPackageMarketPanel onCreated={onCreated} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "common.viewDetail" }),
+    );
+    const dialog = within(await screen.findByRole("dialog", { name: /写作/ }));
+    await waitFor(() =>
+      expect(dialog.getByText("skillPackages.noSkillPreview")).toBeVisible(),
+    );
+    const add = dialog.getByRole("button", {
+      name: "skillPackages.addAsPackage",
+    });
+    await user.click(add);
+    expect(showApiError).toHaveBeenCalledWith(
+      error,
+      "skillPackages.importFailed",
+      expect.any(Function),
+    );
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(add).toBeEnabled();
+    await user.click(add);
+    expect(packagesApi.fromSkillHub).toHaveBeenLastCalledWith({
+      slug: "writing",
+    });
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(onCreated).toHaveBeenCalledWith(createdPackage);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
   });
 });

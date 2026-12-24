@@ -483,6 +483,7 @@
     "backToList": "Back to list",
     "noDescription": "No description",
     "skillCount": "{{count}} skills",
+    "skillCount_one": "{{count}} skill",
     "skills": "Skills",
     "createSkill": "Add skill",
     "editSkill": "Edit skill",
@@ -537,7 +538,11 @@
     "myTab": "My skill packages",
     "marketTab": "Skill package market",
     "marketEmpty": "No skill packages in the market yet",
-    "marketTotal": "{{count}} skill package(s)"
+    "expandIntro": "More",
+    "collapseIntro": "Less",
+    "noSkillPreview": "The skill list is unavailable.",
+    "marketTotal": "{{count}} skill packages",
+    "marketTotal_one": "{{count}} skill package"
   },
   "knowledgeBases": {
     "title": "Knowledge Graph",

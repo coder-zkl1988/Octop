@@ -331,7 +331,11 @@ export function SkillCard({
             <Info size={12} />
             {t("common.viewDetail")}
           </OctopCardChip>
-          {skill.enabled ? <OctopCardEnabled /> : null}
+          {skill.enabled ? (
+            <OctopCardEnabled
+              className={enterprise ? cards.success : undefined}
+            />
+          ) : null}
         </OctopCardFooterStart>
 
         {(isCustomized && onDelete) || showEnableToggle ? (

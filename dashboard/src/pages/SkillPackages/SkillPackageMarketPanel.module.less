@@ -1,0 +1,181 @@
+.grid {
+  align-items: start;
+}
+
+/* Only the inner paragraph clamps text. The folder's padding stays outside it. */
+.summary.summary {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+
+.summary .preview {
+  margin: 0;
+  min-height: 3lh;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+
+  button {
+    color: var(--fn-text-primary);
+    font-weight: 600;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--brand-ink, var(--fn-color-brand));
+    }
+  }
+}
+
+.footer.footer {
+  flex-wrap: wrap;
+}
+
+.detailStart.detailStart {
+  overflow: visible;
+}
+
+.detailLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fn-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--brand-ink, var(--fn-color-brand));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    svg {
+      transition: transform 160ms ease;
+    }
+    &:hover svg {
+      transform: translateX(2px);
+    }
+  }
+}
+
+@container hub-card (max-width: 265px) {
+  .footer.footer {
+    gap: 4px;
+
+    button {
+      font-size: 12px;
+    }
+
+    button:not(.detailLink) {
+      padding-inline: 6px;
+    }
+  }
+}
+
+/* layout.css applies mobile dialog margins even to the mask, body and close icon. */
+@media (max-width: 767px) {
+  .detailRoot [class*="-modal-"] {
+    margin: 0 !important;
+    max-width: none !important;
+  }
+}
+
+.dialog.dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 40px);
+  padding: clamp(16px, 4vw, 24px);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 26px;
+}
+
+.portrait {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  background: var(--fn-bg-secondary);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.heading {
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.dialog .detailBody {
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+}
+
+.intro {
+  margin: 0;
+  color: var(--fn-text-secondary);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.included {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 20px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fn-text-primary);
+
+  span {
+    font-size: 12px;
+    line-height: 20px;
+    padding: 0 7px;
+    background: var(--fn-bg-secondary);
+    color: var(--fn-text-secondary);
+    border-radius: 7px;
+  }
+}
+
+.skills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+    padding: 9px 11px;
+    font-size: 13px;
+    line-height: 1.5;
+    border-radius: 9px;
+    background: var(--fn-bg-secondary);
+    color: var(--fn-text-primary);
+  }
+
+  svg {
+    flex: none;
+    color: var(--fn-text-secondary);
+  }
+}

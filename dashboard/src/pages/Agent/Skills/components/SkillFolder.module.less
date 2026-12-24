@@ -4,10 +4,6 @@
   --sprite-x: 100%;
   --sprite-y: 100%;
   --tab-height: 26px;
-  --tab-bg: color-mix(in srgb, var(--hue) 21%, var(--surface-1));
-  --tab-edge: color-mix(in srgb, var(--hue) 32%, var(--surface-1));
-  --folder-paper: color-mix(in srgb, var(--hue) 9%, var(--surface-1));
-  --folder-ink: color-mix(in srgb, var(--hue) 53%, #181715);
   position: relative;
   padding-top: var(--tab-height);
   isolation: isolate;
@@ -50,13 +46,6 @@
   }
 }
 
-:global(html[data-theme="dark"]) .cover,
-:global(html[data-theme="dark"]) .thumbnail {
-  --folder-ink: color-mix(in srgb, var(--hue) 45%, white);
-  --folder-paper: color-mix(in srgb, var(--hue) 14%, var(--surface-1));
-  --tab-edge: color-mix(in srgb, var(--hue) 38%, var(--surface-1));
-}
-
 .back {
   position: absolute;
   inset: 0 0 auto;
@@ -72,8 +61,8 @@
     position: absolute;
     inset: calc(var(--tab-height) - 9px) 0 0;
     z-index: -1;
-    background: color-mix(in srgb, var(--hue) 13%, var(--surface-1));
-    border: 1px solid var(--tab-edge);
+    background: var(--surface-2);
+    border: 1px solid var(--border-tabby);
     border-radius: 14px 15px 0 0;
   }
 }
@@ -83,15 +72,15 @@
   min-width: 35%;
   padding: 0 21px 0 var(--inset, 18px);
   box-sizing: border-box;
-  background: var(--tab-bg);
-  color: var(--folder-ink);
+  background: var(--surface-2);
+  color: var(--text-secondary);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--tab-height);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border: 1px solid var(--tab-edge);
+  border: 1px solid var(--border-tabby);
   border-bottom: 0;
   border-radius: 16px 16px 0 0;
   clip-path: polygon(
@@ -104,6 +93,17 @@
     100% 100%,
     0 100%
   );
+
+  &::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--hue) 70%, var(--text-tertiary));
+    vertical-align: 0.12em;
+  }
 }
 
 .front {
@@ -114,8 +114,8 @@
   padding-block: 4px;
   padding-inline: var(--inset, 14px) 8px;
   gap: 6px;
-  background: var(--folder-paper);
-  border: 1px solid color-mix(in srgb, var(--hue) 18%, var(--surface-1));
+  background: var(--hub-panel);
+  border: 1px solid var(--border-tabby);
   border-bottom: none;
   border-radius: 14px 14px 0 0;
 }
@@ -146,20 +146,20 @@
   }
   > svg {
     flex: none;
-    fill: var(--tabby-orange);
-    color: white;
+    color: var(--brand-ink);
   }
 }
 .requirement {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--warning);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
   svg {
     flex-shrink: 0;
+    color: var(--warning);
   }
 }
 .illustration {
@@ -174,9 +174,9 @@
     content: "";
     position: absolute;
     inset: 10% 0 10% -12%;
-    background: radial-gradient(var(--hue) 0.75px, transparent 1px) 0 0 / 8px
-      8px;
-    opacity: 0.33;
+    background: radial-gradient(var(--text-tertiary) 0.75px, transparent 1px) 0
+      0 / 8px 8px;
+    opacity: 0.18;
     mask-image: radial-gradient(ellipse, black 38%, transparent 76%);
   }
   img {
@@ -190,6 +190,7 @@
 .sprite {
   position: absolute;
   inset: 0;
+  filter: saturate(0.78);
   background: url("../../../../assets/skills/folder-tools.webp") var(--sprite-x)
     var(--sprite-y) / 300% 300% no-repeat;
 }
@@ -218,7 +219,7 @@
   width: 100%;
   height: 100%;
   padding: 0;
-  background: var(--folder-paper);
+  background: var(--surface-2);
   img {
     width: 100%;
     height: 100%;
