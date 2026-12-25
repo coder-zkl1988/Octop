@@ -26,7 +26,7 @@ import {
   type OauthProviderStatus,
 } from "../../api/modules/auth";
 import { apiErrorMessage, parseApiError } from "../../utils/apiError";
-import { publicUrl } from "../../utils/publicUrl";
+import { useBranding, wordmark } from "../../context/branding";
 import { refreshServerLabels } from "../../i18n";
 import { applyUserLocale, applyGuestLocale } from "../../utils/locale";
 import { useTheme } from "../../context/ThemeContext";
@@ -128,6 +128,7 @@ function mfaHintKey(methods: MfaMethod[], mode: MfaStepMode): string {
 export default function LoginPage() {
   const { t } = useTranslation();
   const { isDark } = useTheme();
+  const branding = useBranding();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<AuthStatus | null>(null);
@@ -646,12 +647,8 @@ export default function LoginPage() {
 
   const logo = (
     <img
-      src={
-        isDark
-          ? publicUrl("logo_horizontal_white.png")
-          : publicUrl("logo_horizontal_dark.png")
-      }
-      alt="Tabby"
+      src={wordmark(branding, isDark)}
+      alt={branding.page_title || "Tabby"}
       style={{
         height: 48,
         width: "auto",

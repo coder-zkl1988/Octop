@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { brandMark, useBranding } from "../../../context/branding";
 import { useWelcomeQuickCardsLayout } from "../hooks/useWelcomeQuickCardsLayout";
 import WelcomeQuickCards, { WelcomeQuickCardProbe } from "./WelcomeQuickCards";
 import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
@@ -136,6 +137,7 @@ export default function WelcomeScreen({
 }: WelcomeScreenProps) {
   const { t } = useTranslation();
   const enterpriseShell = isEnterpriseDesktopShell();
+  const customMark = brandMark(useBranding());
   const [mascotSrc, setMascotSrc] = useState(MASCOT_PEEK);
   const {
     welcomeRef,
@@ -336,7 +338,16 @@ export default function WelcomeScreen({
     <div className={styles.welcome} ref={welcomeRef}>
       <div className={styles.welcomeInner}>
         <div className={styles.welcomeHeading} ref={headingRef}>
-          {showMascot && (
+          {showMascot && customMark && (
+            <img
+              className={styles.welcomeMascot}
+              style={{ cursor: "default", marginBottom: 8 }}
+              src={customMark}
+              alt=""
+              draggable={false}
+            />
+          )}
+          {showMascot && !customMark && (
             <img
               className={styles.welcomeMascot}
               src={mascotSrc}

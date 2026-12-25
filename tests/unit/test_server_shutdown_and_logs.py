@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from octop.infra.server import _RedactQueryTokenFilter, _shutdown_step
+from octop.infra.server import _SensitiveLogRedactionFilter, _shutdown_step
 
 
 def _record(args: tuple[object, ...]) -> logging.LogRecord:
@@ -15,17 +15,17 @@ def test_access_log_masks_token_query_params() -> None:
     record = _record(
         ("GET", "/api/browser-stream/ws?token=eyJ.secret.sig&width=10&access_token=abc")
     )
-    assert _RedactQueryTokenFilter().filter(record)
+    assert _SensitiveLogRedactionFilter().filter(record)
     line = record.getMessage()
     assert "eyJ.secret.sig" not in line
     assert "abc" not in line
-    assert "token=***" in line
+    assert "token=[REDACTED]" in line
     assert "width=10" in line
 
 
 def test_access_log_leaves_other_lines_alone() -> None:
     record = _record(("GET", "/api/agents?page=2"))
-    _RedactQueryTokenFilter().filter(record)
+    _SensitiveLogRedactionFilter().filter(record)
     assert record.getMessage() == "GET /api/agents?page=2"
 
 

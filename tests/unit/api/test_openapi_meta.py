@@ -46,5 +46,14 @@ async def test_openapi_has_bearer_security_and_descriptions(tmp_octop_home: Path
         assert spec["components"]["schemas"]["PluginLicense"]["properties"]["read_features"][
             "description"
         ]
+        for path in ("/api/branding", "/api/branding/image", "/api/branding/manifest.webmanifest"):
+            assert not spec["paths"][path]["get"].get("security")
+        assert "BearerAuth" in spec["paths"]["/api/admin/app-config/branding"]["put"]["security"][0]
+        extraction = spec["paths"]["/api/agents/{agent_id}/memory/extract-config"]["put"]
+        ref = extraction["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+        properties = spec["components"]["schemas"][ref.rsplit("/", 1)[-1]]["properties"]
+        for key in ("memory_capture_enabled", "memory_recall_inject_enabled"):
+            assert {"type": "boolean"} in properties[key]["anyOf"]
+            assert properties[key]["description"]
     finally:
         await srv.stop()

@@ -109,7 +109,11 @@ export function ConnectorCatalogCard({
     (item) => connectionState(item) === "connected",
   );
   const count = connectedCount ?? connected.length;
-  const editable = instances.filter((item) => item.can_manage);
+  // CalDAV templates only add new accounts. Edit an existing one on its instance card.
+  const isTemplate = entry.kind === "caldav";
+  const editable = isTemplate
+    ? []
+    : instances.filter((item) => item.can_manage);
   const first =
     editable.find((item) => !item.shared && connected.includes(item)) ??
     editable.find((item) => connected.includes(item)) ??
@@ -128,8 +132,8 @@ export function ConnectorCatalogCard({
   return (
     <OctopCard
       className={cx(cards.card, disabled && styles.disabled)}
-      clickable={!disabled}
-      onClick={disabled ? undefined : manage}
+      clickable={!disabled && !isTemplate}
+      onClick={disabled || isTemplate ? undefined : manage}
       aria-disabled={disabled || undefined}
       aria-label={entry.name}
     >
@@ -197,7 +201,7 @@ export function ConnectorCatalogCard({
             ) : (
               <button type="button" className={cards.action} onClick={create}>
                 {t(
-                  instances.length
+                  isTemplate || instances.length
                     ? "connectors.card.add"
                     : "connectors.card.connect",
                 )}

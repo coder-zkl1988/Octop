@@ -157,7 +157,10 @@ describe("Tabby simple composer", () => {
     mobile.mockReturnValue(false);
     const { onModelChange, unmount } = renderComposer();
     fireEvent.click(screen.getByTestId("composer-model-chip"));
-    fireEvent.click(await screen.findByText("Demo / Test"));
+    expect(
+      await screen.findByRole("group", { name: "Demo" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Test"));
     expect(onModelChange).toHaveBeenCalledWith("Demo/mock-model");
     unmount();
     renderComposer(true);

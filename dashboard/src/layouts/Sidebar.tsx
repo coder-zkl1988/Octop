@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import AvatarDropdown from "../components/AvatarDropdown";
 import AppVersionBadge from "../components/AppVersionBadge";
+import CurrentVersionBadge from "../components/CurrentVersionBadge";
 import { Tooltip } from "antd";
 import {
   ArrowRightLeft,
@@ -23,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
+import { useDesktopChromeStyle } from "../hooks/useDesktopChrome";
 import { useAgent } from "../context/AgentContext";
 import { useLayoutMode } from "../context/LayoutModeContext";
 import { useEnterpriseSettingsModal } from "../enterprise/SettingsModalContext";
@@ -47,6 +49,7 @@ import { preferencesApi } from "../api/modules/preferences";
 import { pluginsApi, type PluginAppItem } from "../api/modules/plugins";
 import { PLUGINS_CHANGED_EVENT } from "../pages/Admin/Plugins/pluginsEvents";
 import { publicUrl } from "../utils/publicUrl";
+import { useBranding, wordmark, brandMark } from "../context/branding";
 import {
   COLLAPSED_WIDTH,
   ENTERPRISE_EXPANDED_WIDTH,
@@ -439,6 +442,7 @@ export default function Sidebar({
   const { activeAgentId } = useAgent();
   const { openSettings } = useEnterpriseSettingsModal();
   const enterpriseShell = isEnterpriseDesktopShell();
+  const branding = useBranding();
   const role = useUserRole();
   const user = useCurrentUser();
   const setUser = useSetCurrentUser();
@@ -525,10 +529,12 @@ export default function Sidebar({
   }, [user]);
 
   const isRailCollapsed = collapsed && !isMobile;
-  const wordmarkSrc = isDark
-    ? publicUrl("logo_horizontal_white.png")
-    : publicUrl("logo_horizontal_dark.png");
-  const markSrc = publicUrl("tabby-mark.svg");
+  const desktopChrome = useDesktopChromeStyle();
+  // macOS traffic lights sit above the brand; Windows already has its own
+  // caption row, so the logo starts at the top of the rail.
+  const reserveTrafficLightBand = desktopChrome === "mac";
+  const wordmarkSrc = wordmark(branding, isDark);
+  const markSrc = brandMark(branding) ?? publicUrl("tabby-mark.svg");
 
   const selectMinimalPane = useCallback(
     (pane: MinimalNavPane, opts?: { expand?: boolean }) => {
@@ -617,30 +623,44 @@ export default function Sidebar({
     setChatSidebarOpen,
   ]);
 
+  const centerDrawerLogo = isMobile && !branding.show_version;
   const brandInner = (
     <>
       <img
         src={isRailCollapsed ? markSrc : wordmarkSrc}
-        alt="Tabby"
+        alt={branding.page_title || "Tabby"}
         style={{
-          // The Tabby horizontal logo is ~2.6:1; the desktop size still leaves
-          // room for the update-available icon that can appear beside it.
           height: isRailCollapsed
             ? 32
             : isMobile
             ? 44
             : enterpriseShell
             ? "clamp(46px, 3.6vw, 56px)"
-            : 46,
+            : branding.show_version
+            ? 36
+            : 40,
           width: isRailCollapsed ? 32 : "auto",
-          maxWidth: isRailCollapsed ? 32 : isMobile ? 190 : 170,
+          maxWidth: isRailCollapsed
+            ? 32
+            : centerDrawerLogo
+            ? "calc(100% - 80px)"
+            : isMobile
+            ? 190
+            : branding.show_version
+            ? "min(170px, 65%)"
+            : 170,
           objectFit: "contain",
           display: "block",
           flexShrink: 0,
           borderRadius: isRailCollapsed ? 8 : undefined,
         }}
       />
-      {!isRailCollapsed && !isMobile && <AppVersionBadge isMobile={isMobile} />}
+      {!isRailCollapsed && !isMobile && branding.show_version && (
+        <div className={styles.brandMeta}>
+          <CurrentVersionBadge />
+        </div>
+      )}
+      {!isRailCollapsed && !isMobile && <AppVersionBadge />}
     </>
   );
 
@@ -976,7 +996,10 @@ export default function Sidebar({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "env(safe-area-inset-top, 0px) 12px 0 16px",
+            position: "relative",
+            padding: centerDrawerLogo
+              ? "env(safe-area-inset-top, 0px) 12px 0"
+              : "env(safe-area-inset-top, 0px) 12px 0 16px",
             boxSizing: "border-box",
             flexShrink: 0,
             gap: 8,
@@ -986,6 +1009,7 @@ export default function Sidebar({
             style={{
               display: "flex",
               alignItems: "center",
+              justifyContent: centerDrawerLogo ? "center" : undefined,
               gap: 6,
               minWidth: 0,
               flex: 1,
@@ -998,6 +1022,7 @@ export default function Sidebar({
             onClick={onToggle}
             aria-label={t("nav.collapseSidebar")}
             style={{
+              ...(centerDrawerLogo && { position: "absolute", right: 12 }),
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -1091,6 +1116,7 @@ export default function Sidebar({
                     ? t("layout.expandNav", "展开导航栏")
                     : t("layout.collapseNav", "收起导航栏")
                 }
+                aria-expanded={!isRailCollapsed}
                 onClick={() => (onNavFold ?? onToggle)()}
               >
                 <PanelLeft size={15} strokeWidth={1.8} />
@@ -1145,13 +1171,17 @@ export default function Sidebar({
       ) : (
         <>
           <div
-            className={styles.sidebarBrand}
             style={{
               display: "flex",
               alignItems: "center",
               gap: 6,
               minWidth: 0,
-              padding: isRailCollapsed ? "32px 0" : "40px 14px 6px 20px",
+              padding: isRailCollapsed
+                ? "10px 0"
+                : branding.show_version
+                ? "10px 14px 6px 20px"
+                : "8px 18px 8px 24px",
+              marginTop: reserveTrafficLightBand ? 36 : 0,
               justifyContent: isRailCollapsed ? "center" : "flex-start",
               flexShrink: 0,
             }}

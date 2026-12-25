@@ -52,6 +52,32 @@ afterEach(() => {
 });
 
 describe("enterprise connector cards", () => {
+  it.each([true, false])(
+    "adds CalDAV accounts only from the template (configured %s)",
+    (configured) => {
+      const configure = vi.fn();
+      const calendar = {
+        ...entry,
+        kind: "caldav",
+        name: "CalDAV",
+        icon: "caldav",
+      };
+      render(
+        <ConnectorCard
+          entry={calendar}
+          instances={configured ? [{ ...own, kind: "caldav" }] : []}
+          onConfigure={configure}
+        />,
+      );
+      fireEvent.click(screen.getByText("CalDAV"));
+      expect(configure).not.toHaveBeenCalled();
+      expect(screen.queryByText("connectors.card.manage")).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: "connectors.card.add" }),
+      );
+      expect(configure).toHaveBeenCalledExactlyOnceWith(calendar, null);
+    },
+  );
   it("opens the private instance, keeps shared connections out of the management menu and adds separately", async () => {
     const configure = vi.fn();
     const second = { ...own, instance_id: "i-03", display_name: "工作" };

@@ -29,6 +29,7 @@ import { AntdAppProvider } from "./components/AntdAppProvider";
 import { popupLayer } from "./utils/overlayLayers";
 import GlobalErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
+import { useBranding } from "./context/branding";
 import { AgentProvider } from "./context/AgentContext";
 import { LayoutModeProvider } from "./context/LayoutModeContext";
 import { VoiceOutputProvider } from "./context/VoiceOutputContext";
@@ -87,10 +88,10 @@ function ThemedApp() {
     };
   }, [isZh]);
 
-  // Set document title based on current language
+  const pageTitle = useBranding().page_title || t("app.pageTitle");
   useEffect(() => {
-    document.title = t("app.pageTitle");
-  }, [t]);
+    document.title = pageTitle;
+  }, [pageTitle]);
 
   useEffect(() => {
     if (enterpriseShell) {

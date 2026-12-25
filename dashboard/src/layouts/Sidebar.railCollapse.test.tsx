@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +14,9 @@ import { enterpriseApi } from "../enterprise/api/core";
 import { buildMockSnapshot } from "../enterprise/mock/core";
 import { LayoutModeProvider } from "../context/LayoutModeContext";
 import { LAYOUT_MODE_KEY } from "./layoutModeStorage";
+import { applyBranding, defaultBranding } from "../context/branding";
 import Sidebar from "./Sidebar";
+import styles from "./Sidebar.module.less";
 
 vi.mock("../components/AvatarDropdown", () => ({
   default: () => null,
@@ -52,12 +54,59 @@ function renderSidebar(opts: {
 }
 
 /**
- * The design's nav rail has no desktop fold button (Sidebar ignores
- * ``onNavFold``); only the mobile drawer close control and the mark remain.
+ * The standard rail folds from its edge, the enterprise rail from its toolbar.
  */
 describe("nav rail fold control", () => {
   beforeEach(() => {
     localStorage.removeItem(LAYOUT_MODE_KEY);
+  });
+
+  it("keeps the enterprise fold control in the toolbar when branding changes", async () => {
+    vi.stubEnv("VITE_ENTERPRISE_MODE", "1");
+    vi.stubGlobal("BASE_URL", "");
+    const onNavFold = vi.fn();
+    try {
+      const { container } = render(
+        <LayoutModeProvider>
+          <MemoryRouter initialEntries={["/chat"]}>
+            <Sidebar
+              selectedKey="chat"
+              collapsed={false}
+              onToggle={vi.fn()}
+              onNavFold={onNavFold}
+              isMobile={false}
+            />
+          </MemoryRouter>
+        </LayoutModeProvider>,
+      );
+      const fold = screen.getByRole("button", { name: "收起导航栏" });
+      expect(fold).toHaveAttribute("aria-expanded", "true");
+      expect(
+        container.querySelector(`.${styles.brandMeta}`),
+      ).toBeInTheDocument();
+      act(() =>
+        applyBranding({
+          ...defaultBranding,
+          light: true,
+          show_version: false,
+          page_title: "Acme",
+        }),
+      );
+      expect(
+        screen.getByRole("img", { name: "Acme" }).getAttribute("src"),
+      ).toContain("/branding/image");
+      expect(container.querySelector(`.${styles.brandMeta}`)).toBeNull();
+      await userEvent.setup().click(fold);
+      expect(onNavFold).toHaveBeenCalledTimes(1);
+      act(() => applyBranding(defaultBranding));
+      expect(
+        container.querySelector(`.${styles.brandMeta}`),
+      ).toBeInTheDocument();
+    } finally {
+      act(() => applyBranding(defaultBranding));
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("does not cover the mark when the rail is collapsed", () => {
