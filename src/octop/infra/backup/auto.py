@@ -254,6 +254,29 @@ async def _mirror_auto_backup(
     }
 
 
+def desktop_backup_config(server: OctopServer) -> OctopConfig:
+    """Overlay tenant defaults at runtime. Preserve the operator's local configuration."""
+    from dataclasses import replace
+
+    config = load_config(server.paths.config)
+    settings = getattr(getattr(server, "services", None), "settings_repo", None)
+    raw = settings.get("enterprise.backup") if settings is not None else None
+    if not isinstance(raw, str) or not raw:
+        return config
+    managed = json.loads(raw)
+    if not managed.get("enabled"):
+        return config
+    options = replace(
+        config.backup,
+        auto_enabled=True,
+        schedule=f"interval:{int(managed['interval_hours']) * 3600}",
+        retention_count=int(managed["keep"]),
+        include_config=False,
+        remote_enabled=False,
+    )
+    return replace(config, backup=options)
+
+
 async def run_auto_backup(server: OctopServer) -> BackupFileInfo | None:
     """Run one automatic backup cycle. Returns ``None`` when skipped (busy/disabled).
 
@@ -266,7 +289,7 @@ async def run_auto_backup(server: OctopServer) -> BackupFileInfo | None:
         return None
 
     async with hold_backup_lock("auto"):
-        config = load_config(server.paths.config)
+        config = desktop_backup_config(server)
         if server.services is None:
             logger.warning("auto backup skipped: server services not ready")
             return None
@@ -351,7 +374,7 @@ async def run_auto_backup(server: OctopServer) -> BackupFileInfo | None:
 def apply_auto_backup_schedule(cron_manager: CronManager, *, server: OctopServer) -> None:
     """Register or remove the auto-backup system job from current config."""
     cron_manager.unschedule_system_job(AUTO_BACKUP_JOB_ID)
-    config = load_config(server.paths.config)
+    config = desktop_backup_config(server)
     if not config.backup.auto_enabled:
         logger.info("auto backup disabled; system job not scheduled")
         return

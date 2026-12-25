@@ -120,7 +120,14 @@ async def list_ollama_models(
 
     models = merge_model_lists(api_models, disk_models)
     if models:
-        return [OllamaModelResponse(**m.model_dump()) for m in models]
+        from octop.infra.enterprise_access import access_for
+
+        access = access_for(server, _.id) if _ is not None else None
+        return [
+            OllamaModelResponse(**m.model_dump())
+            for m in models
+            if access is None or access.resource("model", "ollama/" + m.name)
+        ]
 
     if api_exc is not None:
         if isinstance(api_exc, OSError | ImportError) or _is_ollama_connection_error(api_exc):
@@ -218,10 +225,18 @@ async def _run_pull_in_background(
 )
 async def get_ollama_download_status(
     _: Any = Depends(require_permission("ollama_models")),
+    server: Any = Depends(get_server),
 ) -> list[OllamaDownloadTaskResponse]:
     """Return all Ollama-related download tasks."""
     tasks = await get_tasks(backend="ollama")
-    return [_task_to_response(t) for t in tasks]
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, _.id)
+    return [
+        _task_to_response(t)
+        for t in tasks
+        if access is None or access.listed("model.local.allowlist", t.repo_id)
+    ]
 
 
 @router.delete(
@@ -230,9 +245,21 @@ async def get_ollama_download_status(
 )
 async def cancel_ollama_download(
     task_id: str,
+    server: Any = Depends(get_server),
     _: Any = Depends(require_permission("ollama_models")),
 ) -> dict[str, Any]:
     """Cancel a pending or downloading Ollama model pull."""
+    from octop.api.routers.ollama_download_store import get_task
+    from octop.infra.enterprise_access import access_for, deny
+
+    if access := access_for(server, _.id):
+        task = await get_task(task_id)
+        if (
+            not task
+            or task.backend != "ollama"
+            or not access.listed("model.local.allowlist", task.repo_id)
+        ):
+            deny("model.local.allowlist")
     success = await cancel_task(task_id)
     if not success:
         raise HTTPException(

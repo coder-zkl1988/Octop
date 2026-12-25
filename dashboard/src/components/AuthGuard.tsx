@@ -124,9 +124,30 @@ export default function AuthGuard({ children }: AuthGuardProps) {
     const enterprisePermissions = enterprisePermissionKeys(enterpriseSnapshot);
     setUser((current) => {
       if (!current) return current;
-      return { ...current, permissions: enterprisePermissions };
+      const policy = enterpriseSnapshot.policy;
+      const managedBackend = policy.schema === 2 && "backendTypes" in policy;
+      const allowed = managedBackend
+        ? policy.backendTypes
+        : current.allowed_backend_types;
+      const selected = managedBackend
+        ? policy.defaultBackendType
+        : current.default_backend_type;
+      if (
+        selected === current.default_backend_type &&
+        JSON.stringify(allowed) ===
+          JSON.stringify(current.allowed_backend_types) &&
+        current.permissions?.length === enterprisePermissions.length &&
+        current.permissions.every((v, i) => v === enterprisePermissions[i])
+      )
+        return current;
+      return {
+        ...current,
+        permissions: enterprisePermissions,
+        allowed_backend_types: allowed,
+        default_backend_type: selected,
+      };
     });
-  }, [enterpriseMode, enterpriseSnapshot]);
+  }, [enterpriseMode, enterpriseSnapshot, authed]);
 
   if (offline) {
     return (

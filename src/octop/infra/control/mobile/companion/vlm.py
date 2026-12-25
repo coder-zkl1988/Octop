@@ -159,7 +159,16 @@ def resolve_selection(
         return chosen, None
     if not enterprise_gateway.phone_allowed(row, user_id):
         return VlmSettings(), None
-    vision = [c.model for c in _candidates(row, user_id) if c.vision]
+    from octop.infra.enterprise_access import load_access
+
+    access = load_access(settings, user_id)
+    if access and not access.has("model_phone"):
+        return VlmSettings(), None
+    vision = [
+        c.model
+        for c in _candidates(row, user_id)
+        if c.vision and (not access or access.resource("model", f"{row.name}/{c.model}"))
+    ]
     if chosen.model not in vision:
         if (
             not vision

@@ -26,6 +26,8 @@ POLICY_MAX_AGENTS = "max_agents"
 POLICY_MAX_CONCURRENT_TASKS = "max_concurrent_tasks"
 POLICY_TASK_TIMEOUT_MINUTES = "task_timeout_minutes"
 POLICY_ALLOWED_BACKEND_TYPES = "allowed_backend_types"
+# A managed, empty intersection is distinct from an unset local preference.
+NO_MANAGED_BACKEND = "__enterprise_no_backend__"
 POLICY_DEFAULT_BACKEND_TYPE = "default_backend_type"
 
 # Create-time backend when the user has no default, and when an omitted spec
@@ -367,6 +369,8 @@ def allowed_backend_types_of(raw: Any) -> list[str] | None:
     text = active_policy_value(raw)
     if text is None:
         return None
+    if text == NO_MANAGED_BACKEND:
+        return []
     selected = [
         _canonical_policy_type(token)
         for token in (part.strip().lower() for part in text.split(","))
@@ -447,8 +451,14 @@ def raise_if_backend_types_disallowed(
     as ``local_shell``.
     """
     allowed = allowed_backend_types_of(policy_repo.get(user_id, POLICY_ALLOWED_BACKEND_TYPES))
-    if not allowed:
+    if allowed is None:
         return
+    if not allowed:
+        raise OctopError(
+            ErrorCode.BACKEND_TYPE_NOT_ALLOWED,
+            "No workspace backend permitted by enterprise policy",
+            details={"types": []},
+        )
     allowed_set = set(allowed)
     if _is_missing_backend_spec(backend):
         used = {"local_shell"}

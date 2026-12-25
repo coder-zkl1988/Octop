@@ -143,6 +143,7 @@ class Gateway:
         self._cli_channel: CliChannel | None = None
         self._runtime_status: dict[str, ChannelRuntimeStatus] = {}
         self._held_channels: dict[str, _ChannelLease] = {}
+        self._enterprise_bots: dict[tuple[int, str], tuple[str, dict[str, Any]]] = {}
         self._claim_channels = True
         self._reconcile_task: asyncio.Task[None] | None = None
         self._welcome_tasks: set[asyncio.Task[None]] = set()
@@ -158,7 +159,9 @@ class Gateway:
         if self._processor is not None:
             self._processor.replace_thread_message_repo(repos.thread_message_repo)
             self._processor.replace_care_push_repo(repos.care_push_repo)
-            self._processor.hitl_coordinator.session_policies.replace_repo(repos.thread_repo)
+            self._processor.hitl_coordinator.session_policies.replace_repo(
+                repos.thread_repo, settings=repos.settings_repo
+            )
 
     @property
     def ws_hub(self) -> WebSocketHub:
@@ -975,11 +978,45 @@ class Gateway:
             lease_until=lease_until,
         )
 
+    def enterprise_channel_revision(self, user_id: int, channel_id: str) -> str | None:
+        item = self._enterprise_bots.get((user_id, channel_id))
+        return item[0] if item else None
+
+    async def configure_enterprise_channel(
+        self, user_id: int, channel_id: str, revision: str | None, config: dict[str, Any] | None
+    ) -> None:
+        row = self._repos.channel_repo.get(channel_id)
+        if row and row.user_id != user_id:
+            return
+        if channel_id in self._held_channels:
+            await self._unregister(channel_id)
+        self._enterprise_bots.pop((user_id, channel_id), None)
+        if config and revision is not None:
+            self._enterprise_bots[(user_id, channel_id)] = (revision, config)
+            if row and row.enabled:
+                await self._safe_register_channel(row)
+
+    def _enterprise_permits_channel(self, row: ChannelRow) -> bool:
+        from octop.infra.enterprise_access import load_access
+
+        access = load_access(
+            getattr(self._repos, "settings_repo", None), getattr(row, "user_id", None)
+        )
+        if access and not access.channel(row.kind, row.channel_id):
+            return False
+        if (
+            row.channel_id.startswith("im_")
+            and self._config_from_row(row).get("managed_by") == "enterprise"
+        ):
+            return access is not None and (row.user_id, row.channel_id) in self._enterprise_bots
+        return True
+
     async def reconcile_channels(self) -> None:
         """Claim free channels and drop ones whose lease or generation no longer matches."""
         if not self._claim_channels or self._channel_manager is None:
             return
         rows = self._repos.channel_repo.list_all(include_disabled=False)
+        rows = [r for r in rows if self._enterprise_permits_channel(r)]
         live = {row.channel_id: row for row in rows}
         for channel_id, held in list(self._held_channels.items()):
             row = live.get(channel_id)
@@ -1009,7 +1046,7 @@ class Gateway:
                 logger.exception("channel reconcile failed")
 
     async def _safe_register_channel(self, row: ChannelRow) -> None:
-        if not self._claim_channels:
+        if not self._claim_channels or not self._enterprise_permits_channel(row):
             return
         if row.channel_id in self._held_channels:
             return
@@ -1048,6 +1085,8 @@ class Gateway:
         if not self._channel_manager or not self._processor:
             return
         config = self._config_from_row(row)
+        if config.get("managed_by") == "enterprise" and row.channel_id.startswith("im_"):
+            config = dict(self._enterprise_bots[(row.user_id, row.channel_id)][1])
         if row.kind == "feishu":
             config = self._with_feishu_dedup_path(config)
         from octop.infra.agents.teams.service import is_team_agent  # noqa: PLC0415

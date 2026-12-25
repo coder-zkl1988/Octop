@@ -159,7 +159,11 @@ class KnowledgeService:
     ) -> list[KnowledgeBaseRow]:
         if is_admin:
             return cast(list[KnowledgeBaseRow], self._repo.list_all())
-        return cast(list[KnowledgeBaseRow], self._repo.list_visible(actor_user_id))
+        rows = cast(list[KnowledgeBaseRow], self._repo.list_visible(actor_user_id))
+        from octop.infra.enterprise_access import load_access
+
+        managed = load_access(getattr(self._services, "settings_repo", None), actor_user_id)
+        return [kb for kb in rows if managed is None or managed.resource("knowledge_base", kb.id)]
 
     def update_base(
         self,
@@ -414,9 +418,19 @@ class KnowledgeService:
             raise LookupError("knowledge document not found")
         return cast(KnowledgeDocumentRow, refreshed)
 
+    def _check_enterprise_scope(self, kb_id: str, user_id: int, is_admin: bool) -> None:
+        if is_admin:
+            return
+        from octop.infra.enterprise_access import load_access
+
+        managed = load_access(getattr(self._services, "settings_repo", None), user_id)
+        if managed and not managed.resource("knowledge_base", kb_id):
+            raise PermissionError("knowledge base is not available to this member")
+
     def get_readable_base(
         self, kb_id: str, *, actor_user_id: int, is_admin: bool = False
     ) -> KnowledgeBaseRow:
+        self._check_enterprise_scope(kb_id, actor_user_id, is_admin)
         base = self._require_base(kb_id)
         if is_admin or base.owner_user_id == actor_user_id:
             return base
@@ -437,6 +451,7 @@ class KnowledgeService:
     def get_writable_base(
         self, kb_id: str, *, actor_user_id: int, is_admin: bool = False
     ) -> KnowledgeBaseRow:
+        self._check_enterprise_scope(kb_id, actor_user_id, is_admin)
         base = self._require_base(kb_id)
         if is_admin or base.owner_user_id == actor_user_id:
             return base
@@ -445,6 +460,7 @@ class KnowledgeService:
     def require_owner(
         self, kb_id: str, *, actor_user_id: int, is_admin: bool = False
     ) -> KnowledgeBaseRow:
+        self._check_enterprise_scope(kb_id, actor_user_id, is_admin)
         base = self._require_base(kb_id)
         if is_admin or base.owner_user_id == actor_user_id:
             return base

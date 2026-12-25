@@ -1,6 +1,7 @@
 import { getApiUrl } from "../config";
 
 export interface Branding {
+  enterpriseLogo?: string;
   revision: string;
   show_version: boolean;
   page_title: string;

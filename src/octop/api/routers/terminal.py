@@ -522,7 +522,19 @@ async def terminal_ws(
     except OctopError as exc:
         await websocket.close(code=4001, reason=f"auth: {exc.code.value}")
         return
-    if not user_has_permission(user, "terminal"):
+    from octop.infra.enterprise_access import access_for
+
+    managed = access_for(server, user.id)
+    if not user_has_permission(user, "terminal") or (
+        managed
+        and (
+            not managed.tool_allowed("execute", {})
+            or (
+                isinstance(managed.caps.get("cap.shell"), dict)
+                and managed.caps["cap.shell"].get("deny_commands")
+            )
+        )
+    ):
         await websocket.close(code=4003, reason="permission required")
         return
     assert server.app_runtime is not None
@@ -552,6 +564,18 @@ async def terminal_ws(
         assert_agent_owner(agent_row, user)
     except OctopError:
         await websocket.close(code=4003, reason="agent not owned by user")
+        return
+    from octop.api.common.live_access import LiveAccess
+
+    guard = LiveAccess(
+        server,
+        user.id,
+        "terminal",
+        lambda: resolve_user_from_token(server, token),
+        agent_id=agent_id,
+    )
+    if not guard.allowed():
+        await websocket.close(code=4003, reason="permission revoked")
         return
     workspace_dir = str(resolve_agent_workspace_dir(server, agent_id))
 
@@ -694,7 +718,7 @@ async def terminal_ws(
             """Forward client input / resize frames to the PTY."""
             while True:
                 try:
-                    raw = await websocket.receive_text()
+                    raw = await guard.receive_text(websocket)
                 except WebSocketDisconnect:
                     return
                 try:
@@ -759,6 +783,8 @@ async def terminal_ws(
         # reaped immediately (original behaviour).
         if session is not None:
             session.subscribers.discard(queue)
+            if guard.revoked and not session.closed:
+                await _destroy_session(session, cancel_pump=True)
             if not session.closed and not session.subscribers:
                 if session.persistent:
                     _arm_detach_cleanup(session)

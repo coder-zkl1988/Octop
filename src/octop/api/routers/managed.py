@@ -177,6 +177,11 @@ async def create_managed_agent(
             runner=runner,
         ),
     }
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, user.id)
+    if access is not None and config["managed_permission_mode"] == "yolo":
+        access.require("acp_unattended")
     if session_mode:
         config["managed_session_mode"] = session_mode
     apply_enable_trajectory(config, body.enable_trajectory)

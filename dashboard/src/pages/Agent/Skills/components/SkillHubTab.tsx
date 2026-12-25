@@ -6,6 +6,7 @@ import { message } from "@/utils/antdMessage";
 import { CircleCheck, Download, Link, RefreshCw, Zap } from "lucide-react";
 import { isEnterpriseDesktopShell } from "../../../../utils/enterpriseShell";
 import { useTranslation } from "react-i18next";
+import { useEnterprise } from "@/enterprise/EnterpriseContext";
 import PillScroller from "../../../../components/PillScroller";
 import { request } from "../../../../api/request";
 import { apiErrorMessage } from "../../../../utils/apiError";
@@ -131,6 +132,12 @@ export default function SkillHubTab({
 }: SkillHubTabProps) {
   const { t } = useTranslation();
   const enterpriseShell = isEnterpriseDesktopShell();
+  const { snapshot } = useEnterprise();
+  const allowedSkills =
+    snapshot?.policy?.schema === 2 &&
+    snapshot.policy.skillInstall === "allowlist"
+      ? snapshot.policy.skillAllowlist
+      : null;
   const [hubSkills, setHubSkills] = useState<SkillHubSkill[]>([]);
   const [rankings, setRankings] = useState<Record<string, SkillHubSkill[]>>(
     () => loadRankingsCache() ?? {},
@@ -313,6 +320,7 @@ export default function SkillHubTab({
 
   const handleInstall = useCallback(
     async (skill: SkillHubSkill) => {
+      if (allowedSkills && !allowedSkills.includes(skill.slug)) return;
       if (onPick) {
         onPick(skill);
         setDrawerOpen(false);
@@ -364,17 +372,26 @@ export default function SkillHubTab({
         setInstalling(null);
       }
     },
-    [installTarget, installing, onInstalled, onPick, t],
+    [installTarget, installing, onInstalled, onPick, t, allowedSkills],
   );
 
   const displaySkills = useMemo(() => {
     const base = searchKeyword ? hubSkills : rankings[activeRanking] ?? [];
-    return base.slice().sort((a, b) => {
-      const ai = isInstalled(a.slug) ? 0 : 1;
-      const bi = isInstalled(b.slug) ? 0 : 1;
-      return ai - bi;
-    });
-  }, [searchKeyword, hubSkills, rankings, activeRanking, isInstalled]);
+    return base
+      .filter((s) => !allowedSkills || allowedSkills.includes(s.slug))
+      .sort((a, b) => {
+        const ai = isInstalled(a.slug) ? 0 : 1;
+        const bi = isInstalled(b.slug) ? 0 : 1;
+        return ai - bi;
+      });
+  }, [
+    searchKeyword,
+    hubSkills,
+    rankings,
+    activeRanking,
+    isInstalled,
+    allowedSkills,
+  ]);
 
   const handleCardClick = (skill: SkillHubSkill) => {
     setSelectedSkill(skill);

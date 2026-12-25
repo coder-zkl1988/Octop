@@ -20,7 +20,7 @@ from octop_gateway.models import ChannelSubject
 from pydantic import BaseModel, Field
 
 from octop.api.deps import extract_raw_token, get_server
-from octop.infra import enterprise_gateway
+from octop.infra import enterprise_client, enterprise_gateway
 from octop.infra.errors import ErrorCode, OctopError
 
 logger = logging.getLogger(__name__)
@@ -61,6 +61,21 @@ async def push_enterprise_channel(
     )
     await gateway.push_text(row.kind, body.channel_id, subject, body.text)
     return {"delivered": True}
+
+
+@router.post("/internal/enterprise/telemetry/v1/traces", include_in_schema=False)
+async def telemetry(request: Request, server: Any = Depends(get_server)) -> Response:
+    from octop.infra import enterprise_tracing
+
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > 4 * 1024 * 1024:
+            return Response(status_code=413)
+        data.extend(chunk)
+    raw = await enterprise_tracing.forward(
+        server, request.headers.get("x-cls-apikey", ""), bytes(data)
+    )
+    return Response(raw, media_type="application/x-protobuf")
 
 
 def _gateway_error(status: int, code: str, message: str) -> JSONResponse:
@@ -105,7 +120,7 @@ async def _forward_gateway(
 ) -> Response:
     """Forward to the enterprise gateway as the managed provider's owner."""
     user_id = await _authenticate_managed_owner(server, authorization)
-    if user_id is None:
+    if user_id is None or not enterprise_client.owns_desktop(server, user_id):
         return _gateway_error(401, "invalid_api_key", "invalid enterprise provider key")
     forwarded_headers = {
         name: value
@@ -173,6 +188,33 @@ async def enterprise_gateway_embeddings(
     server: Any = Depends(get_server),
 ) -> Response:
     return await _forward_gateway(request, "/v1/embeddings", "POST", authorization, server)
+
+
+@router.post(_GW_PREFIX + "/decisions", include_in_schema=False)
+async def enterprise_gateway_decisions(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    server: Any = Depends(get_server),
+) -> Response:
+    return await _forward_gateway(request, "/v1/decisions", "POST", authorization, server)
+
+
+@router.post(_GW_PREFIX + "/rerank", include_in_schema=False)
+async def enterprise_gateway_rerank(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    server: Any = Depends(get_server),
+) -> Response:
+    return await _forward_gateway(request, "/v1/rerank", "POST", authorization, server)
+
+
+@router.post(_GW_PREFIX + "/search", include_in_schema=False)
+async def enterprise_gateway_search(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    server: Any = Depends(get_server),
+) -> Response:
+    return await _forward_gateway(request, "/v1/search", "POST", authorization, server)
 
 
 @router.post(_GW_PREFIX + "/images/generations", include_in_schema=False)

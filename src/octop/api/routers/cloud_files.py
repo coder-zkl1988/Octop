@@ -15,6 +15,9 @@ router = APIRouter()
 
 
 class LocationBody(BaseModel):
+    migrate: bool = Field(
+        False, description="Verify the current workspace before switching to cloud"
+    )
     location: str = Field(
         ..., pattern="^(local|cloud)$", description="local: 本机文件夹; cloud: 企业云端"
     )
@@ -39,7 +42,7 @@ async def files_status(
     _require_enterprise(server)
     settings = server.services.settings_repo
     return {
-        "policy": cloud_files.load_status(settings),
+        "policy": cloud_files.load_status(settings, int(user.id)),
         "summary": cloud_files.summary(settings, int(user.id)),
         "experts": cloud_files.load_state(settings, int(user.id)),
     }
@@ -119,7 +122,11 @@ async def set_location(
     row = registry.get_row(agent_id)
     if row is None or row.user_id != user.id:
         raise OctopError(ErrorCode.AGENT_NOT_FOUND, f"agent {agent_id!r} not found")
-    policy = cloud_files.load_status(server.services.settings_repo)
+    if body.migrate:
+        if body.location != cloud_files.CLOUD:
+            raise OctopError(ErrorCode.FORBIDDEN, "migration requires cloud storage")
+        return await cloud_files.migrate_workspace(server, int(user.id), agent_id)
+    policy = cloud_files.load_status(server.services.settings_repo, int(user.id))
     if body.location == cloud_files.CLOUD and policy.get("cloud") != "on":
         raise OctopError(ErrorCode.FORBIDDEN, "the enterprise has not opened cloud storage")
     if (

@@ -96,6 +96,7 @@ class GroupAccess:
     """Read and write the group layer. Callers still apply ownership themselves."""
 
     def __init__(self, repos: Any) -> None:
+        self._desktop_settings = getattr(repos, "settings_repo", None)
         self._groups = repos.user_group_repo
         self._members = repos.user_group_member_repo
         self._grants = repos.resource_group_grant_repo
@@ -109,6 +110,11 @@ class GroupAccess:
         resource_key: str,
         is_owner: bool,
     ) -> bool:
+        from octop.infra.enterprise_access import load_access
+
+        managed = load_access(self._desktop_settings, user_id)
+        if managed is not None and not managed.resource(resource_type, resource_key):
+            return False
         if is_admin or is_owner:
             return True
         granted = self._grants.group_ids(resource_type, resource_key)
@@ -148,6 +154,11 @@ class GroupAccess:
         key_of: Callable[[T], str],
         is_owner: Callable[[T], bool],
     ) -> list[T]:
+        from octop.infra.enterprise_access import load_access
+
+        managed = load_access(self._desktop_settings, user_id)
+        if managed is not None:
+            rows = [row for row in rows if managed.resource(resource_type, key_of(row))]
         if is_admin:
             return list(rows)
         granted_by_key = self._grants.group_ids_by_resource(resource_type)
@@ -247,7 +258,12 @@ def expert_visible_to(
     user_id: int,
     is_admin: bool,
 ) -> bool:
-    """Owner and admin always pass. Others need ``is_shared`` plus the group layer."""
+    """Enterprise visibility also applies to local owners."""
+    from octop.infra.enterprise_access import load_access
+
+    managed = load_access(getattr(repos, "settings_repo", None), user_id)
+    if managed and not managed.resource(RESOURCE_EXPERT, str(getattr(row, "agent_id", ""))):
+        return False
     if is_admin:
         return True
     owner_id = getattr(row, "user_id", None)

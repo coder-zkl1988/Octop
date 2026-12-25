@@ -3,16 +3,25 @@ import {
   defaultCreateBackendChoice,
   resolveCreateBackendChoice,
   resolveRestrictedCompositeDefault,
+  restrictedBackendTypes,
+  isBackendPolicyTypeAllowed,
 } from "./agentBackendForm";
 
 describe("expert backend allow-list", () => {
   it("keeps local_shell when the user is unrestricted or it is allowed", () => {
     expect(defaultCreateBackendChoice(null)).toBe("local_shell");
     expect(defaultCreateBackendChoice(undefined)).toBe("local_shell");
-    expect(defaultCreateBackendChoice([])).toBe("local_shell");
     expect(defaultCreateBackendChoice(["cos", "local_shell"])).toBe(
       "local_shell",
     );
+  });
+
+  it("treats an empty enterprise intersection as no allowed backend", () => {
+    const types = restrictedBackendTypes([]);
+    expect(types?.size).toBe(0);
+    expect(isBackendPolicyTypeAllowed("local_shell", types)).toBe(false);
+    expect(isBackendPolicyTypeAllowed("docker", types)).toBe(false);
+    expect(restrictedBackendTypes(null)).toBeNull();
   });
 
   it("uses composite when local_shell is outside the allow-list", () => {

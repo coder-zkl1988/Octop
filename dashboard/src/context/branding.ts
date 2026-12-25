@@ -18,6 +18,16 @@ export const defaultBranding: Branding = {
 };
 
 let current = defaultBranding;
+let original = defaultBranding;
+let fleet:
+  | { title?: string; logo_url?: string; show_version?: boolean }
+  | undefined;
+/** Enterprise appearance is an overlay; sign out returns to the local brand. */
+export function applyEnterpriseBranding(next: typeof fleet) {
+  if (JSON.stringify(fleet) === JSON.stringify(next)) return;
+  fleet = next;
+  applyBranding(original);
+}
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -29,10 +39,13 @@ export function useBranding() {
 }
 
 export function brandMark(view = current) {
-  return view.mark ? brandImage(view, "mark") : undefined;
+  return (
+    view.enterpriseLogo || (view.mark ? brandImage(view, "mark") : undefined)
+  );
 }
 
 export function wordmark(view: Branding, dark: boolean) {
+  if (view.enterpriseLogo) return view.enterpriseLogo;
   const slot = dark ? "dark" : "light";
   if (view[slot]) return brandImage(view, slot);
   if (view.use_mark && view.mark) return brandImage(view, "mark");
@@ -42,7 +55,15 @@ export function wordmark(view: Branding, dark: boolean) {
 }
 
 export function applyBranding(view: Branding) {
-  current = { ...defaultBranding, ...view };
+  original = view;
+  const logo = fleet?.logo_url;
+  current = {
+    ...defaultBranding,
+    ...view,
+    page_title: fleet?.title || view.page_title,
+    show_version: fleet?.show_version ?? view.show_version,
+    enterpriseLogo: logo && /^https:\/\//i.test(logo) ? logo : undefined,
+  };
   const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   const apple = document.querySelector<HTMLLinkElement>(
     'link[rel="apple-touch-icon"]',

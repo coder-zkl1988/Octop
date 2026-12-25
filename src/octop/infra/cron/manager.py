@@ -507,7 +507,41 @@ class CronManager:
     ) -> None:
         row = self._repos.cron_repo.get(cron_id)
         user_id = int(row.user_id) if row is not None else 0
+        from octop.infra.enterprise_access import load_access
+
+        access = (
+            load_access(getattr(self._repos, "settings_repo", None), user_id) if user_id else None
+        )
+        if access and (
+            not access.has("tasks")
+            or (
+                getattr(row, "task_type", None) == "script"
+                and not access.tool_allowed("execute", {})
+            )
+            or (
+                getattr(row, "allow_all", False)
+                and (access.locks.get("lock.hitl") or {}).get("enabled")
+            )
+        ):
+            self._repos.cron_repo.set_run_status(
+                cron_id, ts=int(time.time()), status="skipped", error="enterprise_policy_denied"
+            )
+            if raise_on_error:
+                raise OctopError(
+                    ErrorCode.FORBIDDEN, "enterprise policy", details={"permission": "tasks"}
+                )
+            return
         max_running, timeout_minutes = self._task_limits(user_id) if user_id else (None, None)
+        if timeout_minutes == 0:
+            reason = self._limit_text(user_id, "zero_timeout")
+            self._repos.cron_repo.set_run_status(
+                cron_id, ts=int(time.time()), status="skipped", error=reason
+            )
+            if raise_on_error:
+                raise OctopError(
+                    ErrorCode.CRON_TASK_LIMIT, "task duration limit is zero", details={"limit": 0}
+                )
+            return
         if max_running is not None and self._running.get(user_id, 0) >= max_running:
             reason = self._limit_text(user_id, "concurrent", limit=max_running)
             self._repos.cron_repo.set_run_status(
@@ -540,7 +574,7 @@ class CronManager:
             await self._execute_claimed(
                 claimed,
                 raise_on_error=raise_on_error,
-                timeout_seconds=timeout_minutes * 60 if timeout_minutes else None,
+                timeout_seconds=timeout_minutes * 60 if timeout_minutes is not None else None,
                 timeout_error=(
                     self._limit_text(user_id, "timeout", minutes=timeout_minutes)
                     if timeout_minutes

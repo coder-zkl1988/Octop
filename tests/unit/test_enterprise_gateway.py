@@ -496,6 +496,7 @@ async def test_slow_logout_cannot_remove_the_next_login() -> None:
     server.enterprise_lan_presence = SimpleNamespace(withdraw_user=withdraw)
     response = await logout(user=SimpleNamespace(id=7, username="member"), server=server)
     assert response.status_code == 204
+    assert response.headers.get("X-Octop-Keep-Desktop-Policy") == "1"
     assert eg.enterprise_client.session_entry(server, 7)["cookies"] == "new"
     assert eg.managed_row(server.services.provider_repo) is not None
 
@@ -507,7 +508,9 @@ def test_logout_of_another_local_user_keeps_the_members_row() -> None:
     eg.upsert_provider(repo, CONFIG, 7, MODELS)
     server = _server(repo)
     server.services.audit_repo = SimpleNamespace(write=lambda **kw: None)
-    asyncio.run(logout(user=SimpleNamespace(id=8, username="other"), server=server))
+    eg.enterprise_client.set_foreground(server, 7)
+    response = asyncio.run(logout(user=SimpleNamespace(id=8, username="other"), server=server))
+    assert response.headers.get("X-Octop-Keep-Desktop-Policy") == "1"
     assert eg.managed_row(repo) is not None
 
 

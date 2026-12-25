@@ -349,6 +349,10 @@ async def list_agents(
         viewer_user_id=None if user.is_admin else user.id,
     )
     rows = list({row.agent_id: row for row in [*shared, *owned]}.values())
+    from octop.infra.enterprise_access import access_for
+
+    if managed := access_for(server, user.id):
+        rows = [r for r in rows if managed.resource("expert", r.agent_id)]
     shared_owner_username_by_id: dict[int, str] = {}
     for row in shared:
         if row.user_id is None or row.user_id in shared_owner_username_by_id:

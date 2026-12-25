@@ -586,5 +586,16 @@ async def attach_managed_turn(manager: Any, agent_id: str, request: dict[str, An
         acp_permission_mode(manager, request, agent_id),
         runner=runner if isinstance(runner, str) else "",
     )
+    from octop.infra.enterprise_access import load_access
+
+    access = load_access(
+        getattr(getattr(manager, "_repos", None), "settings_repo", None), _user_id(request)
+    )
+    if access:
+        access.require("managed_agents")
+        access.require("acp")
+        access.require_listed("acp.runners", str(runner))
+        if configurable["acp_permission_mode"] == "yolo":
+            access.require("acp_unattended")
     if note:
         configurable["acp_prompt_note"] = note

@@ -17,6 +17,7 @@ from octop.infra import enterprise_client, enterprise_gateway
 from octop.infra.auth.captcha import current_env, ensure_captcha, load_effective, public_config
 from octop.infra.auth.mfa import MfaService
 from octop.infra.auth.tokens import PURPOSE_ACCESS
+from octop.infra.enterprise_access import store_access
 from octop.infra.enterprise_client import persist_session
 from octop.infra.enterprise_device import reset_identity
 from octop.infra.enterprise_policy import enterprise_policy_permissions
@@ -44,7 +45,12 @@ def _user_json(user: Any, *, locale: str | None = None) -> dict[str, Any]:
 
 def me_payload(user: Any, server: Any) -> dict[str, Any]:
     """Profile JSON for ``/auth/me`` and OAuth bind/unbind responses."""
+    from octop.infra.enterprise_access import access_for
+
     payload = _user_json(user, locale=user.locale)
+    access = access_for(server, user.id)
+    if access is not None:
+        payload["permissions"] = enterprise_policy_permissions(access.policy)
     row = server.user_manager.get_row(user.id)
     if row is None:
         payload["sso_linked"] = False
@@ -90,6 +96,7 @@ class LoginBody(BaseModel):
 
 
 class EnterpriseLoginBody(BaseModel):
+    method: str = Field(default="password", pattern=r"^(password|ldap)$")
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=200)
     # The enterprise platform verifies this itself; the desktop only relays it.
@@ -196,6 +203,36 @@ def _enterprise_session_store(server: Any) -> dict[int, dict[str, str]]:
     return store
 
 
+async def _select_enterprise_session(
+    server: Any, user: Any, entry: dict[str, str], policy_payload: dict[str, Any]
+) -> None:
+    from octop.infra import enterprise_channels
+
+    user_id = int(user.id)
+
+    async with enterprise_client.desktop_lock(server):
+        previous = enterprise_client.foreground_id(server)
+        if previous is None:
+            repo = getattr(server.services, "provider_repo", None)
+            if repo is not None:
+                previous = enterprise_gateway.owner_user_id(enterprise_gateway.managed_row(repo))
+        if previous and previous != user_id:
+            # Remove the preceding user's credentials before the new account
+            # is allowed to own the shared model, voice and tracing clients.
+            await enterprise_gateway.remove_provider(server, previous)
+            await enterprise_channels.reconcile(server, previous, clear=True)
+            enterprise_client.release_desktop(server, previous)
+        enterprise_gateway.forget(server, user_id)
+        permissions = enterprise_policy_permissions(policy_payload)
+        store_access(getattr(server.services, "settings_repo", None), user_id, policy_payload)
+        user.permissions = permissions
+        server.services.user_repo.set_permissions(user_id, permissions)
+        _enterprise_session_store(server)[user_id] = entry
+        persist_session(server, user_id, entry)
+        reset_identity(server, user_id)
+        enterprise_client.set_foreground(server, user_id)
+
+
 def _enterprise_object(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
@@ -262,7 +299,6 @@ async def _enterprise_authenticated_response(
         headers=session_headers,
         unavailable_message="enterprise policy unavailable",
     )
-    enterprise_permissions = enterprise_policy_permissions(policy_payload)
     email = str(principal.get("email") or fallback_email).strip().lower()
     display_name = str(principal.get("name") or email.split("@", 1)[0])
     row = server.services.user_repo.get_by_email(email)
@@ -282,16 +318,18 @@ async def _enterprise_authenticated_response(
             user = server.user_manager.get_by_id(row.id)
         if user is None:
             raise OctopError(ErrorCode.AUTH_FAILED, "enterprise local user unavailable", status=500)
-    user.permissions = enterprise_permissions
-    server.services.user_repo.set_permissions(user.id, enterprise_permissions)
+    if getattr(user, "is_admin", False):
+        raise OctopError(ErrorCode.FORBIDDEN, "enterprise user cannot be a local administrator")
+    if row is None:
+        from octop.infra.enterprise_wipe import mark_owned
+
+        mark_owned(server, int(user.id), email)
     session_entry = {
         "cookies": session_cookies,
         "email": email,
         "principal_type": str(principal_type or principal.get("type") or "tenant_admin"),
     }
-    _enterprise_session_store(server)[int(user.id)] = session_entry
-    persist_session(server, int(user.id), session_entry)
-    reset_identity(server, int(user.id))
+    await _select_enterprise_session(server, user, session_entry, policy_payload)
     presence = getattr(server, "enterprise_lan_presence", None)
     if presence is not None:
         presence.notify()
@@ -361,7 +399,12 @@ async def enterprise_login(
             response = await client.post(
                 _enterprise_url(server) + "/auth/v1/login",
                 json=_with_captcha(
-                    {"email": body.email, "password": body.password}, body.captcha_token
+                    {
+                        "email": body.email,
+                        "password": body.password,
+                        **({"method": "ldap"} if body.method == "ldap" else {}),
+                    },
+                    body.captcha_token,
                 ),
                 headers={"X-Tabby-Client": "desktop"},
             )
@@ -570,7 +613,6 @@ async def enterprise_mfa(
         headers=session_headers,
         unavailable_message="enterprise policy unavailable",
     )
-    enterprise_permissions = enterprise_policy_permissions(policy_payload)
     email = str(principal.get("email") or pending["email"]).strip().lower()
     display_name = str(principal.get("name") or email.split("@", 1)[0])
     row = server.services.user_repo.get_by_email(email)
@@ -592,16 +634,18 @@ async def enterprise_mfa(
             raise OctopError(ErrorCode.AUTH_FAILED, "enterprise local user unavailable", status=500)
     # Keep the local permission object in sync so FastAPI dependencies enforce
     # the same enterprise policy that the dashboard uses for navigation.
-    user.permissions = enterprise_permissions
-    server.services.user_repo.set_permissions(user.id, enterprise_permissions)
+    if getattr(user, "is_admin", False):
+        raise OctopError(ErrorCode.FORBIDDEN, "enterprise user cannot be a local administrator")
+    if row is None:
+        from octop.infra.enterprise_wipe import mark_owned
+
+        mark_owned(server, int(user.id), email)
     session_entry = {
         "cookies": session_cookies,
         "email": email,
         "principal_type": str(principal.get("type") or "tenant_admin"),
     }
-    _enterprise_session_store(server)[int(user.id)] = session_entry
-    persist_session(server, int(user.id), session_entry)
-    reset_identity(server, int(user.id))
+    await _select_enterprise_session(server, user, session_entry, policy_payload)
     presence = getattr(server, "enterprise_lan_presence", None)
     if presence is not None:
         presence.notify()
@@ -763,13 +807,21 @@ async def logout(user: Any = Depends(current_user), server: Any = Depends(get_se
             logger.exception("withdrawing enterprise LAN presence on sign-out failed")
     # Withdrawal uses the previous session. A new login during withdrawal owns
     # its own session and provider, which the old response must leave intact.
-    if not enterprise_client.discard_session(server, user_id, entry, sent_cookie):
-        return Response(status_code=204)
-    try:
-        await enterprise_gateway.remove_provider(server, user_id)
-    except Exception:
-        logger.exception("removing enterprise cloud models on sign-out failed")
-    return Response(status_code=204)
+    async with enterprise_client.desktop_lock(server):
+        # The Electron shell follows the foreground session. An old tab may
+        # finish signing out after another member has already taken its place.
+        owner = enterprise_client.foreground_id(server)
+        keep = {"X-Octop-Keep-Desktop-Policy": "1"}
+        if not enterprise_client.discard_session(server, user_id, entry, sent_cookie):
+            return Response(status_code=204, headers=keep)
+        try:
+            from octop.infra import enterprise_channels
+
+            await enterprise_channels.reconcile(server, user_id, clear=True)
+            await enterprise_gateway.remove_provider(server, user_id)
+        except Exception:
+            logger.exception("removing enterprise cloud models on sign-out failed")
+    return Response(status_code=204, headers=keep if owner not in (None, user_id) else None)
 
 
 @router.get("/me", summary="Current user profile")

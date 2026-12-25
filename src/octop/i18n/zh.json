@@ -951,6 +951,7 @@
     },
     "limits": {
       "concurrent": "已跳过：同时运行的任务已达到企业上限 {limit} 个。",
+      "zero_timeout": "企业已将单次任务时长设为 0 分钟，已跳过。",
       "timeout": "运行超过企业设置的 {minutes} 分钟上限，已停止。"
     }
   },

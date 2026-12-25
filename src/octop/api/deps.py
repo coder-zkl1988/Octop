@@ -306,13 +306,18 @@ async def current_user(
     authorization: str | None = Header(None),
     access_token: str | None = Query(None),
 ) -> User:
+    from octop.api.common.desktop_access import authorize_desktop
+
     cached = getattr(request.state, "octop_user", None)
     if cached is not None:
+        await authorize_desktop(request, server, cached.id)
         return cast("User", cached)
     raw = extract_raw_token(authorization=authorization, access_token=access_token)
     if not raw:
         raise OctopError(ErrorCode.MISSING_CREDENTIALS, "missing credentials")
-    return resolve_user_from_token(server, raw, method=request.method, path=request.url.path)
+    user = resolve_user_from_token(server, raw, method=request.method, path=request.url.path)
+    await authorize_desktop(request, server, user.id)
+    return user
 
 
 def require_permission(key: str) -> Callable[..., Awaitable[User]]:

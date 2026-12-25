@@ -417,6 +417,12 @@ async def browser_stream_ws(
         await websocket.close(code=4003, reason="permission required")
         return
 
+    from octop.api.common.live_access import LiveAccess
+
+    guard = LiveAccess(server, user.id, "browser", lambda: resolve_user_from_token(server, token))
+    if not guard.allowed():
+        await websocket.close(code=4003, reason="permission revoked")
+        return
     await websocket.accept()
 
     async def send_json(payload: dict[str, Any]) -> None:
@@ -426,7 +432,7 @@ async def browser_stream_ws(
         return websocket.application_state == WebSocketState.CONNECTED
 
     async def receive_text() -> str:
-        return await websocket.receive_text()
+        return await guard.receive_text(websocket)
 
     try:
         await run_browser_stream_session(

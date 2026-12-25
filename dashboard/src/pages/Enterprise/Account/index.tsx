@@ -132,14 +132,16 @@ function OverviewTab({ snapshot }: { snapshot: EnterpriseSnapshot }) {
               })}
             </dd>
           </div>
-          <div className={styles.metaItem}>
-            <dt className={styles.metaLabel}>
-              {t("enterprise.account.appVersion")}
-            </dt>
-            <dd className={styles.metaValue}>
-              {app.version} · {t(`enterprise.core.channel.${app.channel}`)}
-            </dd>
-          </div>
+          {policy.fleet?.show_version !== false && (
+            <div className={styles.metaItem}>
+              <dt className={styles.metaLabel}>
+                {t("enterprise.account.appVersion")}
+              </dt>
+              <dd className={styles.metaValue}>
+                {app.version} · {t(`enterprise.core.channel.${app.channel}`)}
+              </dd>
+            </div>
+          )}
         </dl>
       </section>
 
@@ -338,6 +340,7 @@ function PolicyTab({ snapshot }: { snapshot: EnterpriseSnapshot }) {
   );
   const approvalKey = {
     every: "localSettings.approval.every",
+    high_risk: "localSettings.approval.highRisk",
     first: "localSettings.approval.first",
     auto: "localSettings.approval.auto",
   }[policy.approvalMode];

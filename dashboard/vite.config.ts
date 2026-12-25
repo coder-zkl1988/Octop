@@ -6,6 +6,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
 
 import { monacoSameOrigin } from "./vite/monaco.ts";
+import { enterprisePolicyProxy } from "./vite/enterprise-policy.ts";
 import { precompressAssets } from "./vite/precompress.ts";
 import { suppressViteDisconnectReload } from "./vite/suppress-disconnect-reload.ts";
 
@@ -327,6 +328,7 @@ export default defineConfig(({ mode }) => {
       },
       proxy: {
         "/api": {
+          configure: enterprisePolicyProxy,
           target: `http://127.0.0.1:${apiPort}`,
           changeOrigin: true,
           // Preserve the browser-facing origin so OAuth callbacks do not point

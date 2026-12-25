@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: make install
 
+      - name: Review desktop and official management surface
+        run: python scripts/check_enterprise_parity.py
+
       - name: Lint
         run: make lint
 
@@ -194,6 +197,9 @@ jobs:
 
       - name: Install dependencies
         run: make install
+
+      - name: Review desktop and official management surface
+        run: python scripts/check_enterprise_parity.py
 
       - name: Lint
         run: make lint

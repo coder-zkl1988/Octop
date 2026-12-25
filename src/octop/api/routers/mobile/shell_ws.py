@@ -18,6 +18,7 @@ from starlette.websockets import WebSocketState
 
 from octop.api.deps import resolve_user_from_token
 from octop.infra.control.mobile.adb import find_adb, list_devices
+from octop.infra.enterprise_access import member_allows
 from octop.infra.users.identity import User
 from octop.infra.users.permissions import user_has_permission
 from octop.infra.utils import posix_compat
@@ -75,11 +76,19 @@ async def adb_shell_ws(
         await _send_json(websocket, {"type": "error", "message": f"auth failed: {exc}"})
         await websocket.close(code=4001, reason=f"auth failed: {exc}")
         return
-    if not user_has_permission(user, "mobile"):
+    if not user_has_permission(user, "mobile") or not member_allows(server, user.id, "mobile_adb"):
         await _send_json(websocket, {"type": "error", "message": "permission required"})
         await websocket.close(code=4003, reason="permission required")
         return
 
+    from octop.api.common.live_access import LiveAccess
+
+    guard = LiveAccess(
+        server, user.id, "mobile_adb", lambda: resolve_user_from_token(server, token.strip())
+    )
+    if not guard.allowed():
+        await websocket.close(code=4003, reason="permission revoked")
+        return
     device = (serial or "").strip()
     connected = await asyncio.to_thread(list_devices)
     if not device or device not in connected:
@@ -131,7 +140,7 @@ async def adb_shell_ws(
 
     try:
         while True:
-            raw = await websocket.receive_text()
+            raw = await guard.receive_text(websocket)
             try:
                 msg = json.loads(raw)
             except json.JSONDecodeError:

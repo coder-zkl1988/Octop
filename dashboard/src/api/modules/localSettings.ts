@@ -2,7 +2,7 @@ import { request } from "../request";
 
 export interface LocalWorkspaceFolder {
   path: string;
-  experts: { id: string; name: string }[];
+  experts: { id: string; name: string; cloud?: boolean }[];
   size_bytes: number;
   /** Measuring stopped early: ``size_bytes`` is a lower bound. */
   truncated: boolean;

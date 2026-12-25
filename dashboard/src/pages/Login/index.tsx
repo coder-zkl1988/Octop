@@ -139,6 +139,7 @@ export default function LoginPage() {
   const registration = enterpriseMode && searchParams.get("register") === "1";
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [directory, setDirectory] = useState(false);
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [providers, setProviders] = useState<OauthProviderStatus[]>([]);
@@ -494,6 +495,7 @@ export default function LoginPage() {
           username.trim(),
           password,
           captchaToken,
+          directory,
         );
         if (res.status === "mfa_required" && res.mfa_ticket) {
           setEnterpriseMfaTicket(res.mfa_ticket);
@@ -885,6 +887,26 @@ export default function LoginPage() {
           style={{ borderRadius: 10 }}
         />
 
+        {enterpriseMode && (
+          <label
+            style={{
+              display: "flex",
+              gap: 8,
+              alignItems: "center",
+              fontSize: 13,
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={directory}
+              onChange={(e) => {
+                setDirectory(e.target.checked);
+                setPassword("");
+              }}
+            />
+            {t("login.enterpriseLdap", "使用企业 LDAP 目录密码")}
+          </label>
+        )}
         {ldap?.enabled && (
           <p
             style={{

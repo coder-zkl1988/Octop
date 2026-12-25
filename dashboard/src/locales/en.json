@@ -8057,7 +8057,28 @@
     "expertsRequired": "This page needs an expert",
     "current": "Current expert:"
   },
+  "enterpriseBots": {
+    "noBackend": "No workspace type is allowed by both your role and organization. Contact your administrator.",
+    "noChannels": "No channels available for this expert",
+    "disable": "Disable",
+    "enable": "Enable",
+    "tenantProvided": "Managed by your organization",
+    "appliedByRole": "Your role grants access to these models. Your admin manages providers and credentials.",
+    "noAssignment": "No models assigned in this category.",
+    "saveFailed": "Voice settings could not be updated. Try again.",
+    "synthesis": "Text to speech",
+    "transcription": "Speech to text",
+    "useBrowser": "Switch to browser",
+    "useEnterprise": "Use enterprise model",
+    "decision": "Enterprise decision models",
+    "noDecision": "No decision model assigned. Contact your administrator.",
+    "heading": "Enterprise bots",
+    "bind": "Bind to current expert",
+    "bound": "Binding added. Check the channel status below.",
+    "error": "Could not bind. Check access and installed channel support."
+  },
   "login": {
+    "enterpriseLdap": "Use enterprise LDAP password",
     "title": "Sign in",
     "enterpriseTitle": "Sign in to Tabby Enterprise",
     "workEmail": "Work email",
@@ -10368,6 +10389,8 @@
       "enterprise": "Organization requires",
       "every": "Every time",
       "first": "First time",
+      "highRisk": "High-risk tools",
+      "upgradeRequired": "Your organization requires version {{version}} or later.",
       "auto": "Auto-approve",
       "forced": "cannot be relaxed here",
       "perChat": "Each chat can tighten or open tool approval from the composer, but never below the organization's rule."
@@ -10400,7 +10423,13 @@
       "hint": "You can also choose when creating an expert.",
       "local": "This computer",
       "cloud": "Enterprise cloud",
-      "forced": "Your enterprise keeps every expert's files in the enterprise cloud."
+      "forced": "New experts sync to the enterprise cloud. Confirm each existing local workspace above before uploading it.",
+      "migrate": "Sync to enterprise cloud",
+      "confirm": "Confirm upload",
+      "migrationHint": "Upload files and conversation attachments from the workspace below for {{name}}. This may include other files in the same directory. Sync will start after verification. Local copies will be kept.",
+      "migrated": "Cloud sync enabled for {{name}}",
+      "incomplete": "Some files could not be verified. This workspace is still local. Check file sizes, read access and available space, then try again.",
+      "unavailable": "Your enterprise requires sync, but cloud storage is unavailable or cannot accept uploads. Ask an administrator to check storage and free space."
     }
   },
   "enterpriseShell": {

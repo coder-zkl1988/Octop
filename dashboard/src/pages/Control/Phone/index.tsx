@@ -6,6 +6,7 @@ import { usePathTabs } from "../../../hooks/usePathTabs";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useServerCapabilities } from "../../../hooks/useServerCapabilities";
 import { isEnterpriseDesktopShell } from "../../../utils/enterpriseShell";
+import { useEnterprise } from "../../../enterprise/EnterpriseContext";
 import { userCan } from "../../../utils/permissions";
 import CompanionPhonesPanel from "../CompanionPhones";
 import RemoteAndroidPage from "../RemoteAndroid";
@@ -25,13 +26,15 @@ export default function PhonePage() {
   const { t } = useTranslation();
   const user = useCurrentUser();
   const { mobileEnabled, companionEnabled } = useServerCapabilities();
+  const { snapshot } = useEnterprise();
+  const adb = snapshot?.policy?.schema !== 2 || userCan(user, "mobile_adb");
 
   const isAllowed = useCallback(
     (tab: PhoneTab) => {
       if (!userCan(user, "mobile")) return false;
-      return tab === "app" ? companionEnabled : mobileEnabled;
+      return tab === "app" ? companionEnabled : mobileEnabled && adb;
     },
-    [user, mobileEnabled, companionEnabled],
+    [user, mobileEnabled, companionEnabled, adb],
   );
 
   const { activeTab, handleTabChange, isMounted } = usePathTabs({

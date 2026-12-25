@@ -45,6 +45,9 @@ interface Props {
   device: CompanionDevice;
   /** Stream a live thumbnail (only while the page is visible). */
   liveThumbnail: boolean;
+  canManage?: boolean;
+  canView?: boolean;
+  canStop?: boolean;
   onStop: (deviceId: string) => Promise<void>;
   onHistory: (device: CompanionDevice) => void;
   onViewScreen: (device: CompanionDevice, readOnly?: boolean) => void;
@@ -67,6 +70,9 @@ function LiveThumbnail({ id }: { id: string }) {
 function DeviceCard({
   device,
   liveThumbnail,
+  canManage = true,
+  canView = true,
+  canStop = true,
   onStop,
   onViewScreen,
   onHistory,
@@ -162,7 +168,7 @@ function DeviceCard({
       <div className={styles.thumbStage}>
         <button
           type="button"
-          disabled={!device.online}
+          disabled={!device.online || !canView}
           aria-label={t("companionPhone.mirror.previewDevice", {
             device: device.name || device.device_id,
           })}
@@ -219,6 +225,7 @@ function DeviceCard({
                   <button
                     type="button"
                     className={styles.iconButton}
+                    disabled={!canManage}
                     title={t("companionPhone.rename", "重命名")}
                     onClick={() => {
                       setDraft(device.name || device.model);
@@ -275,6 +282,7 @@ function DeviceCard({
                 <button
                   type="button"
                   className={cx(styles.iconButton, styles.unpairButton)}
+                  disabled={!canManage}
                   title={t("companionPhone.unpair", "解绑")}
                 >
                   <Unlink size={13} />
@@ -398,7 +406,7 @@ function DeviceCard({
               status !== "busy" && styles.stopBtnIdle,
             )}
             icon={<OctagonX size={13} />}
-            disabled={status !== "busy"}
+            disabled={!canStop || status !== "busy"}
             loading={stopping}
             onClick={() => void stop()}
           >
@@ -409,7 +417,7 @@ function DeviceCard({
             type={device.online ? "primary" : "default"}
             className={styles.viewBtn}
             icon={<MonitorSmartphone size={14} />}
-            disabled={!device.online}
+            disabled={!device.online || !canView}
             onClick={() => onViewScreen(device)}
           >
             {t("companionPhone.viewScreen", "查看屏幕")}
@@ -449,6 +457,9 @@ const cardFields = [
 export default memo(
   DeviceCard,
   (before, after) =>
+    before.canManage === after.canManage &&
+    before.canView === after.canView &&
+    before.canStop === after.canStop &&
     before.liveThumbnail === after.liveThumbnail &&
     before.onStop === after.onStop &&
     before.onRename === after.onRename &&

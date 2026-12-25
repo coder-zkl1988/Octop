@@ -748,6 +748,9 @@ async def get_catalog(
 ) -> list[dict[str, Any]]:
     """List supported connector kinds and whether OAuth is configured for each."""
     settings = server.services.settings_repo
+    from octop.infra.enterprise_access import access_for
+
+    managed = access_for(server, user.id)
     allow_desktop = user_has_permission(user, "desktop")
     return [
         catalog_entry_to_dict(
@@ -756,7 +759,8 @@ async def get_catalog(
             locale=resolve_request_locale(request),
         )
         for e in list_catalog()
-        if allow_desktop or e.kind != COMPUTER_USE_CONNECTOR_KIND
+        if (allow_desktop or e.kind != COMPUTER_USE_CONNECTOR_KIND)
+        and (not managed or managed.connector(e.kind))
     ]
 
 

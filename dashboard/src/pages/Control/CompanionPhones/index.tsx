@@ -11,6 +11,7 @@ import {
   type CompanionPairing,
   type CompanionSettings,
 } from "../../../api/modules/mobile";
+import { useEnterprise } from "../../../enterprise/EnterpriseContext";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import DeviceCard from "./DeviceCard";
 import MirrorPanel from "./MirrorPanel";
@@ -32,6 +33,13 @@ export default function CompanionPhonesPanel({
   const { t } = useTranslation();
   const user = useCurrentUser();
   const isAdmin = user?.role === "admin";
+  const { snapshot } = useEnterprise();
+  const permits = (key: string) =>
+    snapshot?.policy?.schema !== 2 ||
+    !!snapshot.policy.permissions?.includes(key);
+  const canPair = permits("mobile_pair");
+  const canView = permits("mobile_view");
+  const canControl = permits("mobile_control");
   const navigate = useNavigate();
   const [foreground, setForeground] = useState(() => !document.hidden);
   useEffect(() => {
@@ -149,7 +157,13 @@ export default function CompanionPhonesPanel({
     else if (current !== mirrorDevice) setMirrorDevice(current);
   }, [devices, mirrorDevice]);
 
+  useEffect(() => {
+    if (!canPair) setPairingState(null);
+    if (!canView) setMirrorDevice(null);
+  }, [canPair, canView]);
+
   const startPairing = () => {
+    if (!canPair) return;
     setLastPaired("");
     setPairingState("loading");
   };
@@ -260,6 +274,7 @@ export default function CompanionPhonesPanel({
             <Button
               type="primary"
               icon={<QrCode size={14} />}
+              disabled={!canPair}
               loading={pairingBusy}
               onClick={startPairing}
             >
@@ -316,6 +331,7 @@ export default function CompanionPhonesPanel({
             <Button
               type="primary"
               icon={<QrCode size={14} />}
+              disabled={!canPair}
               loading={pairingBusy}
               onClick={startPairing}
             >
@@ -328,8 +344,13 @@ export default function CompanionPhonesPanel({
               <DeviceCard
                 key={device.device_id}
                 device={device}
+                canManage={canPair}
+                canView={canView}
+                canStop={permits("mobile_tasks")}
                 liveThumbnail={
-                  active && mirrorDevice?.device_id !== device.device_id
+                  canView &&
+                  active &&
+                  mirrorDevice?.device_id !== device.device_id
                 }
                 onStop={stopTask}
                 onViewScreen={viewScreen}
@@ -349,12 +370,13 @@ export default function CompanionPhonesPanel({
           onClose={() => setHistory(null)}
         />
       )}
-      {active && mirrorDevice && (
+      {active && canView && mirrorDevice && (
         <div className={styles.mirrorColumn}>
           <MirrorPanel
             key={mirrorDevice.pairing_id}
             device={mirrorDevice}
-            previewOnly={previewOnly}
+            previewOnly={previewOnly || !canControl}
+            lockedPreview={!canControl}
             onPreviewChange={setPreviewOnly}
             onClose={() => setMirrorDevice(null)}
           />

@@ -82,6 +82,11 @@ function applySimulation(
 }
 
 export const enterpriseApi = {
+  bindChannel: (id: string, agentId: string) =>
+    request<{ agent_id: string }>(
+      `/enterprise/channels/${encodeURIComponent(id)}/bind`,
+      { method: "POST", body: JSON.stringify({ agent_id: agentId }) },
+    ),
   /**
    * Everything the shell needs: tenant, member, quota, policy, sync, models.
    * → `GET /desktop/v1/me` + `GET /desktop/v1/policy`; sync state is local.

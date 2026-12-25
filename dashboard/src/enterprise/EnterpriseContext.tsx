@@ -9,6 +9,8 @@ import {
 } from "react";
 import { useLocation } from "react-router-dom";
 import { getAuthToken } from "../api/request";
+import { ApiResponseError } from "../api/responseError";
+import { applyEnterpriseBranding } from "../context/branding";
 import { enterpriseApi } from "./api/core";
 import {
   DEFAULT_SIMULATION,
@@ -23,6 +25,9 @@ import type { CloudBlockReason, EnterpriseSnapshot, SyncState } from "./types";
 export function enterprisePermissionKeys(
   snapshot: EnterpriseSnapshot,
 ): string[] {
+  // Only compatibility fixtures and pre-v2 local sidecars lack the resolved list.
+  if (Array.isArray(snapshot.policy.permissions))
+    return [...snapshot.policy.permissions];
   const permissions = new Set<string>();
   const modules = snapshot.policy.modules ?? {};
   const modelPurposes = snapshot.policy.modelPurposes ?? {};
@@ -139,12 +144,14 @@ export function EnterpriseProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<EnterpriseSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [simulation, setSim] = useState<EnterpriseSimulation>(getSimulation);
+  const [accessRevoked, setAccessRevoked] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const next = await enterpriseApi.getSnapshot();
       setSnapshot(next);
+      setAccessRevoked(false);
       const currentDevice = next.devices.find((device) => device.current);
       if (
         currentDevice?.status === "revoked" ||
@@ -154,7 +161,14 @@ export function EnterpriseProvider({ children }: { children: ReactNode }) {
       ) {
         setSimulation({ revoked: true });
       }
-    } catch {
+    } catch (error) {
+      if (
+        error instanceof ApiResponseError &&
+        error.status === 403 &&
+        error.apiError?.details?.reason === "enterprise_inactive"
+      ) {
+        setAccessRevoked(true);
+      }
       // The login page is mounted before an enterprise token exists.
       // An unauthenticated snapshot is expected and must not become an
       // unhandled promise rejection.
@@ -165,6 +179,11 @@ export function EnterpriseProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => subscribeSimulation(setSim), []);
+  useEffect(
+    () => applyEnterpriseBranding(snapshot?.policy?.fleet),
+    [snapshot?.policy?.fleet],
+  );
+  useEffect(() => () => applyEnterpriseBranding(undefined), []);
 
   useEffect(() => {
     const onAuthenticated = () => {
@@ -212,6 +231,7 @@ export function EnterpriseProvider({ children }: { children: ReactNode }) {
             String(payload.status),
           )
         ) {
+          void refresh();
           setSimulation({ revoked: true });
         }
       } catch {
@@ -224,6 +244,7 @@ export function EnterpriseProvider({ children }: { children: ReactNode }) {
       if (!nextUrl) return;
       source = new EventSource(nextUrl);
       source.addEventListener("policy.changed", onPolicyChanged);
+      source.addEventListener("revoked", onPolicyChanged);
       source.addEventListener("device.logout", onDeviceChanged);
       source.addEventListener("device.revoke", onDeviceChanged);
       source.addEventListener("device.revoked", onDeviceChanged);
@@ -245,6 +266,7 @@ export function EnterpriseProvider({ children }: { children: ReactNode }) {
       stopped = true;
       if (retryTimer !== null) window.clearTimeout(retryTimer);
       source?.removeEventListener("policy.changed", onPolicyChanged);
+      source?.removeEventListener("revoked", onPolicyChanged);
       source?.removeEventListener("device.logout", onDeviceChanged);
       source?.removeEventListener("device.revoke", onDeviceChanged);
       source?.removeEventListener("device.revoked", onDeviceChanged);
@@ -278,11 +300,11 @@ export function EnterpriseProvider({ children }: { children: ReactNode }) {
       isOffline: syncState === "offline",
       cloudBlock: cloudBlockFor(snapshot, syncState),
       sessionLocked: simulation.sessionLock,
-      revoked: simulation.revoked,
+      revoked: accessRevoked || simulation.revoked,
       simulation,
       setSimulation,
     };
-  }, [snapshot, loading, refresh, simulation]);
+  }, [snapshot, loading, refresh, simulation, accessRevoked]);
 
   return (
     <EnterpriseContext.Provider value={value}>

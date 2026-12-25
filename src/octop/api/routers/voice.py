@@ -48,6 +48,21 @@ def _voice_manager(server: Any) -> VoiceManager:
     )
 
 
+def _check_voice(server: Any, user: Any, provider: str | None = None) -> None:
+    from octop.infra.enterprise_access import access_for, deny
+    from octop.infra.enterprise_gateway import managed_voice_row, owner_user_id
+
+    managed = access_for(server, user.id)
+    if managed is None:
+        return
+    managed.require("voice")
+    if provider == "enterprise":
+        if owner_user_id(managed_voice_row(server.services.voice_provider_repo)) != user.id:
+            deny("voice")
+    elif provider and provider != "browser":
+        managed.require("personal_providers")
+
+
 def _active_payload(mgr: VoiceManager) -> dict[str, Any]:
     """Active provider names plus whether STT can stream.
 
@@ -143,7 +158,14 @@ async def list_voice_providers(
     server: Any = Depends(get_server),
 ) -> list[dict[str, Any]]:
     """Return voice providers. Credentials stay on the admin route."""
-    return [_public_voice_row(r) for r in server.services.voice_provider_repo.list_all()]
+    rows = []
+    for row in server.services.voice_provider_repo.list_all():
+        try:
+            _check_voice(server, _, row.name)
+        except OctopError:
+            continue
+        rows.append(_public_voice_row(row))
+    return rows
 
 
 @router.get("/active")
@@ -161,6 +183,8 @@ async def set_active_voice(
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
     mgr = _voice_manager(server)
+    _check_voice(server, _, body.stt)
+    _check_voice(server, _, body.tts)
     mgr.set_active(stt=body.stt, tts=body.tts)
     return _active_payload(mgr)
 
@@ -173,6 +197,7 @@ async def transcribe_audio(
     _: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
+    _check_voice(server, _, provider or _voice_manager(server).get_active()["stt"])
     data = await audio.read()
     if not data:
         raise OctopError(ErrorCode.SLASH_BAD_ARGS, "audio file is empty")
@@ -193,6 +218,8 @@ async def synthesize_speech(
     server: Any = Depends(get_server),
 ) -> StreamingResponse:
     mgr = _voice_manager(server)
+
+    _check_voice(server, _, body.provider or mgr.get_active()["tts"])
 
     async def _stream() -> AsyncIterator[bytes]:
         async for chunk in mgr.synthesize(
@@ -291,7 +318,8 @@ async def stream_transcription(
         await websocket.close(code=4001, reason="missing token")
         return
     try:
-        resolve_user_from_token(server, token)
+        user = resolve_user_from_token(server, token)
+        _check_voice(server, user, _voice_manager(server).get_active()["stt"])
     except OctopError as exc:
         await websocket.close(code=4001, reason=f"auth failed: {exc.code.value}")
         return
@@ -358,7 +386,14 @@ async def admin_list_voice_providers(
     _: Any = Depends(require_permission("voice")),
     server: Any = Depends(get_server),
 ) -> list[dict[str, Any]]:
-    return [_row_to_dict(r) for r in server.services.voice_provider_repo.list_all()]
+    managed = bool(
+        getattr(getattr(server.services, "config", None), "enterprise_backend_url", None)
+    )
+    return [
+        (_public_voice_row(r) if managed else _row_to_dict(r))
+        for r in server.services.voice_provider_repo.list_all()
+        if not (managed and r.name == "enterprise")
+    ]
 
 
 @admin_router.post("", status_code=201)

@@ -60,11 +60,11 @@ export function backendPolicyTypeLabel(
   return key ? t(key) : type;
 }
 
-/** ``null`` means the user is not restricted. An empty list is also unrestricted. */
+/** The API emits null for no policy. An empty enterprise intersection allows no type. */
 export function restrictedBackendTypes(
   allowed: readonly string[] | null | undefined,
 ): ReadonlySet<string> | null {
-  if (!allowed || allowed.length === 0) return null;
+  if (!allowed) return null;
   return new Set(allowed.map((type) => canonicalBackendPolicyType(type)));
 }
 

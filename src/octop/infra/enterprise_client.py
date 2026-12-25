@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
+from contextvars import ContextVar
 from http.cookies import SimpleCookie
 from typing import Any, NoReturn, cast
 
@@ -11,7 +14,86 @@ import httpx
 from octop.infra.enterprise_device import headers as device_headers
 from octop.infra.errors import ErrorCode, OctopError
 
+logger = logging.getLogger(__name__)
+
 _SESSION_KEY_PREFIX = "enterprise:session:"
+wipe_upload: ContextVar[str | None] = ContextVar("enterprise_wipe_upload", default=None)
+
+
+# The desktop process has one interactive owner. Other persisted sessions
+# may refresh member-local grants but must not own the shared configuration.
+FOREGROUND_KEY = "enterprise.desktop.foreground"
+
+
+def foreground_id(server: Any) -> int | None:
+    value = server.__dict__.get("_enterprise_foreground")
+    if isinstance(value, int):
+        return value
+    repo = getattr(getattr(server, "services", None), "settings_repo", None)
+    raw = repo.get(FOREGROUND_KEY) if repo is not None else None
+    if isinstance(raw, str) and raw.isdecimal():
+        return int(raw)
+    return None
+
+
+def set_foreground(server: Any, user_id: int) -> None:
+    # Zero records an explicit sign-out. Only legacy data lacks this key.
+    settings = getattr(getattr(server, "services", None), "settings_repo", None)
+    if settings is not None:
+        settings.set(FOREGROUND_KEY, str(user_id))
+    server._enterprise_foreground = user_id
+
+
+def desktop_lock(server: Any) -> asyncio.Lock:
+    return cast(
+        asyncio.Lock, server.__dict__.setdefault("_enterprise_desktop_lock", asyncio.Lock())
+    )
+
+
+def owns_desktop(server: Any, user_id: int) -> bool:
+    return foreground_id(server) in (None, user_id)
+
+
+def release_desktop(server: Any, user_id: int) -> None:
+    """Disarm the outgoing owner's process-wide settings, including on session expiry."""
+    if not owns_desktop(server, user_id):
+        return
+    from octop.infra import enterprise_env, enterprise_sandbox, enterprise_security
+    from octop.infra.utils.env_file import env_file_path, load_env_file
+
+    services = getattr(server, "services", None)
+    settings = getattr(services, "settings_repo", None)
+    runtime = getattr(server, "app_runtime", None)
+    registry = getattr(runtime, "agent_registry", None)
+    trace = getattr(server, "_enterprise_tracing", None)
+    if trace and trace[0] == user_id:
+        server._enterprise_tracing = None
+        if registry is not None:
+            registry.apply_enterprise_tracing(None)
+    if settings is not None and enterprise_env.managed_names(settings):
+        local: dict[str, str] = {}
+        paths = getattr(server, "paths", None)
+        if paths is not None:
+            try:
+                local = load_env_file(env_file_path(paths.root))
+            except OSError:
+                logger.warning("Local environment not available during account change")
+        enterprise_env.apply(settings, [], local)
+    server.__dict__.pop("_enterprise_env", None)
+    repo = getattr(services, "storage_backend_repo", None)
+    if repo is not None:
+        enterprise_sandbox.apply(repo, {"enabled": False})
+    if settings is None:
+        return
+    if enterprise_security.store(settings, None) and registry is not None:
+        registry.refresh_security()
+    if settings.get("enterprise.backup") not in (None, "", "{}"):
+        settings.set("enterprise.backup", "{}")
+        cron = getattr(runtime, "cron_manager", None)
+        if cron is not None:
+            from octop.infra.backup.auto import apply_auto_backup_schedule
+
+            apply_auto_backup_schedule(cron, server=server)
 
 
 def _session_key(user_id: int) -> str:
@@ -80,7 +162,16 @@ def discard_session(
         return True
     if entry is None or current is not entry or entry.get("cookies") != sent_cookie:
         return False
+    from octop.infra.enterprise_access import suspend_access
+
+    suspend_access(server, user_id)
     sessions.pop(user_id, None)
+    if foreground_id(server) == user_id:
+        try:
+            release_desktop(server, user_id)
+        except Exception:
+            logger.warning("Desktop setting cleanup deferred on sign out", exc_info=True)
+        set_foreground(server, 0)
     clear_persisted_session(server, user_id)
     return True
 
@@ -145,6 +236,8 @@ async def _send(
     if not url:
         raise OctopError(ErrorCode.AUTH_FAILED, "enterprise backend unavailable", status=503)
     headers = {"Cookie": entry["cookies"], **device_headers(server, user_id)}
+    if (job := wipe_upload.get()) and path.startswith("/desktop/v1/files/"):
+        headers["X-Wipe-Job"] = job
     cookies = SimpleCookie()
     cookies.load(entry["cookies"])
     if "tb_csrf" in cookies:

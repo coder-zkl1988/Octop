@@ -29,7 +29,10 @@ def user_may_access_agent(row: Any, user: Any, *, repos: Any | None = None) -> b
     if getattr(user, "is_admin", False):
         return True
     if user_owns_agent(row, user):
-        return True
+        from octop.infra.enterprise_access import load_access
+
+        managed = load_access(getattr(repos, "settings_repo", None), user.id)
+        return managed is None or managed.resource("expert", str(getattr(row, "agent_id", "")))
     if not agent_is_shared(row):
         return False
     if repos is None:

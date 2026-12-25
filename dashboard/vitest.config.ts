@@ -23,7 +23,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     css: false,
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "vite/**/*.test.ts"],
     pool: "threads",
     coverage: {
       provider: "v8",

@@ -274,12 +274,14 @@ class HitlSessionPolicyStore:
     """Thread bypass policy backed by ``threads.hitl_policy`` with ephemeral run overrides."""
 
     def __init__(self, threads_repo: ThreadRepo | None = None) -> None:
+        self._desktop_settings: Any = None
         self._repo = threads_repo
         self._cache: dict[str, HitlSessionPolicy] = {}
         self._ephemeral: dict[str, HitlSessionPolicy] = {}
         self._rev: dict[str, int] = {}
 
-    def replace_repo(self, threads_repo: ThreadRepo | None) -> None:
+    def replace_repo(self, threads_repo: ThreadRepo | None, *, settings: Any = None) -> None:
+        self._desktop_settings = settings
         self._repo = threads_repo
         self._cache.clear()
         self._ephemeral.clear()
@@ -289,6 +291,13 @@ class HitlSessionPolicyStore:
         tid = (thread_id or "").strip()
         if not tid:
             return HitlSessionPolicy()
+        if self._repo is not None and self._desktop_settings is not None:
+            from octop.infra.enterprise_access import load_access
+
+            row = self._repo.get(tid) or self._repo.get(tid.partition("~")[0])
+            managed = load_access(self._desktop_settings, row.user_id if row else None)
+            if managed and (managed.locks.get("lock.hitl") or {}).get("enabled"):
+                return HitlSessionPolicy()
         overlay = self._ephemeral.get(tid)
         if overlay is not None:
             return overlay

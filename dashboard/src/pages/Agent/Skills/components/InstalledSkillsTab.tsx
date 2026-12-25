@@ -28,6 +28,8 @@ import SkillsTable from "./SkillsTable";
 import type { SkillDetail, SkillSpec } from "../useSkills";
 import styles from "../index.module.less";
 
+import { useEnterprise } from "@/enterprise/EnterpriseContext";
+
 interface InstalledSkillsTabProps {
   kind: "custom" | "builtin";
   agentId: string;
@@ -78,6 +80,13 @@ export default function InstalledSkillsTab({
   exportSkills,
 }: InstalledSkillsTabProps) {
   const { t } = useTranslation();
+  const { snapshot } = useEnterprise();
+  const installEnabled =
+    snapshot?.policy?.schema !== 2 ||
+    !!snapshot.policy.permissions?.includes("skill_install");
+  const importEnabled =
+    snapshot?.policy?.schema !== 2 ||
+    (installEnabled && snapshot.policy.skillInstall === "any");
   const { agents } = useAgent();
   const ownerAgent = agents.find(
     (agent) => agent.agent_id === agentId && agent.is_owner && !agent.bridge,
@@ -260,17 +269,25 @@ export default function InstalledSkillsTab({
               detail: t("skills.customEmptyStepUseDetail"),
             },
           ]}
-          primaryAction={{
-            label: t("skills.createSkill"),
-            onClick: handleCreate,
-            icon: <Plus size={14} />,
-          }}
-          secondaryAction={{
-            label: t("skills.importSkills"),
-            onClick: () => setImportModalOpen(true),
-            icon: <Download size={14} />,
-            type: "default",
-          }}
+          primaryAction={
+            importEnabled
+              ? {
+                  label: t("skills.createSkill"),
+                  onClick: handleCreate,
+                  icon: <Plus size={14} />,
+                }
+              : undefined
+          }
+          secondaryAction={
+            importEnabled
+              ? {
+                  label: t("skills.importSkills"),
+                  onClick: () => setImportModalOpen(true),
+                  icon: <Download size={14} />,
+                  type: "default",
+                }
+              : undefined
+          }
         />
       )
     ) : showCardView ? (
@@ -387,6 +404,7 @@ export default function InstalledSkillsTab({
               <button
                 type="button"
                 className={styles.toolbarBtn}
+                disabled={!importEnabled}
                 onClick={() => setImportModalOpen(true)}
               >
                 <Download size={14} />
@@ -395,6 +413,7 @@ export default function InstalledSkillsTab({
               <button
                 type="button"
                 className={styles.toolbarBtnPrimary}
+                disabled={!importEnabled}
                 onClick={handleCreate}
               >
                 <Plus size={14} />
@@ -417,6 +436,7 @@ export default function InstalledSkillsTab({
 
       {kind === "custom" &&
         extension &&
+        importEnabled &&
         workspaceReady &&
         !loading &&
         !skills.some((skill) => skill.slug === extension.name) && (
@@ -439,6 +459,14 @@ export default function InstalledSkillsTab({
       <SkillDrawer
         open={drawerOpen}
         editingSkill={editingSkill}
+        readOnly={
+          !importEnabled &&
+          !(
+            installEnabled &&
+            editingSkill &&
+            snapshot?.policy?.skillAllowlist?.includes(editingSkill.slug)
+          )
+        }
         form={form}
         agentId={agentId}
         workspaceReady={workspaceReady}

@@ -1,0 +1,1746 @@
+{
+  "api": {
+    "acp.py": [
+      "router DELETE /acp/{runner_name} delete_global_acp_runner require_admin()",
+      "router DELETE /agents/{agent_id}/acp/{runner_name} delete_acp_runner current_user",
+      "router GET /acp get_global_acp_runners require_admin()",
+      "router GET /acp/session-modes acp_session_modes current_user",
+      "router GET /acp/{runner_name} get_global_acp_runner require_admin()",
+      "router GET /agents/{agent_id}/acp get_acp_config current_user",
+      "router GET /agents/{agent_id}/acp/{runner_name} get_acp_runner current_user",
+      "router POST /acp/ask ask_acp_runner require_admin()",
+      "router POST /acp/install install_acp_runner require_admin()",
+      "router POST /acp/probe probe_acp_runner require_admin()",
+      "router PUT /acp put_global_acp_runners require_admin()",
+      "router PUT /acp/{runner_name} put_global_acp_runner require_admin()",
+      "router PUT /agents/{agent_id}/acp put_acp_config current_user",
+      "router PUT /agents/{agent_id}/acp/tool put_acp_tool_toggle current_user",
+      "router PUT /agents/{agent_id}/acp/{runner_name} put_acp_runner current_user"
+    ],
+    "admin.py": [
+      "router GET /audit-log audit_log require_permission('admin_console')",
+      "router GET /metrics metrics require_permission('admin_console')",
+      "router GET /overview overview require_permission('admin_console')"
+    ],
+    "agent_files.py": [
+      "router DELETE /agents/{agent_id}/memory/daily/{filename} delete_daily_memory require_permission('memory')",
+      "router GET /agents/{agent_id}/heartbeat-config get_heartbeat_config current_user",
+      "router GET /agents/{agent_id}/memory/daily list_daily_memory require_permission('memory')",
+      "router GET /agents/{agent_id}/memory/daily/{filename} read_daily_memory require_permission('memory')",
+      "router GET /agents/{agent_id}/memory/manual-review get_manual_memory_review require_permission('memory')",
+      "router GET /agents/{agent_id}/memory/strong get_strong_memory require_permission('memory')",
+      "router GET /agents/{agent_id}/memory/user get_user_profile require_permission('memory')",
+      "router POST /agents/{agent_id}/memory/manual-review review_manual_memory require_permission('memory')",
+      "router PUT /agents/{agent_id}/heartbeat-config put_heartbeat_config current_user",
+      "router PUT /agents/{agent_id}/memory/strong put_strong_memory require_permission('memory')",
+      "router PUT /agents/{agent_id}/memory/user put_user_profile require_permission('memory')"
+    ],
+    "agent_mcp.py": [
+      "router DELETE /mcp/agents agent_mcp_delete current_user",
+      "router GET /mcp/agents agent_mcp_get current_user",
+      "router POST /mcp/agents agent_mcp_post current_user"
+    ],
+    "agent_tools.py": [
+      "router GET /{agent_id}/tool-settings get_tool_settings require_permission('tools')",
+      "router PATCH /{agent_id}/tool-settings/{tool_name} patch_tool_setting require_permission('tools')",
+      "router PUT /{agent_id}/tool-settings put_tool_settings require_permission('tools')"
+    ],
+    "agents.py": [
+      "router DELETE /{agent_id} delete_agent current_user",
+      "router DELETE /{agent_id}/avatar delete_agent_avatar current_user",
+      "router GET  list_agents current_user user_has_permission(user, 'users')",
+      "router GET /{agent_id} get_agent current_user",
+      "router GET /{agent_id}/avatar get_agent_avatar current_user",
+      "router GET /{agent_id}/status agent_status current_user",
+      "router PATCH /{agent_id} patch_agent current_user",
+      "router POST  create_agent require_permission('experts')",
+      "router POST /{agent_id}/avatar upload_agent_avatar current_user",
+      "router POST /{agent_id}/read mark_agent_read current_user",
+      "router POST /{agent_id}/reload reload_agent current_user",
+      "router POST /{agent_id}/start start_agent current_user",
+      "router POST /{agent_id}/stop stop_agent current_user"
+    ],
+    "app_config.py": [
+      "router GET  get_app_config require_permission('app_config')",
+      "router PUT  put_app_config require_permission('app_config')",
+      "router PUT /raw put_raw_app_config require_permission('app_config')"
+    ],
+    "auth.py": [
+      "router DELETE /me/avatar delete_my_avatar current_user",
+      "router GET /captcha get_captcha",
+      "router GET /enterprise/captcha enterprise_captcha",
+      "router GET /me me current_user",
+      "router PATCH /me update_me current_user",
+      "router POST /change-password change_password current_user",
+      "router POST /enterprise/login enterprise_login",
+      "router POST /enterprise/mfa enterprise_mfa",
+      "router POST /enterprise/register enterprise_register",
+      "router POST /enterprise/register/email enterprise_open_register",
+      "router POST /enterprise/register/email/code enterprise_open_register_code",
+      "router POST /enterprise/register/validate validate_enterprise_invite",
+      "router POST /login login",
+      "router POST /logout logout current_user",
+      "router POST /me/avatar upload_my_avatar current_user"
+    ],
+    "auth_device.py": [
+      "router POST /device/register register_device current_user",
+      "router POST /device/revoke revoke_device current_user",
+      "router POST /device/token device_token"
+    ],
+    "auth_ldap.py": [
+      "router GET /ldap/config get_ldap_config require_permission('sso_ldap')",
+      "router GET /ldap/status ldap_status",
+      "router POST /ldap/config/test test_ldap_config require_permission('sso_ldap')",
+      "router PUT /ldap/config put_ldap_config require_permission('sso_ldap')"
+    ],
+    "auth_mfa.py": [
+      "router DELETE /mfa/passkey/{credential_id} passkey_delete current_user",
+      "router DELETE /mfa/totp totp_disable current_user",
+      "router GET /mfa/status mfa_status current_user",
+      "router GET /passkey/status passkey_login_status",
+      "router POST /mfa/passkey/options mfa_passkey_options",
+      "router POST /mfa/passkey/register/options passkey_register_options current_user",
+      "router POST /mfa/passkey/register/verify passkey_register_verify current_user",
+      "router POST /mfa/reauth mfa_reauth current_user",
+      "router POST /mfa/recovery/regenerate recovery_regenerate current_user",
+      "router POST /mfa/totp/begin totp_begin current_user",
+      "router POST /mfa/totp/confirm totp_confirm current_user",
+      "router POST /mfa/verify mfa_verify",
+      "router POST /passkey/login/options passkey_login_options",
+      "router POST /passkey/login/verify passkey_login_verify"
+    ],
+    "auth_oauth.py": [
+      "router GET /oauth/callback oauth_callback",
+      "router GET /oauth/providers/{kind} get_oauth_provider current_user",
+      "router GET /oauth/status oauth_status",
+      "router POST /oauth/bind/start oauth_bind_start current_user",
+      "router POST /oauth/exchange oauth_exchange",
+      "router POST /oauth/providers/{kind}/test test_oauth_provider current_user",
+      "router POST /oauth/start oauth_start",
+      "router POST /oauth/unbind oauth_unbind current_user",
+      "router PUT /oauth/providers/{kind} put_oauth_provider current_user"
+    ],
+    "auth_oidc.py": [
+      "router GET /oidc/callback oidc_callback",
+      "router GET /oidc/config oidc_config require_permission('sso_oidc')",
+      "router GET /oidc/status oidc_status",
+      "router POST /oidc/config/test test_oidc_config require_permission('sso_oidc')",
+      "router POST /oidc/exchange oidc_exchange",
+      "router POST /oidc/start oidc_start",
+      "router PUT /oidc/config put_oidc_config require_permission('sso_oidc')"
+    ],
+    "backup.py": [
+      "router DELETE /backup/files/{filename} remove_backup_file require_permission('backup')",
+      "router GET /backup/auto get_auto_backup_settings require_permission('backup')",
+      "router GET /backup/export export_backup require_permission('backup')",
+      "router GET /backup/files/{filename} download_backup_file require_permission('backup')",
+      "router GET /backup/list list_backups require_permission('backup')",
+      "router GET /backup/remote/list list_remote_backups require_permission('backup')",
+      "router GET /backup/status get_backup_status require_permission('backup')",
+      "router POST /backup/auto/run run_auto_backup_now require_permission('backup')",
+      "router POST /backup/create create_backup require_permission('backup')",
+      "router POST /backup/files/{filename}/restore restore_backup_file require_permission('backup')",
+      "router POST /backup/import import_backup require_permission('backup')",
+      "router POST /backup/remote/mirror mirror_remote_backup require_permission('backup')",
+      "router POST /backup/remote/pull pull_remote_backup require_permission('backup')",
+      "router POST /backup/remote/test test_remote_backup require_permission('backup')",
+      "router PUT /backup/auto put_auto_backup_settings require_permission('backup')",
+      "router PUT /backup/remote put_remote_backup_target require_permission('backup')"
+    ],
+    "branding.py": [
+      "router GET /branding get_branding",
+      "router GET /branding/image get_image",
+      "router GET /branding/manifest.webmanifest get_manifest",
+      "router PUT /admin/app-config/branding put_branding _page_title"
+    ],
+    "bridge.py": [
+      "router DELETE /bridge/connections/{connection_id} delete_connection require_permission('bridge')",
+      "router DELETE /bridge/connections/{connection_id}/avatar delete_bridge_avatar require_permission('bridge')",
+      "router GET /bridge/connections list_connections require_permission('bridge')",
+      "router GET /bridge/connections/{connection_id} get_connection require_permission('bridge')",
+      "router GET /bridge/connections/{connection_id}/agents list_remote_agents require_permission('bridge')",
+      "router GET /bridge/connections/{connection_id}/avatar get_bridge_avatar require_permission('bridge')",
+      "router GET /bridge/connections/{connection_id}/browser/env-status get_remote_browser_env_status require_permission('bridge')",
+      "router GET /bridge/connections/{connection_id}/browser/harness-sessions get_remote_browser_sessions require_permission('bridge')",
+      "router GET /bridge/connections/{connection_id}/knowledge-bases list_remote_knowledge_bases require_permission('bridge')",
+      "router GET /bridge/connections/{connection_id}/knowledge-bases/capability get_remote_knowledge_capability require_permission('bridge')",
+      "router GET /bridge/connections/{connection_id}/providers/active-model get_remote_active_model require_permission('bridge')",
+      "router GET /bridge/connections/{connection_id}/providers/resolved list_remote_resolved_models require_permission('bridge')",
+      "router PATCH /bridge/connections/{connection_id} patch_connection require_permission('bridge')",
+      "router POST /bridge/connections create_connection require_permission('bridge')",
+      "router POST /bridge/connections/{connection_id}/avatar upload_bridge_avatar require_permission('bridge')",
+      "router POST /bridge/connections/{connection_id}/browser/sessions/{session_id}/handoff post_remote_browser_handoff require_permission('bridge')",
+      "router POST /bridge/connections/{connection_id}/connect connect_connection require_permission('bridge')",
+      "router POST /bridge/connections/{connection_id}/disconnect disconnect_connection require_permission('bridge')",
+      "router POST /bridge/connections/{connection_id}/probe probe_connection require_permission('bridge')",
+      "router POST /bridge/probe probe_peer require_permission('bridge')",
+      "router WEBSOCKET /bridge/connections/{connection_id}/browser-stream/ws bridge_browser_stream_ws resolve_user_from_token(server, raw_token) user_has_permission(user, 'bridge')",
+      "router WEBSOCKET /bridge/ws bridge_inbound_ws resolve_user_from_token(server, raw) user_has_permission(user, 'bridge')"
+    ],
+    "browser/env.py": [
+      "router GET /browser/env-status env_status current_user",
+      "router POST /browser/install install require_permission('browser')"
+    ],
+    "browser/harness.py": [
+      "router GET /browser/harness-sessions list_harness_sessions current_user",
+      "router POST /browser/sessions/{session_id}/handoff handoff current_user",
+      "router POST /browser/shutdown shutdown_browser current_user"
+    ],
+    "browser/record_replay.py": [
+      "router GET /browser/record-replay/status record_status current_user",
+      "router POST /browser/record-replay/replay replay_recording current_user",
+      "router POST /browser/record-replay/skill-content get_skill_content current_user",
+      "router POST /browser/record-replay/start record_start current_user",
+      "router POST /browser/record-replay/stop record_stop current_user",
+      "router POST /browser/record-replay/stop-and-generate-skill record_stop_and_generate_skill current_user"
+    ],
+    "browser/stream.py": [
+      "router WEBSOCKET /browser-stream/ws browser_stream_ws resolve_user_from_token(server, token) user_has_permission(user, 'browser')"
+    ],
+    "browser/uninstall.py": [
+      "router POST /browser/uninstall uninstall_browser require_permission('browser')"
+    ],
+    "channels.py": [
+      "router DELETE /agents/{agent_id}/channels/{channel_id} delete_channel require_permission('channels')",
+      "router GET /agents/{agent_id}/channels list_channels require_permission('channels')",
+      "router GET /agents/{agent_id}/channels/{channel_id} get_channel require_permission('channels')",
+      "router GET /channels/plugin-kinds list_plugin_channel_kinds current_user",
+      "router GET /channels/webhook/whatsapp/{channel_id} whatsapp_webhook_verify",
+      "router PATCH /agents/{agent_id}/channels/{channel_id} patch_channel require_permission('channels')",
+      "router POST /agents/{agent_id}/channels create_channel require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/dingtalk/qrcode/generate dingtalk_qrcode_generate require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/dingtalk/qrcode/poll dingtalk_qrcode_poll require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/feishu/bot-creator/poll feishu_bot_creator_poll require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/feishu/bot-creator/start feishu_bot_creator_start require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/feishu/bot-creator/stop feishu_bot_creator_stop require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/probe probe_channel_config require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/qq/qrcode/generate qq_qrcode_generate require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/qq/qrcode/poll qq_qrcode_poll require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/wecom/qrcode/generate wecom_qrcode_generate require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/wecom/qrcode/poll wecom_qrcode_poll require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/weixin/qrcode/generate weixin_qrcode_generate require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/weixin/qrcode/poll weixin_qrcode_poll require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/whatsapp/qrcode/generate whatsapp_bridge_qrcode_generate require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/whatsapp/qrcode/poll whatsapp_bridge_qrcode_poll require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/yuanbao/bot-creator/poll yuanbao_bot_creator_poll require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/yuanbao/bot-creator/start yuanbao_bot_creator_start require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/yuanbao/bot-creator/stop yuanbao_bot_creator_stop require_permission('channels')",
+      "router POST /agents/{agent_id}/channels/{channel_id}/test test_channel require_permission('channels')",
+      "router POST /channels/webhook/slack/{channel_id} slack_webhook_ingest",
+      "router POST /channels/webhook/whatsapp/{channel_id} whatsapp_webhook_ingest"
+    ],
+    "chat/history.py": [
+      "router DELETE /agents/{agent_id}/threads/{thread_id} delete_thread current_user",
+      "router GET /agents/{agent_id}/history-migration/status get_history_migration_status current_user",
+      "router GET /agents/{agent_id}/threads list_threads current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/context-usage get_thread_context_usage current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/execution thread_execution current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/history get_thread_history current_user",
+      "router PATCH /agents/{agent_id}/session rebind_session current_user",
+      "router PATCH /agents/{agent_id}/threads/{thread_id} patch_thread current_user",
+      "router POST /agents/{agent_id}/history-migration/start start_history_migration current_user",
+      "router POST /agents/{agent_id}/threads create_thread current_user",
+      "router POST /agents/{agent_id}/threads/{thread_id}/cancel cancel_thread_turn current_user",
+      "router POST /agents/{agent_id}/threads/{thread_id}/fork fork_thread current_user",
+      "router POST /agents/{agent_id}/threads/{thread_id}/read mark_thread_read current_user"
+    ],
+    "chat/notify_ws.py": [
+      "router WEBSOCKET /notifications/ws dashboard_notifications_ws resolve_user_from_token(server, token)"
+    ],
+    "chat/routes.py": [
+      "router GET /agents/{agent_id}/chat/welcome get_chat_welcome current_user",
+      "router POST /agents/{agent_id}/chat/hitl/resume resume_hitl current_user",
+      "router POST /agents/{agent_id}/chat/polish polish_prompt current_user"
+    ],
+    "chat/share.py": [
+      "router DELETE /agents/{agent_id}/threads/{thread_id}/share revoke_thread_share current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/share get_thread_share current_user",
+      "router GET /shares/{share_id} get_public_share",
+      "router POST /agents/{agent_id}/threads/{thread_id}/share create_thread_share current_user"
+    ],
+    "chat/trajectory.py": [
+      "router GET /agents/{agent_id}/threads/{thread_id}/trajectory get_thread_trajectory current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/trajectory/events/{event_id} get_trajectory_event current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/trajectory/export export_thread_trajectory current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/trajectory/metrics get_trajectory_metrics current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/trajectory/stream stream_thread_trajectory current_user"
+    ],
+    "chat/ws.py": [
+      "router WEBSOCKET /agents/{agent_id}/chat/ws dashboard_chat_ws resolve_user_from_token(server, token)"
+    ],
+    "cloud.py": [
+      "router DELETE  logout current_user",
+      "router GET /instances instances current_user",
+      "router GET /metrics metrics current_user",
+      "router GET /regions regions current_user",
+      "router GET /status status current_user",
+      "router POST /action action current_user",
+      "router POST /authorize authorize current_user",
+      "router POST /callback callback current_user",
+      "router POST /import-from-tccli import_from_tccli current_user",
+      "router POST /metrics/batch metrics_batch current_user",
+      "router POST /metrics/cluster-trend metrics_cluster_trend current_user",
+      "router POST /refresh refresh current_user"
+    ],
+    "cloud_files.py": [
+      "router GET /experts files_experts current_user",
+      "router GET /status files_status current_user",
+      "router POST /restore files_restore current_user",
+      "router POST /sync files_sync current_user",
+      "router PUT /experts/{agent_id}/location set_location current_user"
+    ],
+    "codex_memory_review.py": [
+      "router POST /memory-mcp/codex-config terminal_config _memory_token",
+      "router POST /memory-mcp/codex-review review _memory_token"
+    ],
+    "computer_use.py": [
+      "router GET /computer-use/status get_status require_permission('desktop')",
+      "router POST /computer-use/permissions/open open_permission_pane require_permission('desktop')",
+      "router POST /computer-use/permissions/request request_permissions require_permission('desktop')",
+      "router PUT /computer-use/target put_target require_permission('desktop')"
+    ],
+    "connectors.py": [
+      "router DELETE /connector-instances/{instance_id} delete_instance current_user",
+      "router DELETE /connectors/custom-mcp/servers/{server_name}/avatar delete_custom_mcp_avatar require_permission('connector_custom')",
+      "router GET /connector-instances list_instances current_user",
+      "router GET /connector-instances/{instance_id} get_instance current_user",
+      "router GET /connector-instances/{instance_id}/agently-auth/status agently_auth_status current_user",
+      "router GET /connectors/auth/{kind}/authorize-url auth_authorize_url current_user",
+      "router GET /connectors/auth/{kind}/info auth_info current_user",
+      "router GET /connectors/catalog get_catalog current_user user_has_permission(user, 'desktop')",
+      "router GET /connectors/custom-mcp get_custom_mcp require_permission('connector_custom')",
+      "router GET /connectors/custom-mcp/avatars/{avatar_key} get_custom_mcp_avatar current_user",
+      "router GET /connectors/oauth/callback oauth_callback",
+      "router GET /connectors/oauth/pending/{state_id} oauth_pending current_user",
+      "router GET /connectors/weknora/detect-local detect_weknora_on_octop_host current_user",
+      "router GET /connectors/{kind}/cli-status connector_cli_status current_user",
+      "router PATCH /connector-instances/{instance_id} patch_instance current_user",
+      "router PATCH /connectors/custom-mcp/servers/{server_name} patch_custom_mcp_server require_permission('connector_custom')",
+      "router POST /connector-instances create_instance current_user",
+      "router POST /connector-instances/{instance_id}/agently-auth/logout agently_auth_logout current_user",
+      "router POST /connector-instances/{instance_id}/agently-auth/refresh agently_auth_refresh current_user",
+      "router POST /connector-instances/{instance_id}/agently-auth/start agently_auth_start current_user",
+      "router POST /connector-instances/{instance_id}/feishu-user-auth/complete feishu_cli_user_auth_complete_instance current_user",
+      "router POST /connector-instances/{instance_id}/feishu-user-auth/start feishu_cli_user_auth_start_instance current_user",
+      "router POST /connector-instances/{instance_id}/refresh refresh_instance current_user",
+      "router POST /connector-instances/{instance_id}/test test_instance current_user",
+      "router POST /connectors/auth/{kind}/browser-login/poll auth_browser_login_poll current_user",
+      "router POST /connectors/auth/{kind}/browser-login/start auth_browser_login_start current_user",
+      "router POST /connectors/auth/{kind}/exchange-code auth_exchange_code current_user",
+      "router POST /connectors/custom-mcp/servers/{server_name}/avatar upload_custom_mcp_avatar require_permission('connector_custom')",
+      "router POST /connectors/custom-mcp/test test_custom_mcp require_permission('connector_custom')",
+      "router POST /connectors/feishu-cli/user-auth/complete feishu_cli_user_auth_complete current_user",
+      "router POST /connectors/feishu-cli/user-auth/start feishu_cli_user_auth_start current_user",
+      "router POST /connectors/oauth/start oauth_start_unified current_user",
+      "router POST /connectors/oauth/{kind}/start oauth_start_legacy current_user",
+      "router POST /connectors/test-credentials test_credentials current_user",
+      "router POST /connectors/{kind}/install-cli connector_install_cli require_permission('connectors')",
+      "router PUT /connectors/custom-mcp put_custom_mcp require_permission('connector_custom')"
+    ],
+    "cron.py": [
+      "router DELETE /agents/{agent_id}/cron/{cron_id} delete_cron current_user",
+      "router GET /agents/{agent_id}/cron list_cron current_user",
+      "router GET /agents/{agent_id}/cron/examples cron_examples current_user",
+      "router GET /agents/{agent_id}/cron/{cron_id} get_cron current_user",
+      "router GET /agents/{agent_id}/cron/{cron_id}/runs list_cron_runs current_user",
+      "router GET /cron list_my_cron current_user",
+      "router GET /cron/settings cron_settings current_user",
+      "router PATCH /agents/{agent_id}/cron/{cron_id} patch_cron current_user",
+      "router POST /agents/{agent_id}/cron create_cron current_user",
+      "router POST /agents/{agent_id}/cron/{cron_id}/run-now run_now current_user"
+    ],
+    "decision.py": [
+      "router GET /settings/decision get_decision_settings require_permission('model_decision')",
+      "router GET /settings/decision/laya get_laya_status require_permission('model_decision')",
+      "router POST /settings/decision/laya/install install_laya require_permission('model_decision')",
+      "router POST /settings/decision/laya/start start_laya require_permission('model_decision')",
+      "router POST /settings/decision/laya/stop stop_laya require_permission('model_decision')",
+      "router POST /settings/decision/test test_decision_settings require_permission('model_decision')",
+      "router PUT /settings/decision put_decision_settings require_permission('model_decision')"
+    ],
+    "desktop/install.py": [
+      "router POST /desktop/install install_desktop require_permission('desktop')"
+    ],
+    "desktop/settings.py": [
+      "router GET /desktop/geometry get_desktop_geometry require_permission('desktop')",
+      "router POST /desktop/geometry set_desktop_geometry require_permission('desktop')"
+    ],
+    "desktop/status.py": [
+      "router GET /desktop/status get_desktop_status require_permission('desktop')"
+    ],
+    "desktop/stream.py": [
+      "router WEBSOCKET /desktop-stream/ws desktop_stream_ws resolve_user_from_token(server, auth_token) user_has_permission(user, 'desktop')"
+    ],
+    "desktop/uninstall.py": [
+      "router POST /desktop/uninstall uninstall_desktop require_permission('desktop')"
+    ],
+    "enterprise.py": [
+      "router DELETE /knowledge/publish-requests/{request_id} knowledge_withdraw_publish current_user",
+      "router GET /account/revocation account_revocation current_user",
+      "router GET /events events current_user",
+      "router GET /knowledge/bases knowledge_bases current_user",
+      "router GET /knowledge/publish-requests knowledge_publish_requests current_user",
+      "router GET /knowledge/share-targets knowledge_share_targets current_user",
+      "router GET /model-preferences model_preferences current_user",
+      "router GET /plugins enterprise_plugin_list current_user",
+      "router GET /snapshot snapshot current_user",
+      "router POST /channels/{channel_id}/bind bind_enterprise_bot current_user",
+      "router POST /devices/{device_id}:logout logout_device current_user",
+      "router POST /knowledge/publish knowledge_publish current_user",
+      "router POST /plugins/{plugin_id}/install enterprise_plugin_install current_user",
+      "router POST /plugins/{plugin_id}/request enterprise_plugin_request current_user",
+      "router POST /reconnect reconnect current_user",
+      "router POST /sync sync current_user",
+      "router POST /threads/{thread_id}/takeover takeover current_user",
+      "router PUT /model-preferences/default set_default_model current_user",
+      "router PUT /model-preferences/local set_local_model current_user"
+    ],
+    "enterprise_internal.py": [
+      "router GET _GW_PREFIX + '/models' enterprise_gateway_models",
+      "router GET _GW_PREFIX + '/videos/generations/{task_id}' enterprise_gateway_video_get",
+      "router POST /internal/enterprise/channel-push push_enterprise_channel",
+      "router POST /internal/enterprise/telemetry/v1/traces telemetry",
+      "router POST _GW_PREFIX + '/audio/speech' enterprise_gateway_audio_speech",
+      "router POST _GW_PREFIX + '/audio/transcriptions' enterprise_gateway_audio_transcriptions",
+      "router POST _GW_PREFIX + '/chat/completions' enterprise_gateway_chat",
+      "router POST _GW_PREFIX + '/decisions' enterprise_gateway_decisions",
+      "router POST _GW_PREFIX + '/embeddings' enterprise_gateway_embeddings",
+      "router POST _GW_PREFIX + '/images/generations' enterprise_gateway_images",
+      "router POST _GW_PREFIX + '/rerank' enterprise_gateway_rerank",
+      "router POST _GW_PREFIX + '/search' enterprise_gateway_search",
+      "router POST _GW_PREFIX + '/videos/generations' enterprise_gateway_video_create"
+    ],
+    "envs.py": [
+      "router DELETE /{key} delete_env require_permission('envs')",
+      "router GET  list_envs require_permission('envs')",
+      "router PUT  batch_save_envs require_permission('envs')"
+    ],
+    "experts.py": [
+      "router DELETE /experts/published/{expert_id} unpublish_expert current_user",
+      "router GET /experts list_experts require_permission('experts')",
+      "router GET /experts/default-prompt-files get_default_prompt_files current_user",
+      "router GET /experts/hub list_expert_hub require_permission('experts')",
+      "router GET /experts/hub/{slug} get_expert_hub_item require_permission('experts')",
+      "router GET /experts/published list_published_experts current_user",
+      "router GET /experts/published/{expert_id} get_published_expert current_user",
+      "router GET /experts/published/{expert_id}/avatar get_published_expert_avatar current_user",
+      "router GET /experts/{expert_id} get_expert current_user",
+      "router POST /agents/from-expert/{expert_id} create_agent_from_expert require_permission('experts') user_has_permission(user, 'skills')",
+      "router POST /agents/{agent_id}/publish-expert publish_agent_expert current_user",
+      "router POST /experts/hub/{slug}/install install_expert_hub_item require_permission('experts') user_has_permission(user, 'skills')",
+      "router POST /experts/published/{expert_id}/install install_published_expert require_permission('experts')",
+      "router POST /experts/published/{expert_id}/refresh refresh_published_expert current_user"
+    ],
+    "file_checkpoints.py": [
+      "router GET /agents/{agent_id}/threads/{thread_id}/files/latest-message latest_turn_message current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/messages/{message_id}/files/diff turn_file_diff current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/messages/{message_id}/files/rewind/preview rewind_preview current_user",
+      "router GET /agents/{agent_id}/threads/{thread_id}/messages/{message_id}/files/summary turn_file_summary current_user",
+      "router POST /agents/{agent_id}/threads/{thread_id}/messages/{message_id}/files/rewind/apply rewind_apply current_user"
+    ],
+    "filesystem.py": [
+      "router GET /defaults filesystem_defaults current_user",
+      "router GET /dirs list_host_dirs current_user",
+      "router GET /docker-status get_docker_status current_user",
+      "router GET /roots filesystem_roots current_user",
+      "router POST /ensure-bwrap ensure_bwrap current_user",
+      "router POST /ensure-docker post_ensure_docker current_user",
+      "router POST /mkdir mkdir_host_dir current_user",
+      "router POST /probe probe_host_dir current_user",
+      "router POST /rename rename_host_directory current_user"
+    ],
+    "health.py": [
+      "router GET  health"
+    ],
+    "i18n.py": [
+      "router GET /i18n/skills get_skill_labels",
+      "router GET /i18n/tools get_tool_labels"
+    ],
+    "internal_mcp.py": [
+      "router DELETE /internal/mcp/agents agents_mcp_delete",
+      "router DELETE /internal/mcp/cron cron_mcp_delete",
+      "router DELETE /internal/mcp/files files_mcp_delete",
+      "router DELETE /internal/mcp/knowledge knowledge_mcp_delete",
+      "router DELETE /internal/mcp/memory memory_mcp_delete",
+      "router DELETE /internal/mcp/plugins plugins_mcp_delete",
+      "router DELETE /internal/mcp/team-workspace team_workspace_mcp_delete",
+      "router DELETE /internal/mcp/{kind}/{instance_id} internal_mcp_delete",
+      "router GET /internal/mcp/agents agents_mcp_get",
+      "router GET /internal/mcp/cron cron_mcp_get",
+      "router GET /internal/mcp/files files_mcp_get",
+      "router GET /internal/mcp/knowledge knowledge_mcp_get",
+      "router GET /internal/mcp/memory memory_mcp_get",
+      "router GET /internal/mcp/plugins plugins_mcp_get",
+      "router GET /internal/mcp/team-workspace team_workspace_mcp_get",
+      "router GET /internal/mcp/{kind}/{instance_id} internal_mcp_get",
+      "router POST /internal/mcp/agents agents_mcp_post",
+      "router POST /internal/mcp/cron cron_mcp_post",
+      "router POST /internal/mcp/files files_mcp_post",
+      "router POST /internal/mcp/knowledge knowledge_mcp_post",
+      "router POST /internal/mcp/memory memory_mcp_post",
+      "router POST /internal/mcp/plugins plugins_mcp_post",
+      "router POST /internal/mcp/team-workspace team_workspace_mcp_post",
+      "router POST /internal/mcp/{kind}/{instance_id} internal_mcp_post"
+    ],
+    "invites.py": [
+      "admin_router GET  list_invites require_permission('users')",
+      "admin_router GET /{invite_id}/users list_invite_users require_permission('users')",
+      "admin_router PATCH /{invite_id} update_invite require_permission('users')",
+      "admin_router POST  create_invite require_permission('users')",
+      "admin_router POST /{invite_id}/revoke revoke_invite require_permission('users')",
+      "public_router POST /redeem redeem_invite",
+      "public_router POST /validate validate_invite"
+    ],
+    "knowledge_bases.py": [
+      "router DELETE /{kb_id} delete_base require_permission('knowledge_bases')",
+      "router DELETE /{kb_id}/avatar delete_kb_avatar require_permission('knowledge_bases')",
+      "router DELETE /{kb_id}/documents/{doc_id} delete_document require_permission('knowledge_bases')",
+      "router DELETE /{kb_id}/graph delete_graph require_permission('knowledge_bases')",
+      "router GET  list_bases current_user",
+      "router GET /capability capability current_user",
+      "router GET /default-open default_open_bases current_user",
+      "router GET /embedding-options embedding_options require_permission('knowledge_settings')",
+      "router GET /graph-options graph_options require_permission('knowledge_settings')",
+      "router GET /ocr-options ocr_options require_permission('knowledge_settings')",
+      "router GET /onnx-download-status onnx_download_status require_permission('knowledge_settings')",
+      "router GET /rerank-options rerank_options require_permission('knowledge_settings')",
+      "router GET /{kb_id} get_base current_user",
+      "router GET /{kb_id}/avatar get_kb_avatar current_user",
+      "router GET /{kb_id}/documents list_documents current_user",
+      "router GET /{kb_id}/documents/{doc_id}/chunks list_document_chunks current_user",
+      "router GET /{kb_id}/documents/{doc_id}/content get_text_document require_permission('knowledge_bases')",
+      "router GET /{kb_id}/documents/{doc_id}/file download_document_file current_user",
+      "router GET /{kb_id}/documents/{doc_id}/preview preview_document current_user",
+      "router GET /{kb_id}/graph get_graph current_user",
+      "router GET /{kb_id}/graph/entity get_graph_entity current_user",
+      "router PATCH /{kb_id} update_base require_permission('knowledge_bases')",
+      "router POST  create_base require_permission('knowledge_bases')",
+      "router POST /onnx-activate activate_onnx_service require_permission('knowledge_settings')",
+      "router POST /onnx-download start_onnx_download require_permission('knowledge_settings')",
+      "router POST /onnx-test test_onnx_model require_permission('knowledge_settings')",
+      "router POST /{kb_id}/avatar upload_kb_avatar require_permission('knowledge_bases')",
+      "router POST /{kb_id}/documents upload_document require_permission('knowledge_bases')",
+      "router POST /{kb_id}/documents/text create_text_document require_permission('knowledge_bases')",
+      "router POST /{kb_id}/documents/web add_web_page require_permission('knowledge_bases')",
+      "router POST /{kb_id}/documents/web/preview preview_web_page require_permission('knowledge_bases')",
+      "router POST /{kb_id}/documents/{doc_id}/move move_document require_permission('knowledge_bases')",
+      "router POST /{kb_id}/documents/{doc_id}/refetch refetch_web_page require_permission('knowledge_bases')",
+      "router POST /{kb_id}/documents/{doc_id}/reindex reindex_document require_permission('knowledge_bases')",
+      "router POST /{kb_id}/documents/{doc_id}/rename rename_document require_permission('knowledge_bases')",
+      "router POST /{kb_id}/folders create_folder require_permission('knowledge_bases')",
+      "router POST /{kb_id}/graph/build build_graph require_permission('knowledge_bases')",
+      "router POST /{kb_id}/hit-test hit_test require_permission('knowledge_bases')",
+      "router POST /{kb_id}/reindex reindex_base require_permission('knowledge_bases')",
+      "router PUT /advanced-settings put_advanced_settings require_permission('knowledge_settings')",
+      "router PUT /feature put_feature require_permission('knowledge_settings')",
+      "router PUT /{kb_id}/documents/{doc_id}/content update_text_document require_permission('knowledge_bases')"
+    ],
+    "local_settings.py": [
+      "router GET /workspaces list_workspaces current_user",
+      "router POST /export export_my_data current_user",
+      "router POST /workspaces/reveal reveal_workspace current_user"
+    ],
+    "managed.py": [
+      "router GET /managed-agents/template managed_agent_template current_user",
+      "router POST /managed-agents create_managed_agent current_user"
+    ],
+    "mbti.py": [
+      "router GET /current get_current_mbti current_user",
+      "router GET /preview/{code} get_persona_preview current_user",
+      "router GET /test/questions get_test_questions current_user",
+      "router GET /types list_types current_user",
+      "router GET /types/{code} get_type current_user",
+      "router POST /apply apply_type current_user",
+      "router POST /test/submit submit_test current_user"
+    ],
+    "media_generation.py": [
+      "router GET  get_media_generation_settings require_permission('model_generation')",
+      "router GET /presets list_media_provider_presets require_permission('model_generation')",
+      "router POST /fetch-models fetch_media_generation_models require_permission('model_generation')",
+      "router POST /test test_media_generation_provider require_permission('model_generation')",
+      "router PUT  put_media_generation_settings require_permission('model_generation')"
+    ],
+    "memory.py": [
+      "router GET /agents/{agent_id}/memory/atoms/{atom_id} get_atom current_user",
+      "router GET /agents/{agent_id}/memory/candidates/{candidate_id} get_candidate current_user",
+      "router GET /agents/{agent_id}/memory/entities/{entity_id} get_entity current_user",
+      "router GET /agents/{agent_id}/memory/episodes/{episode_id} get_episode current_user",
+      "router GET /agents/{agent_id}/memory/extract-config get_extract_config current_user",
+      "router GET /agents/{agent_id}/memory/journal/recent recent_journal current_user",
+      "router GET /agents/{agent_id}/memory/raw_events/{event_id} get_raw_event current_user",
+      "router GET /agents/{agent_id}/memory/stats/atom_kinds stats_atom_kinds current_user",
+      "router GET /agents/{agent_id}/memory/stats/counts stats_counts current_user",
+      "router GET /agents/{agent_id}/memory/stats/growth stats_growth current_user",
+      "router POST /agents/{agent_id}/memory/atlas/{source}/index list_atlas_index current_user",
+      "router POST /agents/{agent_id}/memory/atoms create_atom current_user",
+      "router POST /agents/{agent_id}/memory/atoms/list list_atoms current_user",
+      "router POST /agents/{agent_id}/memory/atoms/{atom_id}:deprecate deprecate_atom current_user",
+      "router POST /agents/{agent_id}/memory/atoms/{atom_id}:replace replace_atom current_user",
+      "router POST /agents/{agent_id}/memory/candidates/list list_candidates current_user",
+      "router POST /agents/{agent_id}/memory/candidates/{candidate_id}:promote promote_candidate current_user",
+      "router POST /agents/{agent_id}/memory/candidates/{candidate_id}:reject reject_candidate current_user",
+      "router POST /agents/{agent_id}/memory/entities/list list_entities current_user",
+      "router POST /agents/{agent_id}/memory/episodes/list list_episodes current_user",
+      "router POST /agents/{agent_id}/memory/journal/list list_journal current_user",
+      "router POST /agents/{agent_id}/memory/raw_events/list list_raw_events current_user",
+      "router PUT /agents/{agent_id}/memory/extract-config put_extract_config current_user"
+    ],
+    "memory_defaults.py": [
+      "router GET /settings/memory-defaults get_global_memory_defaults require_permission('memory_defaults')",
+      "router PUT /settings/memory-defaults put_global_memory_defaults require_permission('memory_defaults')"
+    ],
+    "memory_mcp.py": [
+      "router DELETE /{token_id} revoke_token current_user",
+      "router GET  list_tokens current_user memory_client_base",
+      "router GET /{token_id}/codex-model get_codex_model current_user",
+      "router GET /{token_id}/codex-status get_codex_status current_user",
+      "router PATCH /{token_id} patch_token current_user memory_client_base",
+      "router POST  create_token current_user memory_client_base",
+      "router POST /{token_id}/rotate rotate_token current_user memory_client_base",
+      "router PUT /{token_id}/codex-model set_codex_model current_user"
+    ],
+    "memory_portable.py": [
+      "router GET /memory/portable/sources list_portable_sources current_user",
+      "router POST /agents/{agent_id}/memory/portable/adopt adopt_agent_memory current_user",
+      "router POST /agents/{agent_id}/memory/portable/doctor doctor_agent_memory current_user",
+      "router POST /agents/{agent_id}/memory/portable/pack pack_agent_memory current_user"
+    ],
+    "memory_sharing.py": [
+      "router DELETE /session disconnect current_user",
+      "router DELETE /tokens/{token_id} revoke current_user",
+      "router GET /binding/{agent_id} binding current_user",
+      "router GET /clients clients current_user",
+      "router GET /session get_session current_user memory_client_base",
+      "router GET /spaces spaces current_user",
+      "router GET /terminal/install.sh install_script memory_client_base",
+      "router GET /tokens tokens current_user",
+      "router POST /binding bind current_user",
+      "router POST /session connect current_user memory_client_base",
+      "router POST /tokens create_token current_user",
+      "router POST /tokens/{token_id}/rotate rotate current_user"
+    ],
+    "memory_storage.py": [
+      "router DELETE /backups delete_backup current_user",
+      "router GET /backups backups current_user",
+      "router GET /check check_storage current_user",
+      "router GET /maintenance maintenance_status current_user",
+      "router POST /maintenance start_maintenance current_user",
+      "router POST /restore restore current_user"
+    ],
+    "mobile/companion.py": [
+      "router DELETE /mobile/companion/devices/{device_id} unpair_companion_device require_permission('mobile')",
+      "router DELETE /mobile/companion/pair/requests/{request_id} phone_cancel_pair_request",
+      "router GET /mobile/companion/devices list_companion_devices require_permission('mobile')",
+      "router GET /mobile/companion/devices/{device_id}/snapshot get_companion_snapshot require_permission('mobile')",
+      "router GET /mobile/companion/devices/{device_id}/tasks companion_tasks require_permission('mobile')",
+      "router GET /mobile/companion/devices/{device_id}/tasks/{task_id} companion_task_status require_permission('mobile')",
+      "router GET /mobile/companion/devices/{device_id}/tasks/{task_id}/snapshot companion_task_snapshot require_permission('mobile')",
+      "router GET /mobile/companion/pair-requests list_pair_requests require_permission('mobile')",
+      "router GET /mobile/companion/pair/requests/{request_id} phone_pair_request_status",
+      "router GET /mobile/companion/settings get_companion_settings require_permission('mobile')",
+      "router GET /mobile/companion/stats companion_task_stats require_permission('mobile')",
+      "router PATCH /mobile/companion/devices/{device_id} rename_companion_device require_permission('mobile')",
+      "router POST /mobile/companion/devices/{device_id}/cancel cancel_companion_task require_permission('mobile')",
+      "router POST /mobile/companion/pair-requests/{request_id}/approve approve_pair_request require_permission('mobile')",
+      "router POST /mobile/companion/pair-requests/{request_id}/reject reject_pair_request require_permission('mobile')",
+      "router POST /mobile/companion/pair/requests phone_create_pair_request member_allows(server, owner.id, 'mobile_pair') user_has_permission(owner, 'mobile')",
+      "router POST /mobile/companion/pairings create_companion_pairing require_permission('mobile')",
+      "router POST /mobile/companion/vlm/v1/chat/completions companion_vlm_proxy",
+      "router PUT /mobile/companion/settings put_companion_settings require_permission('mobile')",
+      "router WEBSOCKET /mobile/companion/devices/{device_id}/mirror companion_mirror_ws member_allows(server, current.id, 'mobile_control') member_allows(server, current.id, 'mobile_view') member_allows(server, user.id, 'mobile_view') resolve_user_from_token(server, token) user_has_permission(current, 'mobile') user_has_permission(user, 'mobile')",
+      "router WEBSOCKET /mobile/companion/ws companion_phone_ws"
+    ],
+    "mobile/install.py": [
+      "router POST /mobile/install install_mobile require_permission('mobile')"
+    ],
+    "mobile/shell_ws.py": [
+      "router WEBSOCKET /mobile/adb/shell/ws adb_shell_ws member_allows(server, user.id, 'mobile_adb') resolve_user_from_token(server, token.strip()) user_has_permission(user, 'mobile')"
+    ],
+    "mobile/status.py": [
+      "router GET /mobile/agent-control get_agent_control require_permission('mobile')",
+      "router GET /mobile/devices/{device}/info get_mobile_device_info require_permission('mobile')",
+      "router GET /mobile/status get_mobile_status require_permission('mobile')",
+      "router PUT /mobile/agent-control put_agent_control require_permission('mobile')"
+    ],
+    "mobile/stream.py": [
+      "router WEBSOCKET /mobile-stream/ws mobile_stream_ws member_allows(server, user.id, 'mobile_adb') resolve_user_from_token(server, auth_token) user_has_permission(user, 'mobile')"
+    ],
+    "observability.py": [
+      "router GET /cls get_cls_config require_permission('observability')",
+      "router GET /cls/effective get_effective_cls_config require_permission('observability')",
+      "router GET /langfuse get_langfuse_config require_permission('observability')",
+      "router POST /cls/api-keys create_cls_api_key require_permission('observability')",
+      "router POST /cls/applications create_cls_application require_permission('observability')",
+      "router POST /cls/applications/list list_cls_applications require_permission('observability')",
+      "router POST /cls/effective/test test_effective_cls_config require_permission('observability')",
+      "router POST /cls/test test_cls_connection require_permission('observability')",
+      "router POST /langfuse/test test_langfuse_connection require_permission('observability')",
+      "router PUT /cls put_cls_config require_permission('observability')",
+      "router PUT /langfuse put_langfuse_config require_permission('observability')"
+    ],
+    "ollama_models.py": [
+      "router DELETE /download/{task_id} cancel_ollama_download require_permission('ollama_models')",
+      "router DELETE /{name:path} delete_ollama_model require_permission('ollama_models')",
+      "router GET  list_ollama_models require_permission('ollama_models')",
+      "router GET /download-status get_ollama_download_status require_permission('ollama_models')",
+      "router GET /service get_ollama_service require_permission('ollama_models')",
+      "router POST /download download_ollama_model require_permission('ollama_models')",
+      "router PUT /service put_ollama_service require_permission('ollama_models')"
+    ],
+    "onnx_models.py": [
+      "router DELETE /local/{model_name:path} delete_local_model require_permission('onnx_models')",
+      "router GET /catalog get_catalog require_permission('onnx_models')",
+      "router GET /download-status get_download_status require_permission('onnx_models')",
+      "router GET /models/{model_name:path}/meta get_model_meta require_permission('onnx_models')",
+      "router GET /status get_status require_permission('onnx_models')",
+      "router POST /download post_download require_permission('onnx_models')",
+      "router POST /test post_test require_permission('onnx_models')",
+      "router PUT /config put_config require_permission('onnx_models')"
+    ],
+    "plugin_apps.py": [
+      "router GET  list_apps current_user",
+      "router GET /{plugin_id}/assets/{asset_id} asset current_user",
+      "router GET /{plugin_id}/evidence/{run_id} evidence current_user",
+      "router GET /{plugin_id}/image-models image_models current_user",
+      "router GET /{plugin_id}/models text_models current_user",
+      "router GET /{plugin_id}/snapshot snapshot current_user",
+      "router POST /{plugin_id}/commands command current_user"
+    ],
+    "plugins.py": [
+      "router DELETE /{plugin_id} uninstall_plugin require_permission('plugins')",
+      "router GET  list_plugins current_user",
+      "router GET /agents/{agent_id} list_agent_plugins current_user",
+      "router GET /agents/{agent_id}/tools list_agent_plugin_tools current_user",
+      "router GET /apps list_plugin_apps current_user",
+      "router GET /market list_market_plugins require_permission('plugin_market')",
+      "router GET /market/{plugin_id}/ui/{file_path:path} get_market_plugin_ui_asset require_permission('plugin_market')",
+      "router GET /{plugin_id}/ui/{file_path:path} get_plugin_ui_asset",
+      "router PATCH /agents/{agent_id} patch_agent_plugins require_permission('agent_plugins')",
+      "router PATCH /agents/{agent_id}/tools patch_agent_plugin_tools require_permission('tools')",
+      "router PATCH /{plugin_id} patch_plugin require_permission('plugins')",
+      "router POST /install install_plugin require_permission('plugins')",
+      "router POST /market/{plugin_id}/install install_market_plugin require_permission('plugin_market')",
+      "router POST /reload reload_plugins require_permission('plugins')",
+      "router POST /upload upload_plugin require_permission('plugins')",
+      "router POST /{plugin_id}/apps/{app_id}/session create_plugin_app_session current_user"
+    ],
+    "preferences.py": [
+      "router GET /preferences get_preferences current_user",
+      "router PATCH /preferences patch_preferences current_user"
+    ],
+    "proactive_care.py": [
+      "router GET /agents/{agent_id}/proactive-care get_proactive_care_config current_user",
+      "router PUT /agents/{agent_id}/proactive-care put_proactive_care_config current_user"
+    ],
+    "projects.py": [
+      "router DELETE /projects/{project_id} delete_project current_user",
+      "router GET /projects list_projects current_user",
+      "router GET /projects/{project_id}/threads list_project_threads current_user",
+      "router PATCH /projects/{project_id} update_project current_user",
+      "router POST /projects create_project current_user"
+    ],
+    "providers.py": [
+      "admin_router DELETE /codex-oauth codex_oauth_logout require_permission('providers')",
+      "admin_router DELETE /{provider_id} admin_delete_provider require_permission('providers')",
+      "admin_router GET  admin_list_providers require_permission('providers')",
+      "admin_router GET /codex-oauth/pending/{state_id} codex_oauth_pending require_permission('providers')",
+      "admin_router GET /codex-oauth/status codex_oauth_status require_permission('providers')",
+      "admin_router GET /magpie/discovery admin_discover_magpie require_permission('providers')",
+      "admin_router PATCH /{provider_id} admin_patch_provider require_permission('providers')",
+      "admin_router POST  admin_create_provider require_permission('providers')",
+      "admin_router POST /codex-oauth/callback codex_oauth_callback require_permission('providers')",
+      "admin_router POST /codex-oauth/start codex_oauth_start require_permission('providers')",
+      "admin_router POST /codex-oauth/sync-models codex_oauth_sync_models require_permission('providers')",
+      "admin_router POST /fetch-models admin_fetch_provider_models require_permission('providers')",
+      "admin_router POST /test-draft admin_test_provider_draft require_permission('providers')",
+      "admin_router POST /{provider_id}/test admin_test_provider require_permission('providers')",
+      "router GET  list_providers current_user",
+      "router GET /active-model get_active_model current_user",
+      "router GET /presets list_provider_presets current_user",
+      "router GET /resolved list_resolved_models current_user",
+      "router PUT /active-model set_active_model require_permission('providers')"
+    ],
+    "search.py": [
+      "router DELETE /{provider_id}/settings delete_search_provider_settings require_permission('search')",
+      "router GET /{provider_id}/settings get_search_provider_settings require_permission('search')",
+      "router POST /{provider_id}/test test_search_provider require_permission('search')",
+      "router PUT /{provider_id}/settings put_search_provider_settings require_permission('search')"
+    ],
+    "security.py": [
+      "router GET  get_security_policy require_any_permission(*_POLICY_PERMISSIONS)",
+      "router GET /defaults get_security_defaults require_any_permission(*_POLICY_PERMISSIONS)",
+      "router GET /tool-guard/rules get_tool_guard_rules require_permission('security_tool_guard')",
+      "router GET /tool-guard/rules/raw get_tool_guard_rules_raw require_permission('security_tool_guard')",
+      "router POST /tool-guard/rules/reset post_tool_guard_rules_reset require_permission('security_tool_guard')",
+      "router PUT  put_security_policy current_user user_has_permission(user, key)",
+      "router PUT /tool-guard/rules/raw put_tool_guard_rules_raw require_permission('security_tool_guard')"
+    ],
+    "settings.py": [
+      "router GET /downloads/link/{token} open_download_link",
+      "router GET /settings/capabilities get_capabilities current_user",
+      "router GET /settings/captcha get_captcha_settings require_permission('captcha')",
+      "router GET /settings/hitl get_hitl_settings current_user",
+      "router GET /settings/timezone get_timezone_settings current_user",
+      "router GET /settings/upload get_upload_settings current_user",
+      "router GET /settings/webauthn get_webauthn_settings require_permission('captcha')",
+      "router POST /downloads/link create_download_link current_user",
+      "router POST /downloads/local save_local_download current_user",
+      "router PUT /settings/captcha put_captcha_settings require_permission('captcha')",
+      "router PUT /settings/webauthn put_webauthn_settings require_permission('captcha')"
+    ],
+    "setup.py": [
+      "router GET /setup/presets setup_presets",
+      "router GET /setup/status status",
+      "router GET /setup/validate-token validate_wizard_token",
+      "router POST /setup/begin begin_setup",
+      "router POST /setup/database apply_database",
+      "router POST /setup/finish finish",
+      "router POST /setup/initial-admin initial_admin",
+      "router POST /setup/test-database test_database",
+      "router POST /setup/test-provider test_provider_draft",
+      "router POST /setup/verify-password verify_password"
+    ],
+    "skill_packages.py": [
+      "router DELETE /{package_id} delete_skill_package require_permission('skill_packages')",
+      "router DELETE /{package_id}/avatar delete_skill_package_avatar require_permission('skill_packages')",
+      "router DELETE /{package_id}/skills/{slug} delete_package_skill require_permission('skill_packages')",
+      "router GET  list_skill_packages require_permission('skill_packages')",
+      "router GET /hub/rankings package_hub_rankings require_permission('skill_packages')",
+      "router GET /hub/search package_hub_search require_permission('skill_packages')",
+      "router GET /{package_id} get_skill_package require_permission('skill_packages')",
+      "router GET /{package_id}/avatar get_skill_package_avatar require_permission('skill_packages')",
+      "router GET /{package_id}/export export_skill_package require_permission('skill_packages')",
+      "router GET /{package_id}/skills list_package_skills require_permission('skill_packages')",
+      "router GET /{package_id}/skills/{slug} get_package_skill require_permission('skill_packages')",
+      "router GET /{package_id}/skills/{slug}/download download_package_skill_file require_permission('skill_packages')",
+      "router GET /{package_id}/skills/{slug}/file read_package_skill_file require_permission('skill_packages')",
+      "router GET /{package_id}/skills/{slug}/tree list_package_skill_tree require_permission('skill_packages')",
+      "router PATCH /{package_id} update_skill_package require_permission('skill_packages')",
+      "router POST  create_skill_package require_permission('skill_packages')",
+      "router POST /from-skillhub create_from_skillhub require_permission('skill_packages')",
+      "router POST /{package_id}/avatar upload_skill_package_avatar require_permission('skill_packages')",
+      "router POST /{package_id}/skills create_package_skill require_permission('skill_packages')",
+      "router POST /{package_id}/skills/hub/install hub_install_package_skill require_permission('skill_packages')",
+      "router POST /{package_id}/skills/import import_package_skill require_permission('skill_packages')",
+      "router PUT /{package_id}/skills/{slug} update_package_skill require_permission('skill_packages')"
+    ],
+    "skills.py": [
+      "router DELETE /agents/{agent_id}/skills/{name} delete_skill require_permission('skills')",
+      "router GET /agents/{agent_id}/skill-packages list_skill_package_mounts current_user",
+      "router GET /agents/{agent_id}/skills list_skills current_user",
+      "router GET /agents/{agent_id}/skills/hub/rankings hub_rankings current_user",
+      "router GET /agents/{agent_id}/skills/hub/search hub_search_skills current_user",
+      "router GET /agents/{agent_id}/skills/{name} get_skill current_user",
+      "router GET /agents/{agent_id}/skills/{name}/export export_skill_zip require_permission('skills')",
+      "router GET /skills/hub/rankings hub_rankings_global current_user",
+      "router GET /skills/hub/search hub_search_skills_global current_user",
+      "router POST /agents/{agent_id}/skill-packages/{package_id}/copy copy_skill_package_to_workspace require_permission('skill_packages')",
+      "router POST /agents/{agent_id}/skills create_skill require_permission('skills')",
+      "router POST /agents/{agent_id}/skills/copy copy_skill_from_agent require_permission('skills')",
+      "router POST /agents/{agent_id}/skills/expert-extension install_expert_extension require_permission('skills')",
+      "router POST /agents/{agent_id}/skills/export export_skills_zip require_permission('skills')",
+      "router POST /agents/{agent_id}/skills/hub/install hub_install_skill require_permission('skills')",
+      "router POST /agents/{agent_id}/skills/import import_skill_from_url require_permission('skills')",
+      "router POST /agents/{agent_id}/skills/{name}/disable disable_skill require_permission('skills')",
+      "router POST /agents/{agent_id}/skills/{name}/enable enable_skill require_permission('skills')",
+      "router POST /agents/{agent_id}/skills/{name}/push-to-package push_workspace_skill_to_package require_permission('skill_packages')",
+      "router PUT /agents/{agent_id}/skill-packages replace_skill_package_mounts current_user",
+      "router PUT /agents/{agent_id}/skills/{name} update_skill require_permission('skills')"
+    ],
+    "slash.py": [
+      "router GET /slash/commands list_slash_commands current_user"
+    ],
+    "storage_backends.py": [
+      "admin_router DELETE /{backend_id} delete_storage_backend require_permission('storage_backends')",
+      "admin_router DELETE /{backend_id}/browse close_storage_backend_browse require_permission('storage_backends')",
+      "admin_router GET  list_storage_backends require_permission('storage_backends')",
+      "admin_router GET /{backend_id}/download download_storage_backend_file require_permission('storage_backends')",
+      "admin_router GET /{backend_id}/file read_storage_backend_file require_permission('storage_backends')",
+      "admin_router GET /{backend_id}/tree list_storage_backend_tree require_permission('storage_backends')",
+      "admin_router PATCH /{backend_id} patch_storage_backend require_permission('storage_backends')",
+      "admin_router POST  create_storage_backend require_permission('storage_backends')",
+      "admin_router POST /probe probe_storage_backend_config require_permission('storage_backends')",
+      "admin_router POST /{backend_id}/test test_storage_backend require_permission('storage_backends')",
+      "user_router GET  list_storage_backends_for_user current_user"
+    ],
+    "subagents.py": [
+      "router GET /agents/{agent_id}/subagents list_subagents current_user",
+      "router GET /subagent-catalog list_subagent_catalog current_user",
+      "router GET /subagent-catalog/divisions list_subagent_divisions current_user",
+      "router GET /subagent-catalog/{slug} get_subagent_catalog_item current_user",
+      "router POST /agents/{agent_id}/subagents/install install_subagent require_permission('subagents')"
+    ],
+    "tailscale.py": [
+      "router GET /status tailscale_status require_permission('plugins')",
+      "router POST /connect tailscale_connect require_permission('plugins')",
+      "router POST /disconnect tailscale_disconnect require_permission('plugins')"
+    ],
+    "teams.py": [
+      "router DELETE /teams/{team_id} delete_team current_user",
+      "router GET /teams list_teams current_user",
+      "router GET /teams/template team_template_files current_user",
+      "router GET /teams/{team_id} get_team current_user",
+      "router PATCH /teams/{team_id} patch_team current_user",
+      "router POST /teams create_team current_user"
+    ],
+    "terminal.py": [
+      "router GET /agents/{agent_id}/terminal/context terminal_context require_permission('terminal')",
+      "router WEBSOCKET /agents/{agent_id}/terminal/ws terminal_ws resolve_user_from_token(server, token) user_has_permission(user, 'terminal')"
+    ],
+    "text_assist.py": [
+      "router POST /text/assist text_assist current_user"
+    ],
+    "themes.py": [
+      "router DELETE /{theme_id} remove_theme require_permission('themes')",
+      "router GET  get_themes require_permission('themes')",
+      "router GET /{theme_id}/preview get_theme_preview require_permission('themes')",
+      "router POST /upload upload_theme require_permission('themes')",
+      "router PUT /active put_active_theme require_permission('themes')"
+    ],
+    "tls.py": [
+      "router GET /status tls_status require_permission('tls')",
+      "router POST /issue tls_issue require_permission('tls')",
+      "router POST /preflight tls_preflight require_permission('tls')"
+    ],
+    "update.py": [
+      "router GET /progress upgrade_progress require_permission('update')",
+      "router GET /status update_status current_user",
+      "router PATCH /settings update_settings require_permission('update')",
+      "router POST /check check_for_updates require_permission('update')",
+      "router POST /restart restart_service_endpoint require_any_permission('update', 'app_config')",
+      "router POST /upgrade trigger_upgrade require_permission('update')"
+    ],
+    "uploads.py": [
+      "router POST /agents/{agent_id}/upload upload_attachment current_user"
+    ],
+    "usage.py": [
+      "admin_router GET /usage/context admin_context current_user",
+      "admin_router GET /usage/export.xlsx admin_export current_user",
+      "admin_router GET /usage/ledger admin_ledger current_user",
+      "admin_router GET /usage/overview admin_overview current_user",
+      "admin_router GET /usage/sessions admin_sessions current_user",
+      "admin_router GET /usage/summary admin_summary current_user",
+      "router GET /usage/context user_context current_user",
+      "router GET /usage/export.xlsx user_export current_user",
+      "router GET /usage/ledger user_ledger current_user",
+      "router GET /usage/overview user_overview current_user",
+      "router GET /usage/sessions user_sessions current_user",
+      "router GET /usage/summary user_summary current_user"
+    ],
+    "user_groups.py": [
+      "router DELETE /{user_group_id} delete_user_group require_permission('user_groups')",
+      "router DELETE /{user_group_id}/avatar delete_group_avatar require_permission('user_groups')",
+      "router GET  list_user_groups catalog_reader",
+      "router GET /audience sharing_audience current_user",
+      "router GET /{user_group_id}/avatar get_group_avatar catalog_reader",
+      "router GET /{user_group_id}/members list_members require_permission('user_groups')",
+      "router PATCH /{user_group_id} update_user_group require_permission('user_groups')",
+      "router POST  create_user_group require_permission('user_groups')",
+      "router POST /{user_group_id}/avatar upload_group_avatar require_permission('user_groups')",
+      "router PUT /{user_group_id}/members replace_members require_permission('user_groups')"
+    ],
+    "user_roles.py": [
+      "router DELETE /{user_role_id} delete_user_role require_permission('user_roles')",
+      "router DELETE /{user_role_id}/avatar delete_role_avatar require_permission('user_roles')",
+      "router GET  list_user_roles require_any_permission('users', 'user_roles')",
+      "router GET /{user_role_id}/avatar get_role_avatar require_any_permission('users', 'user_roles')",
+      "router PATCH /{user_role_id} patch_user_role require_permission('user_roles')",
+      "router POST  create_user_role require_permission('user_roles')",
+      "router POST /{user_role_id}/avatar upload_role_avatar require_permission('user_roles')"
+    ],
+    "users.py": [
+      "router DELETE /{user_id} delete_user require_permission('users')",
+      "router DELETE /{user_id}/avatar delete_user_avatar require_permission('users')",
+      "router DELETE /{user_id}/mfa admin_reset_mfa require_permission('users')",
+      "router GET  list_users require_permission('users')",
+      "router GET /permissions list_permission_catalog current_user",
+      "router GET /{user_id} get_user require_permission('users')",
+      "router GET /{user_id}/avatar get_user_avatar current_user",
+      "router PATCH /{user_id} patch_user require_permission('users')",
+      "router POST  create_user require_permission('users')",
+      "router POST /batch batch_users require_permission('users')",
+      "router POST /{user_id}/avatar upload_user_avatar require_permission('users')",
+      "router POST /{user_id}/reset-password reset_password require_permission('users')",
+      "router POST /{user_id}/unlock-login unlock_user_login require_permission('users')"
+    ],
+    "voice.py": [
+      "admin_router DELETE /{provider_id} admin_delete_voice_provider require_permission('voice')",
+      "admin_router GET  admin_list_voice_providers require_permission('voice')",
+      "admin_router PATCH /{provider_id} admin_patch_voice_provider require_permission('voice')",
+      "admin_router POST  admin_create_voice_provider require_permission('voice')",
+      "admin_router POST /test-configuration admin_test_voice_configuration require_permission('voice')",
+      "admin_router POST /{provider_id}/test admin_test_voice_provider require_permission('voice')",
+      "router GET /active get_active_voice current_user",
+      "router GET /presets list_voice_presets current_user",
+      "router GET /providers list_voice_providers current_user",
+      "router POST /stt transcribe_audio current_user",
+      "router POST /tts synthesize_speech current_user",
+      "router PUT /active set_active_voice require_permission('voice')",
+      "router WEBSOCKET /stt-stream stream_transcription resolve_user_from_token(server, token)"
+    ],
+    "workspace.py": [
+      "router DELETE /agents/{agent_id}/workspace/file delete_workspace_file current_user",
+      "router GET /agents/{agent_id}/media/preview preview_media current_user",
+      "router GET /agents/{agent_id}/workspace/archive export_workspace_archive current_user",
+      "router GET /agents/{agent_id}/workspace/doc read_doc current_user",
+      "router GET /agents/{agent_id}/workspace/download download_file current_user",
+      "router GET /agents/{agent_id}/workspace/file read_file current_user",
+      "router GET /agents/{agent_id}/workspace/glob glob_files current_user",
+      "router GET /agents/{agent_id}/workspace/grep grep_files current_user",
+      "router GET /agents/{agent_id}/workspace/mention-index mention_index current_user",
+      "router GET /agents/{agent_id}/workspace/tree list_tree current_user",
+      "router POST /agents/{agent_id}/workspace/archive import_workspace_archive current_user",
+      "router POST /agents/{agent_id}/workspace/mkdir mkdir_workspace_dir current_user",
+      "router POST /agents/{agent_id}/workspace/move move_workspace_file current_user",
+      "router POST /agents/{agent_id}/workspace/upload upload_file current_user",
+      "router PUT /agents/{agent_id}/workspace/doc write_doc current_user",
+      "router PUT /agents/{agent_id}/workspace/file write_file current_user"
+    ],
+    "workspace_git.py": [
+      "router GET /agents/{agent_id}/git/diff workspace_git_diff current_user",
+      "router GET /agents/{agent_id}/git/history workspace_git_history current_user",
+      "router GET /agents/{agent_id}/git/log workspace_git_log current_user",
+      "router GET /agents/{agent_id}/git/status workspace_git_status current_user",
+      "router GET /settings/git settings_git current_user",
+      "router POST /agents/{agent_id}/git/commit workspace_git_commit current_user",
+      "router POST /agents/{agent_id}/git/discard workspace_git_discard current_user",
+      "router POST /agents/{agent_id}/git/message workspace_git_message current_user",
+      "router POST /agents/{agent_id}/git/push workspace_git_push current_user",
+      "router POST /agents/{agent_id}/git/stage workspace_git_stage current_user",
+      "router POST /agents/{agent_id}/git/unstage workspace_git_unstage current_user"
+    ],
+    "xhs_ops.py": [
+      "router DELETE /accounts/{account_id} delete_account current_user",
+      "router DELETE /projects/{project_id} delete_project current_user",
+      "router GET /accounts/{account_id} get_account current_user",
+      "router GET /accounts/{account_id}/audits account_audits current_user",
+      "router GET /accounts/{account_id}/change-orders account_change_orders current_user",
+      "router GET /accounts/{account_id}/comment-quota comment_quota current_user",
+      "router GET /accounts/{account_id}/diagnoses account_diagnoses current_user",
+      "router GET /audits/{audit_id} audit current_user",
+      "router GET /change-orders/{order_id} change_order current_user",
+      "router GET /device-bindings device_bindings current_user",
+      "router GET /diagnoses/{diagnosis_id} diagnosis current_user",
+      "router GET /playbook playbook current_user",
+      "router GET /projects projects current_user",
+      "router GET /projects/{project_id} project current_user",
+      "router GET /projects/{project_id}/accounts project_accounts current_user",
+      "router GET /projects/{project_id}/comments project_comments current_user",
+      "router GET /projects/{project_id}/plan-suggest plan_suggest current_user",
+      "router GET /runs runs current_user",
+      "router GET /runs/{run_id} run current_user",
+      "router PATCH /accounts/{account_id} update_account current_user",
+      "router PATCH /projects/{project_id} update_project current_user",
+      "router PATCH /runs/{run_id} update_run current_user",
+      "router POST /accounts/{account_id}/audits start_account_audit current_user",
+      "router POST /accounts/{account_id}/change-orders create_change_order current_user",
+      "router POST /accounts/{account_id}/diagnoses generate_diagnosis current_user",
+      "router POST /accounts/{account_id}/identity/read read_account_identity current_user",
+      "router POST /accounts/{account_id}/profile-draft/apply apply_account_profile current_user",
+      "router POST /accounts/{account_id}/profile-draft/confirm confirm_account_profile current_user",
+      "router POST /accounts/{account_id}/profile-draft/generate generate_account_profile current_user",
+      "router POST /accounts/{account_id}/profile-draft/readback readback_account_profile current_user",
+      "router POST /accounts/{account_id}/profile-draft/reconcile reconcile_account_profile current_user",
+      "router POST /accounts/{account_id}/takeover/authorize takeover_authorize current_user",
+      "router POST /accounts/{account_id}/takeover/device-hold/release takeover_device_hold_release current_user",
+      "router POST /accounts/{account_id}/takeover/identity/confirm takeover_identity_confirm current_user",
+      "router POST /accounts/{account_id}/takeover/identity/read takeover_identity_read current_user",
+      "router POST /accounts/{account_id}/takeover/pause takeover_pause current_user",
+      "router POST /accounts/{account_id}/takeover/plan/revert takeover_plan_revert current_user",
+      "router POST /accounts/{account_id}/takeover/resume takeover_resume current_user",
+      "router POST /audits/{audit_id}/baseline confirm_audit_baseline current_user",
+      "router POST /audits/{audit_id}/cancel cancel_audit current_user",
+      "router POST /change-orders/{order_id}/cancel cancel_change_order current_user",
+      "router POST /change-orders/{order_id}/confirm confirm_change_order current_user",
+      "router POST /change-orders/{order_id}/manual-check manual_check_change_order current_user",
+      "router POST /change-orders/{order_id}/observation/review review_change_order_observation current_user",
+      "router POST /change-orders/{order_id}/precheck precheck_change_order current_user",
+      "router POST /change-orders/{order_id}/rollback rollback_change_order current_user",
+      "router POST /change-orders/{order_id}/verify verify_change_order current_user",
+      "router POST /change-orders/{order_id}/visual-check visual_check_change_order current_user",
+      "router POST /comments/{comment_id}/review review_comment current_user",
+      "router POST /diagnoses/{diagnosis_id}/confirm confirm_diagnosis current_user",
+      "router POST /diagnoses/{diagnosis_id}/decisions diagnosis_decisions current_user",
+      "router POST /diagnoses/{diagnosis_id}/regenerate regenerate_diagnosis current_user",
+      "router POST /projects create_project current_user",
+      "router POST /projects/{project_id}/accounts create_account current_user",
+      "router POST /projects/{project_id}/accounts/transfer-device transfer_device current_user",
+      "router POST /projects/{project_id}/comment-runs start_comment_run current_user",
+      "router POST /projects/{project_id}/personas/confirm confirm_project_personas current_user",
+      "router POST /projects/{project_id}/personas/generate generate_project_personas current_user",
+      "router POST /projects/{project_id}/profile/confirm confirm_project_profile current_user",
+      "router POST /projects/{project_id}/profile/generate generate_project_profile current_user",
+      "router POST /projects/{project_id}/schedule/run-now run_daily_now current_user",
+      "router POST /runs create_planned_run current_user",
+      "router POST /runs/{run_id}/cancel cancel_run current_user",
+      "router POST /runs/{run_id}/comments/generate generate_run_comments current_user",
+      "router POST /runs/{run_id}/start start_run current_user",
+      "router PUT /change-orders/{order_id}/fields/{field}/image upload_change_order_image current_user"
+    ]
+  },
+  "channels": [
+    "dingtalk",
+    "discord",
+    "feishu",
+    "mqtt",
+    "octopbot",
+    "qq",
+    "slack",
+    "telegram",
+    "wecom",
+    "weixin",
+    "whatsapp",
+    "xiaoyi",
+    "yuanbao"
+  ],
+  "connectors": [
+    "agently-cli",
+    "baidu-map",
+    "caldav",
+    "cnb",
+    "ctrip-wendao",
+    "dida365",
+    "didi",
+    "dify",
+    "dingtalk-cli",
+    "eastmoney-mxds",
+    "feishu-cli",
+    "fliggy",
+    "gitea",
+    "github",
+    "kdocs",
+    "meituan-travel",
+    "notion",
+    "obsidian-cli",
+    "open-computer-use",
+    "openalex",
+    "qcc",
+    "qq-mail",
+    "qq-music",
+    "ragflow",
+    "tencent-ardot",
+    "tencent-docs",
+    "tencent-ima",
+    "tencent-lexiang",
+    "tencent-meeting",
+    "tencent-news",
+    "tencent-weiyun",
+    "wechat-reading",
+    "wecom-cli",
+    "weknora",
+    "wps-knowledgebase",
+    "youdao-note",
+    "yuandian",
+    "yuque-mcp"
+  ],
+  "dashboard_paths": [
+    "\"*\"",
+    "\"/\"",
+    "\"/account\"",
+    "\"/acp\"",
+    "\"/admin/advanced\"",
+    "\"/admin/agents\"",
+    "\"/admin/audit\"",
+    "\"/admin/backend\"",
+    "\"/admin/memory\"",
+    "\"/admin/models\"",
+    "\"/admin/plugins\"",
+    "\"/admin/security\"",
+    "\"/admin/shared-models\"",
+    "\"/admin/sso\"",
+    "\"/admin/storage\"",
+    "\"/admin/updates\"",
+    "\"/admin/users\"",
+    "\"/admin/voice\"",
+    "\"/advanced-settings\"",
+    "\"/agent-config\"",
+    "\"/apps\"",
+    "\"/apps/:pluginId\"",
+    "\"/apps/:pluginId/:appId\"",
+    "\"/apps/:pluginId/:appId/*\"",
+    "\"/bridge\"",
+    "\"/channels\"",
+    "\"/chat\"",
+    "\"/chat/:agentId\"",
+    "\"/chat/:agentId/:threadId\"",
+    "\"/connectors\"",
+    "\"/cron-jobs\"",
+    "\"/environments\"",
+    "\"/experts\"",
+    "\"/knowledge-bases\"",
+    "\"/local-settings\"",
+    "\"/mbti\"",
+    "\"/memory\"",
+    "\"/models\"",
+    "\"/octop/admin/audit\"",
+    "\"/octop/admin/users\"",
+    "\"/octop/channels\"",
+    "\"/octop/cron\"",
+    "\"/orca/admin/audit\"",
+    "\"/orca/admin/users\"",
+    "\"/orca/channels\"",
+    "\"/orca/cron\"",
+    "\"/personalization/*\"",
+    "\"/personalization/acp\"",
+    "\"/phone\"",
+    "\"/phone/adb\"",
+    "\"/phone/adb/screen\"",
+    "\"/phone/adb/shell\"",
+    "\"/phone/app\"",
+    "\"/plugins\"",
+    "\"/pwa-debug\"",
+    "\"/remote-android\"",
+    "\"/remote-browser\"",
+    "\"/remote-desktop\"",
+    "\"/remote-desktop/companion\"",
+    "\"/remote-desktop/desktop\"",
+    "\"/remote-desktop/phone\"",
+    "\"/remote-desktop/phone/screen\"",
+    "\"/remote-desktop/phone/shell\"",
+    "\"/remote-phone\"",
+    "\"/sessions\"",
+    "\"/skill-packages\"",
+    "\"/skills\"",
+    "\"/subagents\"",
+    "\"/sync\"",
+    "\"/tasks\"",
+    "\"/terminal\"",
+    "\"/token-usage\"",
+    "\"/tokens\"",
+    "\"/updates\"",
+    "\"/workbench\"",
+    "\"/workbench/browser\"",
+    "\"/workbench/cloud\"",
+    "\"/workbench/terminal\"",
+    "\"/workspace\"",
+    "legacyCarePaths.care",
+    "legacyCarePaths.episodes",
+    "legacyCarePaths.libraryEpisodes",
+    "legacyCarePaths.proactive",
+    "string;"
+  ],
+  "enterprise_tools": [
+    "enterprise_image",
+    "enterprise_search",
+    "enterprise_video"
+  ],
+  "permission_groups": {
+    "ADVANCED_TAB_PERMISSIONS": {
+      "backup": [
+        "backup"
+      ],
+      "captcha": [
+        "captcha"
+      ],
+      "config": [
+        "app_config"
+      ],
+      "env-vars": [
+        "envs"
+      ],
+      "https": [
+        "tls"
+      ],
+      "observability": [
+        "observability"
+      ],
+      "updates": [
+        "update"
+      ],
+      "webauthn": [
+        "captcha"
+      ]
+    },
+    "CONNECTOR_TAB_PERMISSIONS": {
+      "builtin": [
+        "connector_builtin"
+      ],
+      "enabled": [
+        "connector_enabled"
+      ]
+    },
+    "NAV_PERMISSIONS": {
+      "acp": [
+        "acp"
+      ],
+      "admin-advanced": [
+        "PERM.advancedPage"
+      ],
+      "admin-plugins": [
+        "PERM.plugins"
+      ],
+      "admin-security": [
+        "PERM.securityPage"
+      ],
+      "admin-storage": [
+        "PERM.storage"
+      ],
+      "admin-users": [
+        "PERM.usersPage"
+      ],
+      "bridge": [
+        "PERM.bridge"
+      ],
+      "channels": [
+        "PERM.channels"
+      ],
+      "connectors": [
+        "PERM.connectors"
+      ],
+      "experts": [
+        "PERM.experts"
+      ],
+      "knowledge-bases": [
+        "PERM.knowledgeBasesPage"
+      ],
+      "models": [
+        "PERM.modelsPage"
+      ],
+      "personalization": [
+        "PERM.personalization"
+      ],
+      "phone": [
+        "PERM.mobile"
+      ],
+      "remote-desktop": [
+        "PERM.desktop"
+      ],
+      "remote-phone": [
+        "PERM.mobile"
+      ],
+      "skill-packages": [
+        "PERM.skillPackages"
+      ],
+      "tasks": [
+        "PERM.tasks"
+      ],
+      "token-usage": [
+        "PERM.tokenUsage"
+      ],
+      "workbench": [
+        "PERM.workbench"
+      ]
+    },
+    "PERM": {
+      "advancedPage": [
+        "app_config",
+        "backup",
+        "captcha",
+        "envs",
+        "observability",
+        "tls",
+        "update"
+      ],
+      "agentPlugins": [
+        "agent_plugins"
+      ],
+      "bridge": [
+        "bridge"
+      ],
+      "browser": [
+        "browser"
+      ],
+      "channels": [
+        "channels"
+      ],
+      "cloud": [
+        "cloud"
+      ],
+      "connectors": [
+        "connector_builtin",
+        "connector_custom",
+        "connector_enabled"
+      ],
+      "desktop": [
+        "desktop"
+      ],
+      "experts": [
+        "experts"
+      ],
+      "knowledgeBases": [
+        "knowledge_bases"
+      ],
+      "knowledgeBasesPage": [
+        "knowledge_bases",
+        "knowledge_settings"
+      ],
+      "knowledgeSettings": [
+        "knowledge_settings"
+      ],
+      "mbti": [
+        "mbti"
+      ],
+      "memory": [
+        "memory"
+      ],
+      "memoryDefaults": [
+        "memory_defaults"
+      ],
+      "mobile": [
+        "mobile"
+      ],
+      "modelsPage": [
+        "model_chat",
+        "model_decision",
+        "model_embedding",
+        "model_generation",
+        "model_phone",
+        "ollama_models",
+        "onnx_models",
+        "providers",
+        "search",
+        "voice"
+      ],
+      "personalization": [
+        "agent_plugins",
+        "mbti",
+        "memory",
+        "memory_defaults",
+        "skill_builtin",
+        "skill_market",
+        "skills",
+        "subagents",
+        "tools"
+      ],
+      "plugins": [
+        "plugin_market",
+        "plugins",
+        "themes"
+      ],
+      "securityPage": [
+        "admin_console",
+        "security_filesystem",
+        "security_hitl",
+        "security_pii",
+        "security_skill_scan",
+        "security_tool_guard"
+      ],
+      "skillPackages": [
+        "skill_packages"
+      ],
+      "skills": [
+        "skills"
+      ],
+      "storage": [
+        "storage_backends"
+      ],
+      "subagents": [
+        "subagents"
+      ],
+      "tasks": [
+        "tasks"
+      ],
+      "terminal": [
+        "terminal"
+      ],
+      "tokenUsage": [
+        "token_usage"
+      ],
+      "tools": [
+        "tools"
+      ],
+      "usersPage": [
+        "sso_dingtalk",
+        "sso_feishu",
+        "sso_ldap",
+        "sso_oidc",
+        "sso_wecom",
+        "user_groups",
+        "user_roles",
+        "users"
+      ],
+      "workbench": [
+        "browser",
+        "cloud",
+        "terminal"
+      ]
+    },
+    "PERSONALIZATION_TAB_PERMISSIONS": {
+      "channels": [
+        "channels"
+      ],
+      "mbti": [
+        "mbti"
+      ],
+      "memory": [
+        "memory",
+        "memory_defaults"
+      ],
+      "plugins": [
+        "agent_plugins"
+      ],
+      "skills": [
+        "skill_builtin",
+        "skill_market",
+        "skills"
+      ],
+      "subagents": [
+        "subagents"
+      ],
+      "tools": [
+        "tools"
+      ]
+    },
+    "PLUGIN_TAB_PERMISSIONS": {
+      "installed": [
+        "plugins"
+      ],
+      "market": [
+        "plugin_market"
+      ],
+      "themes": [
+        "themes"
+      ]
+    },
+    "SECURITY_TAB_PERMISSIONS": {
+      "audit": [
+        "admin_console"
+      ],
+      "filesystem": [
+        "security_filesystem"
+      ],
+      "hitl": [
+        "security_hitl"
+      ],
+      "pii": [
+        "security_pii"
+      ],
+      "skill_scan": [
+        "security_skill_scan"
+      ],
+      "tool_guard": [
+        "security_tool_guard"
+      ]
+    },
+    "USERS_TAB_PERMISSIONS": {
+      "dingtalk": [
+        "sso_dingtalk"
+      ],
+      "feishu": [
+        "sso_feishu"
+      ],
+      "groups": [
+        "user_groups"
+      ],
+      "ldap": [
+        "sso_ldap"
+      ],
+      "local": [
+        "users"
+      ],
+      "oidc": [
+        "sso_oidc"
+      ],
+      "roles": [
+        "user_roles"
+      ],
+      "wecom": [
+        "sso_wecom"
+      ]
+    }
+  },
+  "permissions": {
+    "admin_console": "admin",
+    "agent_plugins": "settings",
+    "app_config": "admin",
+    "backup": "admin",
+    "bridge": "settings",
+    "browser": "control",
+    "captcha": "admin",
+    "channels": "settings",
+    "cloud": "control",
+    "connector_builtin": "settings",
+    "connector_custom": "settings",
+    "connector_enabled": "settings",
+    "desktop": "control",
+    "envs": "admin",
+    "experts": "nav",
+    "knowledge_bases": "settings",
+    "knowledge_settings": "admin",
+    "mbti": "settings",
+    "memory": "settings",
+    "memory_defaults": "admin",
+    "mobile": "control",
+    "model_decision": "admin",
+    "model_generation": "admin",
+    "observability": "admin",
+    "ollama_models": "admin",
+    "onnx_models": "admin",
+    "plugin_market": "admin",
+    "plugins": "admin",
+    "providers": "admin",
+    "search": "admin",
+    "security_filesystem": "admin",
+    "security_hitl": "admin",
+    "security_pii": "admin",
+    "security_skill_scan": "admin",
+    "security_tool_guard": "admin",
+    "skill_builtin": "settings",
+    "skill_market": "settings",
+    "skill_packages": "settings",
+    "skills": "settings",
+    "sso_dingtalk": "admin",
+    "sso_feishu": "admin",
+    "sso_ldap": "admin",
+    "sso_oidc": "admin",
+    "sso_wecom": "admin",
+    "storage_backends": "admin",
+    "subagents": "settings",
+    "tasks": "nav",
+    "terminal": "control",
+    "themes": "admin",
+    "tls": "admin",
+    "token_usage": "nav",
+    "tools": "settings",
+    "update": "admin",
+    "user_groups": "admin",
+    "user_roles": "admin",
+    "users": "admin",
+    "voice": "admin"
+  },
+  "router_mounts": [
+    "acp.router /api",
+    "admin.router /api/admin",
+    "admin_providers_router /api/admin/providers",
+    "admin_storage_router /api/admin/storage-backends",
+    "admin_voice_router /api/admin/voice/providers",
+    "agent_files.router /api",
+    "agent_mcp.router /api",
+    "agent_tools.router /api",
+    "agents.router /api/agents",
+    "app_config.router /api",
+    "auth.router /api/auth",
+    "auth_device.router /api/auth",
+    "auth_ldap.router /api/auth",
+    "auth_mfa.router /api/auth",
+    "auth_oauth.router /api/auth",
+    "auth_oidc.router /api/auth",
+    "backup.router /api/admin",
+    "branding.router /api",
+    "bridge.router /api",
+    "browser.router /api",
+    "channels.router /api",
+    "chat.router /api",
+    "cloud.router /api/cloud",
+    "cloud_files_router /api/enterprise/files",
+    "codex_memory_review.router /api",
+    "computer_use.router /api",
+    "connectors.router /api",
+    "cron.router /api",
+    "decision_router /api",
+    "desktop.router /api",
+    "enterprise.router /api/enterprise",
+    "enterprise_internal.router /api",
+    "envs.router /api",
+    "experts.router /api",
+    "file_checkpoints.router /api",
+    "filesystem_router /api/filesystem",
+    "health.router /api/health",
+    "i18n.router /api",
+    "internal_mcp.router /api",
+    "invites.admin_router /api/users/invites",
+    "invites.public_router /api/auth/invite",
+    "knowledge_bases.router /api",
+    "local_settings_router /api/local-settings",
+    "managed.router /api",
+    "mbti.router /api",
+    "media_generation.router /api/admin/media-generation",
+    "memory.router /api",
+    "memory_defaults_router /api",
+    "memory_mcp.router /api",
+    "memory_portable.router /api",
+    "memory_sharing.router /api",
+    "memory_storage.router /api",
+    "mobile.companion_router /api",
+    "mobile.router /api",
+    "observability_router /api/admin/observability",
+    "ollama_models.router /api",
+    "onnx_models.router /api",
+    "plugin_apps.router /api",
+    "plugins.router /api",
+    "preferences.router /api",
+    "proactive_care.router /api",
+    "projects.router /api",
+    "providers.router /api/providers",
+    "search.router /api",
+    "security_router /api/admin/security",
+    "settings.router /api",
+    "setup.router /api",
+    "skill_packages.router /api",
+    "skills.router /api",
+    "slash.router /api",
+    "storage_backends_user_router /api/storage-backends",
+    "subagents.router /api",
+    "tailscale.router /api",
+    "teams.router /api",
+    "terminal.router /api",
+    "text_assist.router /api",
+    "themes.router /api",
+    "tls_router /api/admin/tls",
+    "update.router /api",
+    "uploads.router /api",
+    "usage.admin_router /api/admin",
+    "usage.router /api",
+    "user_groups.router /api/user-groups",
+    "user_roles.router /api/users/roles",
+    "users.router /api/users",
+    "voice.router /api/voice",
+    "workspace.router /api",
+    "workspace_git.router /api",
+    "xhs_ops.router /api"
+  ],
+  "tools": [
+    "acp_runner",
+    "agent_list",
+    "ask_agent",
+    "ask_user_question",
+    "brave_search",
+    "browser_use",
+    "cronjob_create",
+    "cronjob_delete",
+    "cronjob_get",
+    "cronjob_list",
+    "cronjob_run_now",
+    "cronjob_update",
+    "current_time",
+    "deepseek_search",
+    "desktop_screenshot",
+    "edit_file",
+    "execute",
+    "generate_3d",
+    "generate_image",
+    "generate_video",
+    "glob",
+    "google_search",
+    "grep",
+    "kimi_search",
+    "ls",
+    "memory_get",
+    "memory_save",
+    "memory_search",
+    "mobile_handoff_to_user",
+    "mobile_launch_app",
+    "mobile_screenshot",
+    "mobile_swipe",
+    "mobile_tap",
+    "mobile_ui_dump",
+    "octop_api",
+    "phone_cancel_task",
+    "phone_get_task_result",
+    "phone_list_devices",
+    "phone_run_task",
+    "phone_run_task_batch",
+    "read_env_file",
+    "read_file",
+    "search_knowledge",
+    "searchfree_search",
+    "send_file_to_user",
+    "task",
+    "tavily_search",
+    "web_fetch",
+    "write_env_file",
+    "write_file",
+    "write_todos",
+    "yuanbao_search"
+  ]
+}

@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 from http.cookies import SimpleCookie
 from typing import Any, Literal, cast
@@ -18,6 +20,7 @@ from pydantic import BaseModel, Field
 from octop.api.deps import current_user, get_server
 from octop.infra import (
     cloud_files,
+    enterprise_client,
     enterprise_env,
     enterprise_gateway,
     enterprise_plugins,
@@ -27,24 +30,118 @@ from octop.infra import (
 from octop.infra.agents.plugins import plugin_scope
 from octop.infra.agents.plugins.bundled import default_bundled_plugins_root
 from octop.infra.agents.plugins.plugin_tool_defaults import merge_plugins_enabled_settings
+from octop.infra.enterprise_access import store_access, suspend_access
 from octop.infra.enterprise_client import expire_session
 from octop.infra.enterprise_client import session_entry as load_session_entry
+from octop.infra.enterprise_device import (
+    app_version,
+    is_registered,
+    mark_registered,
+    registration_body,
+)
 from octop.infra.enterprise_device import headers as device_headers
-from octop.infra.enterprise_device import is_registered, mark_registered, registration_body
 from octop.infra.enterprise_memory_sharing import record_policy as record_memory_sharing_policy
 from octop.infra.enterprise_policy import enterprise_policy_permissions
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.users.resource_policy import (
+    NO_MANAGED_BACKEND,
+    POLICY_ALLOWED_BACKEND_TYPES,
+    POLICY_DEFAULT_BACKEND_TYPE,
     POLICY_MAX_AGENTS,
     POLICY_MAX_CONCURRENT_TASKS,
     POLICY_TASK_TIMEOUT_MINUTES,
+    POLICY_TOKEN_QUOTA,
     active_policy_value,
 )
 from octop.infra.utils.env_file import env_file_path, load_env_file
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
+
+async def _refresh_background(server: Any) -> None:
+    from octop.infra.enterprise_wipe import retry_receipts
+
+    await retry_receipts(server)
+    last = server.__dict__.setdefault("_enterprise_refreshed", {})
+    signed_in = []
+    for user in server.user_manager.list():
+        if user.is_admin:
+            continue
+        with suppress(OctopError):
+            _session_entry(server, user.id)
+            signed_in.append(user.id)
+    owner = enterprise_client.foreground_id(server)
+    if owner is None:
+        # Upgrade from an older client. Preserve the owner of the existing
+        # managed provider and never elect the first of several saved users.
+        repo = getattr(server.services, "provider_repo", None)
+        old = (
+            enterprise_gateway.owner_user_id(enterprise_gateway.managed_row(repo)) if repo else None
+        )
+        candidate = old if old in signed_in else signed_in[0] if len(signed_in) == 1 else None
+        if candidate is not None:
+            enterprise_client.set_foreground(server, candidate)
+            owner = candidate
+    for uid in signed_in:
+        if time.monotonic() - last.get(uid, -60) < 45:
+            continue
+        try:
+            if uid == owner:
+                await _snapshot(server, uid)
+            elif is_registered(server, uid):
+                await _refresh_member_only(server, uid)
+                last[uid] = time.monotonic()
+        except OctopError:
+            continue
+        except Exception:
+            logger.warning("Enterprise refresh deferred for member %s", uid)
+
+
+async def _refresh_member_only(server: Any, uid: int) -> None:
+    """Revoke grants and process device cleanup without applying another account's globals."""
+    entry = _session_entry(server, uid)
+    try:
+        await _upstream(server, uid, "GET", "/desktop/v1/me")
+        payload = await _upstream(server, uid, "GET", "/desktop/v1/policy")
+    except OctopError as exc:
+        if exc.status == 403 and getattr(server, "_enterprise_auth_sessions", {}).get(uid) is entry:
+            from octop.infra.enterprise_wipe import check
+
+            suspend_access(server, uid)
+            enterprise_gateway.forget(server, uid)
+            await check(server, uid)
+        raise
+    if _session_entry(server, uid) is not entry or enterprise_client.foreground_id(server) == uid:
+        return
+    _apply_version_floor(server, uid, payload)
+    _apply_member_grants(server, uid, payload)
+
+
+@asynccontextmanager
+async def _lifespan(app: Any) -> AsyncIterator[None]:
+    server = getattr(app.state, "octop_server", None)
+    if not getattr(getattr(server, "config", None), "enterprise_backend_url", None):
+        yield
+        return
+
+    async def monitor() -> None:
+        while True:
+            try:
+                await _refresh_background(server)
+            except Exception:
+                logger.warning("Could not refresh managed desktop sessions")
+            await asyncio.sleep(30)
+
+    task = asyncio.create_task(monitor(), name="enterprise-desktop-refresh")
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+router = APIRouter(lifespan=_lifespan)
 
 
 def _object(value: Any) -> dict[str, Any]:
@@ -176,6 +273,19 @@ async def _upstream(
             detail = response.json().get("error", {}).get("message", "enterprise request failed")
         except (ValueError, TypeError):
             detail = "enterprise request failed"
+        if response.status_code == 403 and path in {
+            "/desktop/v1/me",
+            "/desktop/v1/policy",
+            "/desktop/v1/device/register",
+            "/desktop/v1/device/key",
+            "/desktop/v1/heartbeat",
+        }:
+            raise OctopError(
+                ErrorCode.FORBIDDEN,
+                str(detail),
+                status=403,
+                details={"reason": "enterprise_inactive"},
+            )
         raise OctopError(ErrorCode.AUTH_FAILED, str(detail), status=response.status_code)
     if response.status_code == 204:
         return {}
@@ -277,7 +387,24 @@ def _apply_expert_limit(server: Any, user_id: int, policy_raw: dict[str, Any]) -
     repo = getattr(getattr(server, "services", None), "user_policy_repo", None)
     if not isinstance(limits, dict) or repo is None:
         return
+    desktop = _object(body.get("desktop")) if isinstance(body, dict) else {}
+    if desktop.get("schema") == 2:
+        limits = {**limits, "token_quota": limits.get("token_quota")}
+        resources = _object(body.get("resources")) if isinstance(body, dict) else {}
+        allowed = resources.get("backend.types")
+        for name, value in (
+            (
+                POLICY_ALLOWED_BACKEND_TYPES,
+                (",".join(allowed) if allowed else NO_MANAGED_BACKEND)
+                if isinstance(allowed, list)
+                else None,
+            ),
+            (POLICY_DEFAULT_BACKEND_TYPE, desktop.get("default_backend_type") or None),
+        ):
+            if active_policy_value(repo.get(user_id, name)) != value:
+                repo.merge(user_id, {name: value})
     for limit_key, policy_key in (
+        ("token_quota", POLICY_TOKEN_QUOTA),
         ("max_experts", POLICY_MAX_AGENTS),
         ("max_concurrent_tasks", POLICY_MAX_CONCURRENT_TASKS),
         ("task_timeout_minutes", POLICY_TASK_TIMEOUT_MINUTES),
@@ -341,6 +468,17 @@ async def _sync_enterprise_security(server: Any, user_id: int, policy_raw: dict[
         security if isinstance(security, dict) else None,
         caps if isinstance(caps, dict) else {},
     )
+    if isinstance(body, dict) and _object(body.get("desktop")).get("schema") == 2:
+        from octop.infra.backup.auto import apply_auto_backup_schedule
+
+        backup = _object(body["desktop"].get("backup"))
+        serialized = json.dumps(backup, sort_keys=True)
+        if settings.get("enterprise.backup") != serialized:
+            settings.set("enterprise.backup", serialized)
+            cron = getattr(getattr(server, "app_runtime", None), "cron_manager", None)
+            if cron is not None:
+                apply_auto_backup_schedule(cron, server=server)
+        rules = enterprise_security.for_member(settings, user_id)
     if enterprise_security.store(settings, rules):
         runtime = getattr(server, "app_runtime", None)
         if runtime is not None:
@@ -398,6 +536,9 @@ def _policy_payload(raw: dict[str, Any], *, updated_at: str) -> dict[str, Any]:
     modules = _object(policy.get("modules"))
     caps = _object(policy.get("caps"))
     locks = _object(policy.get("locks"))
+    hitl = _object(locks.get("lock.hitl"))
+    desktop = _object(policy.get("desktop"))
+    keys = enterprise_policy_permissions(raw)
 
     def allow(module_key: str, cap_key: str | None = None) -> bool:
         if modules.get(module_key) == "allow":
@@ -413,11 +554,24 @@ def _policy_payload(raw: dict[str, Any], *, updated_at: str) -> dict[str, Any]:
         "version": str(raw.get("version", raw.get("policy_version", 1))),
         "updatedAt": updated_at,
         "modules": {str(key): str(value) for key, value in modules.items()},
-        "toolApprovalForced": bool(locks.get("tool_approval", True)),
-        "approvalMode": "every",
-        "piiRedaction": bool(locks.get("pii_redaction", True)),
+        "permissions": keys,
+        "schema": desktop.get("schema", 1),
+        "upgradeRequired": desktop.get("upgrade_required"),
+        "deviceSettings": _object(desktop.get("device")),
+        "backendTypes": resources.get("backend.types"),
+        "defaultBackendType": desktop.get("default_backend_type") or None,
+        "channels": _list(desktop.get("channels")),
+        "channelTypes": resources.get("channel.types"),
+        "managedChannelsOnly": "channel.allowlist" in resources,
+        "fleet": _object(desktop.get("fleet")),
+        "skillInstall": desktop.get("skill_install", "deny"),
+        "skillAllowlist": _strings(resources.get("skill.allowlist")),
+        "toolGuard": locks.get("lock.tool_guard", "standard"),
+        "toolApprovalForced": bool(hitl.get("enabled", locks.get("tool_approval", True))),
+        "approvalMode": "every" if hitl.get("scope") != "high_risk" else "high_risk",
+        "piiRedaction": bool(locks.get("lock.pii_redact", locks.get("pii_redaction", True))),
         "secretRedaction": bool(locks.get("secret_redaction", True)),
-        "syncLocked": bool(locks.get("sync", False)),
+        "syncLocked": bool(locks.get("lock.sync_required", locks.get("sync", False))),
         "localModelsAllowed": bool(
             resources.get("model.local.enabled", resources.get("local_models", False))
         ),
@@ -439,11 +593,14 @@ def _policy_payload(raw: dict[str, Any], *, updated_at: str) -> dict[str, Any]:
         "fsDenyRoots": _strings(_object(caps.get("cap.fs")).get("deny_roots")),
         "denyCommands": _strings(_object(caps.get("cap.shell")).get("deny_commands")),
         "capabilities": [
-            {"key": "shell", "allowed": allow("terminal", "cap.shell")},
-            {"key": "files", "allowed": allow("terminal", "cap.fs")},
-            {"key": "browser", "allowed": allow("browser", "cap.browser")},
-            {"key": "adb", "allowed": allow("mobile", "cap.phone.adb")},
-            {"key": "remoteDesktop", "allowed": allow("desktop", "cap.remote_desktop")},
+            {"key": "shell", "allowed": "terminal" in keys},
+            {"key": "files", "allowed": allow("files", "cap.fs")},
+            {"key": "browser", "allowed": "browser" in keys},
+            {
+                "key": "adb",
+                "allowed": ("mobile_adb" in keys if desktop else allow("adb", "cap.phone.adb")),
+            },
+            {"key": "remoteDesktop", "allowed": "desktop" in keys},
             {"key": "localModels", "allowed": bool(resources.get("model.local.enabled", False))},
         ],
     }
@@ -467,14 +624,65 @@ def _model_row(raw: dict[str, Any], *, allowed: bool = True) -> dict[str, Any]:
 
 
 async def _snapshot(server: Any, user_id: int) -> dict[str, Any]:
-    me, policy_raw, resources, device_key, usage = await _load_snapshot_inputs(server, user_id)
-    enterprise_gateway.schedule_sync(server, user_id, policy=policy_raw)
-    enterprise_permissions = enterprise_policy_permissions(policy_raw)
+    # UI navigation, events and the tray fallback can overlap. Do not let a
+    # previous member session commit a late response into a new login.
+    async with enterprise_client.desktop_lock(server):
+        session = _session_entry(server, user_id)
+        if not enterprise_client.owns_desktop(server, user_id):
+            raise OctopError(ErrorCode.FORBIDDEN, "Desktop session changed", status=409)
+        if enterprise_client.foreground_id(server) is None:
+            enterprise_client.set_foreground(server, user_id)
+        try:
+            result = await _load_snapshot(server, user_id, session)
+        except OctopError as exc:
+            if (
+                exc.status == 403
+                and (exc.details or {}).get("reason") == "enterprise_inactive"
+                and getattr(server, "_enterprise_auth_sessions", {}).get(user_id) is session
+            ):
+                suspend_access(server, user_id)
+                enterprise_gateway.forget(server, user_id)
+                enterprise_client.release_desktop(server, user_id)
+                from octop.infra import enterprise_channels
+
+                with suppress(Exception):
+                    await enterprise_channels.reconcile(server, user_id, clear=True)
+                    await enterprise_gateway.remove_provider(server, user_id)
+            raise
+        server.__dict__.setdefault("_enterprise_refreshed", {})[user_id] = time.monotonic()
+        return result
+
+
+def _apply_member_grants(server: Any, user_id: int, policy_raw: dict[str, Any]) -> None:
+    permissions = enterprise_policy_permissions(policy_raw)
+    store_access(server.services.settings_repo, user_id, policy_raw)
     record_memory_sharing_policy(server, user_id, policy_raw)
-    local_user = server.user_manager.get_by_id(user_id) if server.user_manager is not None else None
-    if local_user is not None and local_user.permissions != enterprise_permissions:
-        local_user.permissions = enterprise_permissions
-        server.services.user_repo.set_permissions(user_id, enterprise_permissions)
+    local = server.user_manager.get_by_id(user_id) if server.user_manager is not None else None
+    if local is not None and local.permissions != permissions:
+        local.permissions = permissions
+        server.services.user_repo.set_permissions(user_id, permissions)
+    _apply_expert_limit(server, user_id, policy_raw)
+
+
+def _apply_version_floor(server: Any, user_id: int, policy: dict[str, Any]) -> bool:
+    desktop = _object(_object(policy.get("policy")).get("desktop"))
+    minimum = desktop.get("minimum_version")
+    if minimum and tuple(map(int, app_version().split("."))) < tuple(
+        map(int, str(minimum).split("."))
+    ):
+        desktop.update(permissions=[], upgrade_required=minimum)
+        enterprise_gateway.forget(server, user_id)
+        return True
+    return False
+
+
+async def _load_snapshot(server: Any, user_id: int, session: dict[str, str]) -> dict[str, Any]:
+    me, policy_raw, resources, device_key, usage = await _load_snapshot_inputs(server, user_id)
+    if _session_entry(server, user_id) is not session:
+        raise OctopError(ErrorCode.FORBIDDEN, "session changed", status=409)
+    if not _object(_object(policy_raw.get("policy")).get("desktop")).get("upgrade_required"):
+        enterprise_gateway.schedule_sync(server, user_id, policy=policy_raw)
+    _apply_member_grants(server, user_id, policy_raw)
     updated_at = datetime.now(UTC).isoformat()
     tenant_raw = _object(me.get("tenant"))
     member_raw = _object(me.get("member"))
@@ -486,18 +694,23 @@ async def _snapshot(server: Any, user_id: int) -> dict[str, Any]:
         # Older control-plane responses did not expose a member quota. Keep
         # those tenants usable while preferring an explicit member limit.
         quota_points = max(balance, month_usage, 1.0)
-    _apply_expert_limit(server, user_id, policy_raw)
     policy = _policy_payload(policy_raw, updated_at=updated_at)
     files = cloud_files.summary(server.services.settings_repo, user_id)
-    files_policy = cloud_files.load_status(server.services.settings_repo)
+    files_policy = cloud_files.load_status(server.services.settings_repo, user_id)
     raw_policy = policy_raw.get("policy")
     policy_body = _object(raw_policy)
     policy_resources = _object(policy_body.get("resources"))
     allowlist = policy_resources.get("model.allowlist", [])
     allowlist = allowlist if isinstance(allowlist, list) else []
     resource_models = _list(resources.get("models"))
-    cloud_models = [_model_row(row) for row in resource_models if isinstance(row, dict)]
-    if not cloud_models:
+    cloud_models = [
+        _model_row(row)
+        for row in resource_models
+        if isinstance(row, dict)
+        and row.get("alias", row.get("id")) in allowlist
+        and row.get("enabled", True)
+    ]
+    if not resource_models:
         cloud_models = [
             _model_row({"alias": alias, "isDefault": i == 0}) for i, alias in enumerate(allowlist)
         ]
@@ -505,9 +718,14 @@ async def _snapshot(server: Any, user_id: int) -> dict[str, Any]:
     # Do not fabricate a local/default model here.
     local_raw = _object(resources.get("local"))
     local_models = []
-    if local_raw.get("enabled"):
+    local_allowed = policy_resources.get("model.local.allowlist")
+    if local_raw.get("enabled") and policy_resources.get("model.local.enabled"):
         for row in _list(local_raw.get("models")):
-            if isinstance(row, dict) and row.get("allowed", True):
+            if (
+                isinstance(row, dict)
+                and row.get("allowed", True)
+                and (local_allowed is None or row.get("name", row.get("id")) in local_allowed)
+            ):
                 local_models.append(
                     {
                         "id": str(row.get("id") or row.get("alias") or row.get("name") or ""),
@@ -557,7 +775,7 @@ async def _snapshot(server: Any, user_id: int) -> dict[str, Any]:
             "quotaPoints": quota_points,
             "resetAt": _next_month(),
         },
-        "app": {"version": "1.2.0", "latestVersion": None, "channel": "stable"},
+        "app": {"version": app_version(), "latestVersion": None, "channel": "stable"},
         "policy": policy,
         "devices": devices,
         "usage": {
@@ -582,6 +800,7 @@ async def _snapshot(server: Any, user_id: int) -> dict[str, Any]:
         "cloudFiles": {
             "state": files["cloud"],
             "expertChoice": bool(files_policy.get("expert_choice", True)),
+            "canUpload": bool(files_policy.get("can_upload", files["cloud"] == "on")),
             "maxFileBytes": int(files_policy.get("max_file_bytes") or 0),
             "experts": files["experts"],
             "files": files["files"],
@@ -598,6 +817,7 @@ async def _snapshot(server: Any, user_id: int) -> dict[str, Any]:
 async def _load_snapshot_inputs(
     server: Any, user_id: int
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
+    session = _session_entry(server, user_id)
     if not is_registered(server, user_id):
         await _upstream(
             server,
@@ -606,16 +826,40 @@ async def _load_snapshot_inputs(
             "/desktop/v1/device/register",
             body=registration_body(server, user_id),
         )
+        if _session_entry(server, user_id) is not session:
+            raise OctopError(ErrorCode.FORBIDDEN, "session changed", status=409)
         mark_registered(server, user_id)
-    me = await _upstream(server, user_id, "GET", "/desktop/v1/me")
+    try:
+        me = await _upstream(server, user_id, "GET", "/desktop/v1/me")
+    except OctopError as exc:
+        if exc.status == 403:
+            from octop.infra.enterprise_wipe import check
+
+            try:
+                await check(server, user_id)
+            except Exception:
+                logger.warning("Device action pending for member %s", user_id)
+        raise
     policy = await _upstream(server, user_id, "GET", "/desktop/v1/policy")
-    resources = await _upstream(server, user_id, "GET", "/org/v1/resources")
+    if _session_entry(server, user_id) is not session:
+        raise OctopError(ErrorCode.FORBIDDEN, "session changed", status=409)
+    desktop = _object(_object(policy.get("policy")).get("desktop"))
+    if _apply_version_floor(server, user_id, policy):
+        store_access(server.services.settings_repo, user_id, policy)
+        return me, policy, {}, {}, {}
+    store_access(getattr(server.services, "settings_repo", None), user_id, policy)
+    # The signed per-member catalogue avoids requiring organization read rights.
+    resources = (
+        _object(desktop.get("catalog"))
+        if desktop.get("schema") == 2
+        else await _upstream(server, user_id, "GET", "/org/v1/resources")
+    )
     device_key = await _upstream(server, user_id, "GET", "/desktop/v1/device/key")
     presence = getattr(server, "enterprise_lan_presence", None)
     lan_pairing = await presence.current_payload() if presence is not None else None
     heartbeat_body: dict[str, Any] = {
         "device_id": device_key.get("device_id", "dev_demo"),
-        "app_version": "1.2.0",
+        "app_version": app_version(),
         "pending_sync": 0,
     }
     if lan_pairing is not None:
@@ -630,10 +874,39 @@ async def _load_snapshot_inputs(
     if presence is not None:
         presence.notify()
     usage = await _upstream(server, user_id, "GET", "/desktop/v1/usage")
-    await _sync_enterprise_plugins(server, user_id, str(device_key.get("device_id") or ""))
+    version = policy.get("policy_version", policy.get("version"))
+    plugin_versions = server.__dict__.setdefault("_enterprise_plugin_versions", {})
+    if version is not None and plugin_versions.get(user_id) != version:
+        await _sync_enterprise_plugins(
+            server, user_id, str(device_key.get("device_id") or ""), force=True
+        )
+        plugin_versions[user_id] = version
+    else:
+        await _sync_enterprise_plugins(server, user_id, str(device_key.get("device_id") or ""))
     await _sync_enterprise_security(server, user_id, policy)
+    if "tracing" in desktop:
+        from octop.infra import enterprise_tracing
+
+        try:
+            await enterprise_tracing.sync(server, user_id, _object(desktop["tracing"]))
+        except Exception:
+            logger.warning("Could not initialize the enterprise trace exporter")
     await _sync_enterprise_env(server, user_id)
     await _sync_enterprise_sandbox(server, user_id)
+    if desktop.get("schema") == 2:
+        from octop.infra import enterprise_channels
+
+        try:
+            await enterprise_channels.reconcile(server, user_id)
+        except Exception:
+            logger.warning("Enterprise channel refresh deferred for member %s", user_id)
+    if "inventory_enabled" in desktop:
+        from octop.infra.enterprise_inventory import report
+
+        try:
+            await report(server, user_id, desktop["inventory_enabled"] is True)
+        except Exception:
+            logger.warning("Resource directory report deferred for member %s", user_id)
     await _sync_cloud_files_status(server, user_id)
     return me, policy, resources, device_key, usage
 
@@ -645,7 +918,7 @@ async def _sync_cloud_files_status(server: Any, user_id: int) -> None:
     except OctopError as exc:
         if exc.status == 401:
             raise
-        cloud_files.store_status(server.services.settings_repo, None)
+        cloud_files.store_status(server.services.settings_repo, None, user_id)
 
 
 async def _load_devices(server: Any, user_id: int, current_id: str) -> list[dict[str, Any]]:
@@ -976,7 +1249,7 @@ async def sync(
     lan_pairing = await presence.current_payload() if presence is not None else None
     heartbeat_body: dict[str, Any] = {
         "device_id": device.get("device_id", "dev_demo"),
-        "app_version": "1.2.0",
+        "app_version": app_version(),
         "pending_sync": 0,
     }
     if lan_pairing is not None:
@@ -1143,6 +1416,25 @@ async def enterprise_plugin_request(
     return result
 
 
+class EnterpriseChannelBinding(BaseModel):
+    agent_id: str = Field(min_length=1, max_length=128)
+
+
+@router.post(
+    "/channels/{channel_id}/bind", summary="Bind an authorized enterprise bot to my expert"
+)
+async def bind_enterprise_bot(
+    channel_id: str,
+    body: EnterpriseChannelBinding,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, str]:
+    from octop.infra.enterprise_channels import bind
+
+    await bind(server, user.id, channel_id, body.agent_id)
+    return {"channel_id": channel_id, "agent_id": body.agent_id}
+
+
 @router.get("/model-preferences", summary="Read enterprise model preferences")
 async def model_preferences(
     user: Any = Depends(current_user), server: Any = Depends(get_server)
@@ -1159,6 +1451,11 @@ async def set_default_model(
 ) -> dict[str, Any]:
     _session_entry(server, int(user.id))
     current = await _read_preferences(server, int(user.id))
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, user.id)
+    if access and body.model_id:
+        access.require_listed("model.allowlist", body.model_id)
     current["defaultCloudModelId"] = body.model_id
     return await _write_preferences(server, int(user.id), current)
 
@@ -1172,6 +1469,11 @@ async def set_local_model(
     _session_entry(server, int(user.id))
     current = await _read_preferences(server, int(user.id))
     local = dict(current.get("localEnabled") or {})
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, user.id)
+    if access and body.enabled:
+        access.require_listed("model.local.allowlist", body.model_id)
     local[body.model_id] = body.enabled
     current["localEnabled"] = local
     return await _write_preferences(server, int(user.id), current)

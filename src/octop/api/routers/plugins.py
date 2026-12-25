@@ -156,8 +156,13 @@ async def list_plugins(
     server: OctopServer = Depends(get_server),
     _user: Any = Depends(current_user),
 ) -> list[dict[str, Any]]:
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, _user.id)
     return [
-        _with_plugin_visibility(server, item) for item in _plugin_manager(server).list_installed()
+        _with_plugin_visibility(server, item)
+        for item in _plugin_manager(server).list_installed()
+        if access is None or access.resource("plugin", str(item.get("id", "")))
     ]
 
 
@@ -367,7 +372,18 @@ async def list_market_plugins(
 ) -> list[dict[str, Any]]:
     """Return the portal marketplace catalog in the caller's language."""
     language = accept_language or "zh"
-    return await asyncio.to_thread(_plugin_manager(server).list_market, language)
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, _user.id)
+    if access is not None and (
+        _enterprise_policy(server)["enforced"] or access.desktop.get("block_unlisted_plugins")
+    ):
+        # A governed catalog installs through the signed package endpoint.
+        return []
+    items = await asyncio.to_thread(_plugin_manager(server).list_market, language)
+    return [
+        item for item in items if not access or access.resource("plugin", str(item.get("id", "")))
+    ]
 
 
 @router.post(
@@ -393,9 +409,14 @@ async def install_market_plugin(
     _user: Any = Depends(require_permission("plugin_market")),
 ) -> dict[str, Any]:
     """Download one catalog release into ``~/.octop/plugins``."""
+    from octop.infra.enterprise_access import access_for, deny
     from octop.infra.enterprise_plugins import install_blocked_reason
 
-    _enterprise_gate(server, install_blocked_reason(_enterprise_policy(server), plugin_id))
+    access = access_for(server, _user.id)
+    policy = _enterprise_policy(server)
+    if access and (policy["enforced"] or access.desktop.get("block_unlisted_plugins")):
+        deny("enterprise_plugin_catalog")
+    _enterprise_gate(server, install_blocked_reason(policy, plugin_id))
     mgr = _plugin_manager(server)
     try:
         loaded = await mgr.install_async(

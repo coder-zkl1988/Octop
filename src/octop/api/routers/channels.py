@@ -217,6 +217,11 @@ async def list_channels(
     _require_agent_access(agent_id, user=user, as_user=as_user, server=server)
     gw = server.app_runtime.gateway
     rows = gw.list_channels(agent_id)
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, user.id)
+    if access:
+        rows = [r for r in rows if access.channel(r.kind, str(r.channel_id))]
     locale = resolve_request_locale(request)
     return [_row_to_dict(r, gateway=gw, locale=locale) for r in rows]
 

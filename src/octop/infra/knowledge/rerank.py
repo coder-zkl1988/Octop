@@ -139,9 +139,9 @@ def _parse_scores(payload: Any, count: int) -> list[float]:
     results = payload
     if isinstance(payload, dict):
         output = payload.get("output")
-        results = payload.get("results") or (
-            output.get("results") if isinstance(output, dict) else None
-        )
+        results = payload.get("results")
+        if results is None and isinstance(output, dict):
+            results = output.get("results")
     if not isinstance(results, list):
         raise RuntimeError("knowledge rerank response has no results")
     # Texts a provider leaves out (it may ignore ``top_n``) rank below every scored one.

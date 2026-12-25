@@ -28,7 +28,7 @@ import httpx
 
 from octop.infra import enterprise_client
 from octop.infra.enterprise_policy import enterprise_policy_permissions
-from octop.infra.errors import OctopError
+from octop.infra.errors import ErrorCode, OctopError
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +105,7 @@ def _parse_grant(payload: dict[str, Any], now: float) -> GatewayGrant:
         token=token,
         gateway_url=url.rstrip("/"),
         models=models,
-        expires_at=now + max(ttl, 60.0),
+        expires_at=now + max(ttl, 0.0),
     )
 
 
@@ -115,11 +115,21 @@ async def grant_for(server: Any, user_id: int, *, force: bool = False) -> Gatewa
     Raises :class:`OctopError` when the enterprise session is gone or the
     control plane refuses (no device, member disabled, gateway not ready).
     """
+    if not enterprise_client.owns_desktop(server, user_id):
+        raise OctopError(
+            ErrorCode.FORBIDDEN, "This account no longer owns the desktop provider", status=403
+        )
+    origin = getattr(server, "_enterprise_auth_sessions", {}).get(user_id)
     cache = _cache(server)
     current = cache.get(user_id)
     if not force and current is not None and current.fresh(time.time()):
         return current
     async with _lock(server, user_id):
+        if not enterprise_client.owns_desktop(server, user_id) or (
+            origin is not None
+            and getattr(server, "_enterprise_auth_sessions", {}).get(user_id) is not origin
+        ):
+            raise OctopError(ErrorCode.FORBIDDEN, "Enterprise session changed", status=409)
         current = cache.get(user_id)
         if not force and current is not None and current.fresh(time.time()):
             return current
@@ -129,6 +139,11 @@ async def grant_for(server: Any, user_id: int, *, force: bool = False) -> Gatewa
             if exc.status != 404:
                 raise
             payload = await enterprise_client.request(server, user_id, "POST", LEGACY_TOKEN_PATH)
+        if not enterprise_client.owns_desktop(server, user_id) or (
+            origin is not None
+            and getattr(server, "_enterprise_auth_sessions", {}).get(user_id) is not origin
+        ):
+            raise OctopError(ErrorCode.FORBIDDEN, "Enterprise session changed", status=409)
         grant = _parse_grant(payload, time.time())
         cache[user_id] = grant
         return grant
@@ -227,6 +242,39 @@ def _models_json(models: tuple[dict[str, Any], ...]) -> str:
     return json.dumps(entries, ensure_ascii=False)
 
 
+def decision_config(repos: Any, user_id: int | None, personal: Any) -> Any:
+    """Use the member's authorized decision model; never interpret it as a chat model."""
+    from octop_harness.decision.config import DecisionConfig
+
+    from octop.infra.enterprise_access import load_access
+
+    access = load_access(getattr(repos, "settings_repo", None), user_id)
+    if access is None:
+        return personal.harness_config()
+    if not access.has("model_decision"):
+        return None
+    row = managed_row(repos.provider_repo)
+    if row and row.enabled and owner_user_id(row) == user_id:
+        for model in row.get_models():
+            alias = str(model.get("id", ""))
+            if (
+                model.get("task") == "decision"
+                and model.get("enabled", True)
+                and access.resource("model", f"enterprise/{alias}")
+                and access.listed("model.decision.allowlist", alias)
+            ):
+                return DecisionConfig(
+                    enabled=True,
+                    provider="custom",
+                    endpoint=row.base_url.rstrip("/") + "/decisions",
+                    api_key=row.api_key,
+                    model=alias,
+                )
+    if not access.has("personal_providers") or "model.decision.allowlist" in access.resources:
+        return None
+    return personal.harness_config()
+
+
 def managed_voice_row(voice_repo: Any) -> Any | None:
     """The managed ``enterprise`` voice provider row, only if created by us."""
     if voice_repo is None:
@@ -281,8 +329,8 @@ def upsert_voice_provider(
     base_url = local_base_url(config)
     provider_row = managed_row(provider_repo) if provider_repo is not None else None
     local_key = (
-        getattr(provider_row, "api_key", None)
-        or getattr(existing, "api_key", None)
+        (getattr(provider_row, "api_key", None) if owner_user_id(provider_row) == user_id else None)
+        or (getattr(existing, "api_key", None) if owner_user_id(existing) == user_id else None)
         or secrets.token_urlsafe(32)
     )
     extra_json = json.dumps(
@@ -389,7 +437,8 @@ def upsert_provider(
         base_url=base_url,
         models_json=models_json,
         extra_json=extra_json,
-        api_key=existing.api_key or secrets.token_urlsafe(32),
+        api_key=(existing.api_key if owner_user_id(existing) == user_id else None)
+        or secrets.token_urlsafe(32),
         enabled=True,
     )
     return True
@@ -429,6 +478,9 @@ async def sync_provider(
     break the enterprise snapshot, and the existing row keeps working once the
     session is back.
     """
+    if not enterprise_client.owns_desktop(server, user_id):
+        return
+    origin = getattr(server, "_enterprise_auth_sessions", {}).get(user_id)
     services = server.services
     try:
         # A reconnect or a cold start can precede the first dashboard snapshot.
@@ -437,13 +489,29 @@ async def sync_provider(
         grant = await grant_for(server, user_id, force=True)
     except OctopError as exc:
         if exc.status in (401, 403):
-            forget(server, user_id)
-            await _remove_managed_rows(server, user_id)
+            async with enterprise_client.desktop_lock(server):
+                current = getattr(server, "_enterprise_auth_sessions", {}).get(user_id)
+                if current is origin or current is None:
+                    forget(server, user_id)
+                    await _remove_managed_rows(server, user_id)
         logger.info("enterprise cloud models not refreshed: %s", exc)
         return
     except (ValueError, httpx.HTTPError) as exc:
         logger.warning("enterprise cloud models not refreshed: %s", exc)
         return
+    async with enterprise_client.desktop_lock(server):
+        if not enterprise_client.owns_desktop(server, user_id) or (
+            origin is not None
+            and getattr(server, "_enterprise_auth_sessions", {}).get(user_id) is not origin
+        ):
+            return
+        await _apply_provider(server, user_id, grant, policy)
+
+
+async def _apply_provider(
+    server: Any, user_id: int, grant: GatewayGrant, policy: dict[str, Any] | None
+) -> None:
+    services = server.services
     permissions = enterprise_policy_permissions(policy or {})
     changed = await asyncio.to_thread(
         upsert_provider,
@@ -490,6 +558,8 @@ def schedule_sync(
 
     The enterprise snapshot is loaded often; it must not wait on this.
     """
+    if not enterprise_client.owns_desktop(server, user_id):
+        return
     tasks = _sync_tasks(server)
     task = tasks.get(user_id)
     if task is not None and not task.done():

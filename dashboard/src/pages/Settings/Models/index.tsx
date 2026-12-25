@@ -10,7 +10,8 @@
  *  2. Custom providers — any configured provider whose name doesn't match a preset.
  *  3. Embedding tab — ONNX + purpose=embedding providers (scheme A).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { voiceApi, type ActiveVoice } from "../../../api/modules/voice";
 import { Button, Divider, Empty, Space, Tabs, Typography } from "antd";
 import {
   Boxes,
@@ -100,11 +101,23 @@ export default function ModelsPage() {
   const user = useCurrentUser();
   const enterpriseMode = import.meta.env.VITE_ENTERPRISE_MODE === "1";
   const { snapshot: enterpriseSnapshot } = useEnterprise();
-  const canProviders = userCan(user, "providers");
+  const canProviders =
+    userCan(user, "providers") &&
+    (!enterpriseMode ||
+      enterpriseSnapshot?.policy?.schema !== 2 ||
+      userCan(user, "personal_providers"));
   const canOllama = userCan(user, "ollama_models");
   const canOnnx = userCan(user, "onnx_models");
   const canGeneration = userCan(user, "model_generation");
   const canDecision = userCan(user, "model_decision");
+  const managedKinds: Record<string, string[]> = {
+    decision: ["decision"],
+    generation: ["image", "video"],
+    voice: ["tts", "stt"],
+    search: ["search"],
+  };
+  const managedOnly =
+    enterpriseMode && enterpriseSnapshot?.policy?.schema === 2 && !canProviders;
   const canVoice = userCan(user, "voice");
   const canSearch = userCan(user, "search");
   // Companion-app phones' vision model (the phone agent's, not the chat one).
@@ -126,7 +139,7 @@ export default function ModelsPage() {
     loading,
     error,
     fetchAll,
-  } = useProviders();
+  } = useProviders(canProviders);
   const [hoveredCard, setHoveredCard] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [showMoreProviders, setShowMoreProviders] = useState(false);
@@ -412,10 +425,18 @@ export default function ModelsPage() {
       {enterpriseMode && enterpriseSnapshot && (
         <div className={styles.enterpriseScope}>
           <div className={styles.enterpriseScopeTitle}>
-            {t("enterprise.settings.models.personalTitle")}
+            {t(
+              canProviders
+                ? "enterprise.settings.models.personalTitle"
+                : "enterprise.settings.models.title",
+            )}
           </div>
           <p className={styles.enterpriseScopeDesc}>
-            {t("enterprise.settings.models.personalDesc")}
+            {t(
+              canProviders
+                ? "enterprise.settings.models.personalDesc"
+                : "enterprise.settings.models.subtitle",
+            )}
           </p>
           {enterpriseSnapshot.cloudModels.length > 0 && (
             <div className={styles.enterpriseScopeModels}>
@@ -433,6 +454,13 @@ export default function ModelsPage() {
       )}
       {modelCategory === "phone" ? (
         <PhoneModelSettingsPanel />
+      ) : managedOnly && managedKinds[modelCategory] ? (
+        <ManagedModelList
+          category={modelCategory}
+          models={(enterpriseSnapshot?.cloudModels ?? []).filter((m) =>
+            managedKinds[modelCategory].includes(m.kind ?? ""),
+          )}
+        />
       ) : modelCategory === "generation" ? (
         <MediaGenerationSettingsPanel />
       ) : modelCategory === "voice" ? (
@@ -570,5 +598,99 @@ export default function ModelsPage() {
         />
       )}
     </PageShell.Tabbed>
+  );
+}
+
+function ManagedModelList({
+  category,
+  models,
+}: {
+  category: string;
+  models: { id: string; kind?: string }[];
+}) {
+  const { t } = useTranslation();
+  const [active, setActive] = useState<ActiveVoice>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (category !== "voice") return;
+    let valid = true;
+    void voiceApi
+      .getActive()
+      .then((data) => {
+        if (valid) setActive(data);
+      })
+      .catch(() => {
+        if (valid) setFailed(true);
+      });
+    return () => {
+      valid = false;
+    };
+  }, [category]);
+  const choose = async (kind: "tts" | "stt", enabled: boolean) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      setActive(
+        await voiceApi.setActive({
+          [kind]: enabled ? "enterprise" : "browser",
+        }),
+      );
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={styles.enterpriseScope}>
+      <div className={styles.enterpriseScopeTitle}>
+        {t("enterpriseBots.tenantProvided")}
+      </div>
+      <p className={styles.enterpriseScopeDesc}>
+        {t("enterpriseBots.appliedByRole")}
+      </p>
+      {models.length ? (
+        <Space wrap>
+          {models.map((m) => (
+            <span className="is-badge" key={m.id}>
+              {m.id}
+            </span>
+          ))}
+        </Space>
+      ) : (
+        <Empty description={t("enterpriseBots.noAssignment")} />
+      )}
+      {failed && <p role="alert">{t("enterpriseBots.saveFailed")}</p>}
+      {category === "voice" && (
+        <Space wrap>
+          {(["tts", "stt"] as const)
+            .filter((kind) => models.some((m) => m.kind === kind))
+            .map((kind) => {
+              const enabled = active?.[kind] === "enterprise";
+              return (
+                <Button
+                  key={kind}
+                  type={enabled ? "primary" : "default"}
+                  disabled={busy || !active}
+                  onClick={() => void choose(kind, !enabled)}
+                >
+                  {t(
+                    kind === "tts"
+                      ? "enterpriseBots.synthesis"
+                      : "enterpriseBots.transcription",
+                  )}{" "}
+                  ·{" "}
+                  {t(
+                    enabled
+                      ? "enterpriseBots.useBrowser"
+                      : "enterpriseBots.useEnterprise",
+                  )}
+                </Button>
+              );
+            })}
+        </Space>
+      )}
+    </div>
   );
 }

@@ -38,6 +38,11 @@ import { desktopLog, installDesktopLog } from "./log/desktop-log";
 import { DeviceCredentialStore } from "./session/device-credential";
 import { DeviceSessionClient } from "./session/device-session";
 import { safeStorageCipher, warnIfKeychainUnavailable } from "./session/safe-storage-cipher";
+import {
+  policyReceiver,
+  unlockedChanges,
+  type ShellPolicy,
+} from "./storage/enterprise-policy";
 import { loadStartupBranding, syncStartupBranding } from "./storage/branding";
 import { ClientSettingsStore, defaultClientSettingsPath } from "./storage/client-settings";
 import { readLoginShellEnv, resolveOctopHome } from "./supervisor/shell-env";
@@ -119,10 +124,22 @@ import {
   windowBackground,
 } from "./windows/chrome";
 
-// Tabby has no desktop release feed yet. The upstream Octop feed must never
-// update a Tabby install, so the shell-side check reports that no update source
-// is configured until the enterprise control plane serves releases.
-const UPDATE_ENDPOINT: string | null = null;
+// A managed desktop never uses the upstream Octop feed.
+let shellPolicy: ShellPolicy = { locked: {} };
+function effectiveSettings(): ClientSettings {
+  return { ...settingsStore.load(), ...shellPolicy.locked };
+}
+const beginPolicyResponse = policyReceiver(applyFleet);
+function applyFleet(next: ShellPolicy): void {
+  if (JSON.stringify(next) === JSON.stringify(shellPolicy)) return;
+  shellPolicy = next;
+  desktopLog().info(
+    `[desktop] applied desktop policy (locked fields: ${Object.keys(next.locked).length})`,
+  );
+  const effective = effectiveSettings();
+  closeBehavior = effective.closeBehavior;
+  applySystemSettings(effective);
+}
 // Packaged renderer origin. Local dev replaces this with the Vite origin before
 // the relay starts, and the relay accepts upgrades only from that origin (§5.2).
 const WINDOW_ORIGIN = "octop://app";
@@ -285,7 +302,7 @@ function registerProtocol(staticRootDir: string, octopHome: string): void {
   };
 
   const resolveTheme = (): ReturnType<typeof resolveActiveThemeRoot> => {
-    const envTheme = (process.env.OCTOP_THEME ?? "").trim();
+    const envTheme = (shellPolicy.theme ?? process.env.OCTOP_THEME ?? "").trim();
     const configMtime = fileMtime(join(octopHome, "config.json"));
     const configUnchanged = cachedTheme !== null && cachedStamp.startsWith(`${envTheme}\0${configMtime}\0`);
     const probeId = envTheme || (configUnchanged ? cachedTheme?.themeId ?? "" : "");
@@ -302,7 +319,7 @@ function registerProtocol(staticRootDir: string, octopHome: string): void {
     const resolved = resolveActiveThemeRoot({
       octopHome,
       builtinRoot: staticRootDir,
-      envTheme: process.env.OCTOP_THEME,
+      envTheme,
       currentVersion: appVersion,
       readText: (abs) => {
         try {
@@ -351,6 +368,9 @@ function registerProtocol(staticRootDir: string, octopHome: string): void {
 
     if (isApiPath(pathname)) {
       if (apiAdmissionClosed) return new Response("update in progress", { status: 503 });
+      const snapshot = pathname === "/api/enterprise/snapshot" && request.method === "GET";
+      const logout = pathname === "/api/auth/logout" && request.method === "POST";
+      const receivePolicy = snapshot || logout ? beginPolicyResponse() : null;
       const target = toBackendUrl(backendPort, pathname, url.search);
       const headers = sanitizeForwardHeaders(request.headers);
       headers["x-octop-proxy"] = "1";
@@ -361,6 +381,14 @@ function registerProtocol(staticRootDir: string, octopHome: string): void {
         // @ts-expect-error duplex is required for streaming request bodies in undici
         duplex: "half",
       });
+      const keepPolicy = logout && response.headers.get("x-octop-keep-desktop-policy") === "1";
+      if (response.ok && receivePolicy && !keepPolicy) {
+        try {
+          receivePolicy(logout ? null : await response.clone().json());
+        } catch {
+          desktopLog().warn("Could not apply enterprise desktop settings");
+        }
+      }
       if (response.ok && (
         (pathname === "/api/branding" && request.method === "GET") ||
         (pathname === "/api/admin/app-config/branding" && request.method === "PUT")
@@ -429,9 +457,19 @@ function registerProtocol(staticRootDir: string, octopHome: string): void {
 }
 
 async function fetchUpdateManifest(): Promise<{ manifest: DownloadManifest; stableOnly: boolean }> {
-  const settings = settingsStore.load();
-  if (!UPDATE_ENDPOINT) throw new Error("此版本未配置桌面端更新源 / No desktop update source is configured");
-  const res = await net.fetch(UPDATE_ENDPOINT, { cache: "no-store" });
+  const settings = effectiveSettings();
+  const endpoint = shellPolicy.updateUrl;
+  if (shellPolicy.prohibitUpdates)
+    throw new Error("Enterprise updates disabled");
+  if (!endpoint)
+    throw new Error(
+      "此版本未配置桌面端更新源 / No desktop update source is configured",
+    );
+  const res = await net.fetch(endpoint, {
+    cache: "no-store",
+    redirect: "error",
+    credentials: "omit",
+  });
   if (!res.ok) throw new Error(`downloads endpoint returned ${res.status}`);
   return {
     manifest: manifestFromDownloadsResponse(await res.json()),
@@ -658,9 +696,10 @@ function registerIpcHandlers(): void {
     return linuxCaptionWindow(event.sender)?.isMaximized() ?? false;
   });
 
-  ipcMain.handle(IPC_CHANNELS.clientSettingsGet, (): ClientSettings => settingsStore.load());
+  ipcMain.handle(IPC_CHANNELS.clientSettingsGet, (): ClientSettings => effectiveSettings());
   ipcMain.handle(IPC_CHANNELS.clientSettingsSet, (_e, patch: Partial<ClientSettings>) => {
-    const saved = settingsStore.save(patch);
+    settingsStore.save(unlockedChanges(patch, shellPolicy));
+    const saved = effectiveSettings();
     closeBehavior = saved.closeBehavior;
     applySystemSettings(saved);
     return saved;
@@ -1228,6 +1267,7 @@ async function boot(): Promise<void> {
   // on macOS and Linux may only receive OCTOP_HOME from the login shell.
   const loginEnv = process.platform === "win32" ? Promise.resolve({}) : readLoginShellEnv(process.env.SHELL);
   appVersion = await resolveProductVersion();
+  process.env.OCTOP_DESKTOP_PRODUCT_VERSION = appVersion;
   installWindowsAppMenu(appVersion);
 
   settingsStore = new ClientSettingsStore(defaultClientSettingsPath(app.getPath("userData")));
@@ -1394,6 +1434,13 @@ async function boot(): Promise<void> {
         sourceDir: dashboardDev.sourceDir,
         port: dashboardDev.port,
         apiPort: backendPort,
+        onEnterpriseSnapshot: (snapshot) => {
+          try {
+            beginPolicyResponse()(snapshot);
+          } catch {
+            desktopLog().warn("Could not apply enterprise desktop settings");
+          }
+        },
       });
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);

@@ -43,3 +43,25 @@ describe("enterprise model permissions", () => {
     );
   });
 });
+
+describe("effective desktop permissions", () => {
+  it("uses the server result even when the tenant catalog is nonempty", () => {
+    const view = {
+      cloudModels: [{ id: "one" }],
+      policy: {
+        schema: 2,
+        modules: { mobile: "allow", experts: "allow" },
+        permissions: [],
+      },
+    } as unknown as EnterpriseSnapshot;
+    expect(enterprisePermissionKeys(view)).toEqual([]);
+    view.policy.permissions = [
+      "tools",
+      "skills",
+      "skill_builtin",
+      "mobile_view",
+    ];
+    expect(enterprisePermissionKeys(view)).toEqual(view.policy.permissions);
+    expect(enterprisePermissionKeys(view)).not.toContain("providers");
+  });
+});

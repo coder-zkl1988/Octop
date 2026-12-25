@@ -8,6 +8,7 @@ import { message } from "@/utils/antdMessage";
 
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useEnterprise } from "../../../enterprise/EnterpriseContext";
 
 import { CardSkeleton } from "../../../components/Skeleton";
 import {
@@ -98,6 +99,14 @@ export interface ChannelsPanelProps {
 
 export default function ChannelsPanel({ agentId }: ChannelsPanelProps) {
   const { t } = useTranslation();
+  const { snapshot } = useEnterprise();
+  const channelPolicy = snapshot?.policy;
+  const governed = channelPolicy?.schema === 2;
+  const types = channelPolicy?.channelTypes;
+  const canCreate =
+    !governed ||
+    (!channelPolicy?.managedChannelsOnly &&
+      !!channelPolicy?.permissions?.includes("channel_config"));
   const {
     channels,
     loading,
@@ -166,11 +175,17 @@ export default function ChannelsPanel({ agentId }: ChannelsPanelProps) {
 
   const { featuredChannelKeys, moreChannelKeys } = useMemo(() => {
     const { featured, more } = partitionChannelKeys(
-      CHANNEL_KEYS,
+      !governed
+        ? CHANNEL_KEYS
+        : CHANNEL_KEYS.filter(
+            (k) =>
+              (!types || types.includes(k)) &&
+              (canCreate || channelByKind.has(k)),
+          ),
       new Set(channelByKind.keys()),
     );
     return { featuredChannelKeys: featured, moreChannelKeys: more };
-  }, [channelByKind]);
+  }, [channelByKind, governed, canCreate, types]);
 
   const visibleChannelKeys = showMoreChannels
     ? [...featuredChannelKeys, ...moreChannelKeys]
@@ -491,7 +506,7 @@ export default function ChannelsPanel({ agentId }: ChannelsPanelProps) {
       <div className={styles.channelsToolbar}>
         <span className={styles.channelsStats}>
           {t("channels.statsSummary", {
-            supported: CHANNEL_KEYS.length,
+            supported: featuredChannelKeys.length + moreChannelKeys.length,
             configured: channelByKind.size,
           })}
         </span>
@@ -513,9 +528,39 @@ export default function ChannelsPanel({ agentId }: ChannelsPanelProps) {
         </div>
       ) : (
         <div className={styles.channelsBody}>
+          {governed && !visibleChannelKeys.length && (
+            <Empty description={t("enterpriseBots.noChannels")} />
+          )}
           <div className={styles.channelsGrid}>
             {visibleChannelKeys.map((key) => {
               const row = channelByKind.get(key);
+              if (
+                governed &&
+                row &&
+                (row.id.startsWith("im_") ||
+                  !channelPolicy?.permissions?.includes("channel_config"))
+              ) {
+                return (
+                  <div key={key} className="is-badge">
+                    <strong>{row.name}</strong> ·{" "}
+                    {row.enabled ? t("common.enabled") : t("common.disabled")}
+                    {channelPolicy?.permissions?.includes("channel_config") && (
+                      <Button
+                        type="link"
+                        size="small"
+                        loading={enableLoadingKey === key}
+                        onClick={() =>
+                          void handleToggleEnabled(key, !row.enabled)
+                        }
+                      >
+                        {row.enabled
+                          ? t("enterpriseBots.disable")
+                          : t("enterpriseBots.enable")}
+                      </Button>
+                    )}
+                  </div>
+                );
+              }
               return (
                 <ChannelCard
                   key={key}

@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import platform
+import re
 from typing import Any, cast
 from uuid import uuid4
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+
+from octop import __version__
 
 
 def _encode(value: bytes) -> str:
@@ -31,14 +35,14 @@ def reset_identity(server: Any, user_id: int) -> None:
 
 def is_registered(server: Any, user_id: int) -> bool:
     value = _read(server, user_id)
-    return bool(value and value.get("registered") == "1")
+    return bool(value and value.get("registered") == "2")
 
 
 def mark_registered(server: Any, user_id: int) -> None:
     value = _read(server, user_id)
     if value is None:
         return
-    value["registered"] = "1"
+    value["registered"] = "2"
     _write(server, user_id, value)
 
 
@@ -64,8 +68,8 @@ def _read(server: Any, user_id: int) -> dict[str, str] | None:
     if not isinstance(device_id, str) or not device_id or not isinstance(public_key, str):
         return None
     result = {"device_id": device_id, "public_key": public_key}
-    if value.get("registered") == "1":
-        result["registered"] = "1"
+    if value.get("registered") == "2":
+        result["registered"] = "2"
     private_key = value.get("private_key")
     if isinstance(private_key, str) and private_key:
         result["private_key"] = private_key
@@ -109,8 +113,16 @@ def headers(server: Any, user_id: int) -> dict[str, str]:
     value = identity(server, user_id)
     return {
         "X-Device-Id": value["device_id"],
+        "X-Desktop-Version": app_version(),
         "X-Device-Public-Key": value["public_key"],
     }
+
+
+def app_version() -> str:
+    """Electron passes the portable release; standalone Python knows its own version."""
+    raw = os.getenv("OCTOP_DESKTOP_PRODUCT_VERSION") or __version__
+    match = re.match(r"^v?(\d+\.\d+\.\d+)", raw)
+    return match[1] if match else __version__.split("-")[0]
 
 
 def registration_body(server: Any, user_id: int) -> dict[str, str]:
@@ -122,6 +134,6 @@ def registration_body(server: Any, user_id: int) -> dict[str, str]:
         "os": system.lower(),
         "os_name": f"{system} {platform.release()}".strip(),
         "model": platform.machine() or "unknown",
-        "app_version": "1.2.0",
+        "app_version": app_version(),
         "public_key": value["public_key"],
     }

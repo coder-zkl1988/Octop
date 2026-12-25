@@ -11,10 +11,12 @@ import {
   type DesktopClientSettings,
 } from "../../utils/desktopBridge";
 import styles from "./index.module.less";
+import { useEnterprise } from "../../enterprise/EnterpriseContext";
 
 export default function GeneralSettingsSection() {
   const { t, i18n } = useTranslation();
   const { preference, setPreference } = useTheme();
+  const locks = useEnterprise().snapshot?.policy?.deviceSettings;
   const inDesktop = isDesktopShell();
   const [desktopSettings, setDesktopSettings] =
     useState<DesktopClientSettings | null>(null);
@@ -146,7 +148,10 @@ export default function GeneralSettingsSection() {
                 </div>
               </div>
               <Switch
-                checked={Boolean(desktopSettings?.preventSleep)}
+                disabled={locks?.preventSleep != null}
+                checked={
+                  locks?.preventSleep ?? Boolean(desktopSettings?.preventSleep)
+                }
                 onChange={(checked) =>
                   void updateDesktop({ preventSleep: checked })
                 }
@@ -171,7 +176,11 @@ export default function GeneralSettingsSection() {
                 </div>
               </div>
               <Switch
-                checked={Boolean(desktopSettings?.launchAtLogin)}
+                disabled={locks?.launchAtLogin != null}
+                checked={
+                  locks?.launchAtLogin ??
+                  Boolean(desktopSettings?.launchAtLogin)
+                }
                 onChange={(checked) =>
                   void updateDesktop({ launchAtLogin: checked })
                 }
@@ -196,7 +205,11 @@ export default function GeneralSettingsSection() {
                 </div>
               </div>
               <Switch
-                checked={desktopSettings?.closeBehavior !== "quit"}
+                disabled={locks?.closeBehavior != null}
+                checked={
+                  (locks?.closeBehavior ?? desktopSettings?.closeBehavior) !==
+                  "quit"
+                }
                 onChange={(checked) =>
                   void updateDesktop({
                     closeBehavior: checked ? "tray" : "quit",

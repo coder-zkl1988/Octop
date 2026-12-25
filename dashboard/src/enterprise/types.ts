@@ -126,12 +126,37 @@ export interface CapabilityPolicy {
 }
 
 export interface EnterprisePolicy {
+  /** The local service returns the exact list used by its action guards. */
+  permissions?: string[];
+  schema?: number;
+  upgradeRequired?: string;
+  channels?: { id: string; name: string; kind: string }[];
+  channelTypes?: string[] | null;
+  backendTypes?: string[] | null;
+  defaultBackendType?: string | null;
+  managedChannelsOnly?: boolean;
+  skillInstall?: "any" | "allowlist" | "deny";
+  skillAllowlist?: string[];
+  toolGuard?: string;
+  deviceSettings?: {
+    launchAtLogin?: boolean;
+    preventSleep?: boolean;
+    closeBehavior?: "quit" | "tray";
+    theme?: string;
+  };
+  fleet?: {
+    title?: string;
+    logo_url?: string;
+    show_version?: boolean;
+    stable_only?: boolean | null;
+    update_url?: string;
+  };
   version: string;
   updatedAt: string;
   /** L1 modules published by the tenant role policy. */
   modules: Record<string, "allow" | "deny" | string>;
   toolApprovalForced: boolean;
-  approvalMode: "every" | "first" | "auto";
+  approvalMode: "every" | "first" | "auto" | "high_risk";
   piiRedaction: boolean;
   secretRedaction: boolean;
   syncLocked: boolean;
@@ -200,6 +225,7 @@ export interface CloudFilesSummary {
   state: CloudFilesState;
   /** Members pick 本机文件夹 or 企业云端; false means 企业云端 only. */
   expertChoice: boolean;
+  canUpload?: boolean;
   maxFileBytes: number;
   experts: number;
   files: number;

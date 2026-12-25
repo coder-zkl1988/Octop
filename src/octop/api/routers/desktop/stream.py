@@ -303,6 +303,14 @@ async def desktop_stream_ws(
             await websocket.close(code=4003, reason="permission required")
             return
 
+        from octop.api.common.live_access import LiveAccess
+
+        guard = LiveAccess(
+            server, user.id, "desktop", lambda: resolve_user_from_token(server, auth_token)
+        )
+        if not guard.allowed():
+            await websocket.close(code=4003, reason="permission revoked")
+            return
         user_id = str(user.id)
         monitor = int(start_msg.get("monitor") or 0)
         quality, max_fps = _clamp_stream_params(
@@ -350,7 +358,7 @@ async def desktop_stream_ws(
 
         while websocket.application_state == WebSocketState.CONNECTED:
             try:
-                raw = await websocket.receive_text()
+                raw = await guard.receive_text(websocket)
             except WebSocketDisconnect:
                 break
             try:

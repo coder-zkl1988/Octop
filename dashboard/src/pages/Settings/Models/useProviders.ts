@@ -171,7 +171,7 @@ export interface UseProvidersResult {
   fetchAll: () => Promise<void>;
 }
 
-export function useProviders(): UseProvidersResult {
+export function useProviders(canManage = true): UseProvidersResult {
   const { t } = useTranslation();
   const [providers, setProviders] = useState<ProviderRow[]>([]);
   const [presets, setPresets] = useState<ProviderPreset[]>([]);
@@ -196,7 +196,9 @@ export function useProviders(): UseProvidersResult {
     setError(null);
     try {
       const settled = await Promise.allSettled([
-        request<ProviderRow[]>("/admin/providers"),
+        canManage
+          ? request<ProviderRow[]>("/admin/providers")
+          : Promise.resolve([] as ProviderRow[]),
         request<ProviderPreset[]>("/providers/presets"),
         providerApi.listResolvedModels(),
         preferencesApi.get(),
@@ -257,7 +259,7 @@ export function useProviders(): UseProvidersResult {
         setLoading(false);
       }
     }
-  }, [t]);
+  }, [t, canManage]);
 
   useEffect(() => {
     void fetchAll();

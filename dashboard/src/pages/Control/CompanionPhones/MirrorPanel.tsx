@@ -29,6 +29,7 @@ interface Props {
   device: CompanionDevice;
   previewOnly: boolean;
   onPreviewChange: (value: boolean) => void;
+  lockedPreview?: boolean;
   onClose: () => void;
 }
 
@@ -38,6 +39,7 @@ export default function MirrorPanel({
   onClose,
   previewOnly,
   onPreviewChange,
+  lockedPreview = false,
 }: Props) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -337,6 +339,7 @@ export default function MirrorPanel({
             </span>
             <button
               type="button"
+              disabled={lockedPreview}
               onClick={() => {
                 cancelPointer();
                 onPreviewChange(!previewOnly);

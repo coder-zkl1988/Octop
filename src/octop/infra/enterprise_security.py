@@ -149,6 +149,18 @@ def load(settings: Any) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def for_member(settings: Any, user_id: int | None) -> dict[str, Any]:
+    from octop.infra.enterprise_access import load_access
+
+    access = load_access(settings, user_id)
+    if access is None:
+        return load(settings)
+    rules = with_caps(access.policy.get("security"), access.caps)
+    rules["locks"] = access.locks
+    rules["file_access"] = (access.caps.get("cap.fs") or {}).get("access", "deny")
+    return rules
+
+
 def apply_floor(policy: SecurityPolicy, security: dict[str, Any]) -> SecurityPolicy:
     """Return ``policy`` tightened to the enterprise floor. Never loosens anything."""
     if not security:
@@ -161,6 +173,19 @@ def apply_floor(policy: SecurityPolicy, security: dict[str, Any]) -> SecurityPol
         if floors.get(key) in ("every", "first")
         for name in names
     ]
+    locks = security.get("locks") or {}
+    mandatory = locks.get("lock.hitl") or {}
+    if mandatory.get("enabled"):
+        needed.extend(DEFAULT_HITL_TOOLS)
+        if mandatory.get("scope") == "all":
+            needed.extend(name for tools in TOOL_NAMES.values() for name in tools)
+    if locks.get("lock.pii_redact"):
+        data["pii"]["enabled"] = True
+    guard = locks.get("lock.tool_guard")
+    if guard in ("standard", "strict"):
+        data["tool_guard"]["enabled"] = True
+        if guard == "strict" and data["tool_guard"]["mode"] != "block":
+            data["tool_guard"]["mode"] = "require_approval"
     if needed:
         hitl = data["hitl"]
         current = list(DEFAULT_HITL_TOOLS) if hitl["tools"] == "default" else list(hitl["tools"])
@@ -189,6 +214,14 @@ def apply_floor(policy: SecurityPolicy, security: dict[str, Any]) -> SecurityPol
     deny_paths = [
         glob for raw in security.get("fs_deny_roots") or [] for glob in _deny_globs(str(raw))
     ]
+    if security.get("file_access") in ("deny", "read"):
+        fs = data["filesystem"]
+        fs["enabled"] = True
+        ops = ["read", "write"] if security["file_access"] == "deny" else ["write"]
+        fs["rules"] = [
+            {"operations": ops, "paths": ["**", "/**"], "mode": "deny"},
+            *(fs.get("rules") or []),
+        ]
     if deny_paths:
         # Rules are first-match: the enterprise denials go before the member's own rules.
         filesystem = data["filesystem"]
@@ -243,6 +276,14 @@ def scan_text(text: str, security: dict[str, Any]) -> tuple[str, str | None, dic
     return text, blocked, hits
 
 
+def _hits_key(settings: Any) -> str:
+    """Only the foreground account may report its own buffered security events."""
+    from octop.infra.enterprise_client import FOREGROUND_KEY
+
+    owner = settings.get(FOREGROUND_KEY)
+    return f"{HITS_KEY}.{owner}" if isinstance(owner, str) and owner.isdecimal() else HITS_KEY
+
+
 def add_hits(settings: Any, hits: dict[str, int]) -> None:
     """Remember hit counts until the next report to the enterprise."""
     if not hits:
@@ -250,12 +291,12 @@ def add_hits(settings: Any, hits: dict[str, int]) -> None:
     pending = take_hits(settings, clear=False)
     for rule_id, count in hits.items():
         pending[rule_id] = pending.get(rule_id, 0) + count
-    settings.set(HITS_KEY, json.dumps(pending))
+    settings.set(_hits_key(settings), json.dumps(pending))
 
 
 def take_hits(settings: Any, *, clear: bool = True) -> dict[str, int]:
     try:
-        data = json.loads(settings.get(HITS_KEY) or "{}")
+        data = json.loads(settings.get(_hits_key(settings)) or "{}")
     except (TypeError, ValueError):
         data = {}
     pending = (
@@ -264,5 +305,5 @@ def take_hits(settings: Any, *, clear: bool = True) -> dict[str, int]:
         else {}
     )
     if clear and pending:
-        settings.set(HITS_KEY, "{}")
+        settings.set(_hits_key(settings), "{}")
     return pending

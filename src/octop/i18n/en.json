@@ -951,6 +951,7 @@
     },
     "limits": {
       "concurrent": "Skipped: the enterprise limit of {limit} tasks running at once was reached.",
+      "zero_timeout": "Skipped because the enterprise duration limit is zero minutes.",
       "timeout": "Stopped after the enterprise limit of {minutes} minutes."
     }
   },

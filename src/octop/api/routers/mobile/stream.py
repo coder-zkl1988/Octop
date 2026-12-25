@@ -51,6 +51,7 @@ from octop.infra.control.mobile.h264 import (
 )
 from octop.infra.control.mobile.scrcpy import ScrcpyStream, find_scrcpy_server
 from octop.infra.control.mobile.setup import mobile_status
+from octop.infra.enterprise_access import member_allows
 from octop.infra.users.identity import User
 from octop.infra.users.permissions import user_has_permission
 from octop.infra.utils.locale import resolve_request_locale
@@ -722,10 +723,20 @@ async def mobile_stream_ws(
             )
             await websocket.close(code=4001, reason=f"auth failed: {exc}")
             return
-        if not user_has_permission(user, "mobile"):
+        if not user_has_permission(user, "mobile") or not member_allows(
+            server, user.id, "mobile_adb"
+        ):
             await websocket.close(code=4003, reason="permission required")
             return
 
+        from octop.api.common.live_access import LiveAccess
+
+        guard = LiveAccess(
+            server, user.id, "mobile_adb", lambda: resolve_user_from_token(server, auth_token)
+        )
+        if not guard.allowed():
+            await websocket.close(code=4003, reason="permission revoked")
+            return
         device = str(start_msg.get("device") or status.selected_device or "")
         if not device:
             devices = list_devices()
@@ -820,7 +831,7 @@ async def mobile_stream_ws(
 
         press: dict[str, int | None] = {"x": None, "y": None}
         while True:
-            msg_raw = await websocket.receive_text()
+            msg_raw = await guard.receive_text(websocket)
             msg = json.loads(msg_raw)
             if msg.get("type") == "stop":
                 break

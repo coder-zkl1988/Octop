@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Form, Input, Select } from "antd";
 import RootDirSelect from "./RootDirSelect";
 import { MinusCircle } from "lucide-react";
@@ -148,22 +148,25 @@ export default function AgentBackendFields({
         : [fsDefaults?.tree_root ?? HOST_FS_ROOT],
     [fsDefaults],
   );
-  const choiceLabel = (value: string): string => {
-    if (value === "composite") return t("experts.backendModes.composite");
-    if (
-      value === "local_shell" ||
-      value === "filesystem" ||
-      value === LEGACY_STATE_BACKEND
-    ) {
-      return builtinLabel(value, t);
-    }
-    if (value.startsWith("named:")) {
-      const name = value.slice("named:".length);
-      const row = backends.find((b) => b.name === name);
-      return row ? `${row.name} (${row.kind})` : value;
-    }
-    return value;
-  };
+  const choiceLabel = useCallback(
+    (value: string): string => {
+      if (value === "composite") return t("experts.backendModes.composite");
+      if (
+        value === "local_shell" ||
+        value === "filesystem" ||
+        value === LEGACY_STATE_BACKEND
+      ) {
+        return builtinLabel(value, t);
+      }
+      if (value.startsWith("named:")) {
+        const name = value.slice("named:".length);
+        const row = backends.find((b) => b.name === name);
+        return row ? `${row.name} (${row.kind})` : value;
+      }
+      return value;
+    },
+    [backends, t],
+  );
   const filteredBuiltins = useMemo(
     () =>
       BUILTIN_BACKENDS.filter((mode) =>
@@ -227,17 +230,20 @@ export default function AgentBackendFields({
     rootDirMode,
   ]);
 
-  const retainSelected = (
-    options: { value: string; label: string }[],
-    selected: string | undefined,
-  ) => {
-    if (!selected || options.some((option) => option.value === selected)) {
-      return options;
-    }
-    const keep = selected === LEGACY_STATE_BACKEND || rootDirMode === "edit";
-    if (!keep) return options;
-    return [...options, { value: selected, label: choiceLabel(selected) }];
-  };
+  const retainSelected = useCallback(
+    (
+      options: { value: string; label: string }[],
+      selected: string | undefined,
+    ) => {
+      if (!selected || options.some((option) => option.value === selected)) {
+        return options;
+      }
+      const keep = selected === LEGACY_STATE_BACKEND || rootDirMode === "edit";
+      if (!keep) return options;
+      return [...options, { value: selected, label: choiceLabel(selected) }];
+    },
+    [choiceLabel, rootDirMode],
+  );
 
   const routeBackendOptions = useMemo(() => {
     const builtins = filteredBuiltins.map((mode) => ({
@@ -286,8 +292,26 @@ export default function AgentBackendFields({
           ]
         : []),
     ];
-  }, [backendChoice, filteredBackends, filteredBuiltins, rootDirMode, t]);
+  }, [backendChoice, filteredBackends, filteredBuiltins, retainSelected, t]);
 
+  if (allowedSet?.size === 0) {
+    return (
+      <Form.Item
+        name="backend_choice"
+        label={t("experts.backendLabel")}
+        help={t("enterpriseBots.noBackend")}
+        validateStatus="error"
+        rules={[
+          {
+            validator: () =>
+              Promise.reject(new Error(t("enterpriseBots.noBackend"))),
+          },
+        ]}
+      >
+        <Select disabled options={[]} />
+      </Form.Item>
+    );
+  }
   const desc = builtinDesc(backendChoice, t);
   const pathLocked = disabled || rootDirMode === "edit";
 

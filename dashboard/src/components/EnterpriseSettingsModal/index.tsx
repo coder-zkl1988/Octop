@@ -34,6 +34,7 @@ import GeneralSettingsSection from "./GeneralSettingsSection";
 import ChatStreamSettingsSection from "./ChatStreamSettingsSection";
 import ShortcutsSettingsSection from "./ShortcutsSettingsSection";
 import styles from "./index.module.less";
+import ManagedChannels from "./ManagedChannels";
 
 const AccountPage = lazy(() => import("../../pages/Enterprise/Account"));
 const SyncCenterPage = lazy(() => import("../../pages/Enterprise/SyncCenter"));
@@ -216,6 +217,7 @@ export default function EnterpriseSettingsModal() {
   const user = useCurrentUser();
   const { agents, activeAgentId } = useAgent();
   const [query, setQuery] = useState("");
+  const [channelRevision, refreshChannels] = useState(0);
   const [selectedExpertId, setSelectedExpertId] = useState<string | null>(null);
   const [accountTab, setAccountTab] = useState<"account" | "usage">("account");
   const [personalTab, setPersonalTab] = useState<"mbti" | "skills">("mbti");
@@ -291,14 +293,48 @@ export default function EnterpriseSettingsModal() {
   );
   const targetExpertId = targetExpert?.agent_id ?? null;
 
+  const governed = snapshot?.policy?.schema === 2;
+  const can = (key: string) => !governed || userCan(user, key);
+  const canSubTab = (value: string) => {
+    const key = (
+      {
+        usage: "token_usage",
+        mbti: "mbti",
+        skills: "skills",
+        subagents: "subagents",
+        tools: "tools",
+        plugins: "agent_plugins",
+        acp: "acp",
+        bridge: "bridge",
+        cloud: "cloud",
+        env: "envs",
+      } as Record<string, string>
+    )[value];
+    return !key || can(key);
+  };
+  const effectivePersonal = canSubTab(personalTab) ? personalTab : "skills";
+  const effectiveAgent = canSubTab(agentTab)
+    ? agentTab
+    : ["subagents", "tools", "plugins", "acp"].find(canSubTab);
+  const effectiveDevices = canSubTab(devicesTab) ? devicesTab : "cloud";
+  const effectiveSecurity = canSubTab(securityTab) ? securityTab : "approval";
+  const effectiveAccount = canSubTab(accountTab) ? accountTab : "account";
   const allowedEntries = useMemo(() => {
     return NAV_ENTRIES.filter((entry) => {
+      if (governed && entry.id === "personalization")
+        return userCan(user, "mbti") || userCan(user, "skills");
+      if (governed && entry.id === "devices")
+        return userCan(user, "bridge") || userCan(user, "cloud");
+      if (governed && entry.id === "agents")
+        return ["subagents", "tools", "agent_plugins", "acp"].some((k) =>
+          userCan(user, k),
+        );
       if (entry.id === "models") return navAllowed(user, "models");
       if (entry.id === "channels") return navAllowed(user, "channels");
       if (entry.id === "memory") return userCan(user, "memory");
       return true;
     });
-  }, [user]);
+  }, [user, governed]);
 
   const filteredEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -341,6 +377,13 @@ export default function EnterpriseSettingsModal() {
   );
 
   const renderBody = () => {
+    if (
+      governed &&
+      section !== "about" &&
+      !allowedEntries.some((e) => e.id === section)
+    ) {
+      return <Empty description={t("apiErrors.FORBIDDEN", "没有访问权限")} />;
+    }
     switch (section) {
       case "general":
         return <GeneralSettingsSection />;
@@ -353,7 +396,7 @@ export default function EnterpriseSettingsModal() {
           <div className={styles.embeddedSurface}>
             <div className={styles.subTabsBar}>
               <Segmented
-                value={accountTab}
+                value={effectiveAccount}
                 onChange={(v) => setAccountTab(v as "account" | "usage")}
                 options={[
                   {
@@ -367,10 +410,10 @@ export default function EnterpriseSettingsModal() {
                     value: "usage",
                     label: t("nav.tokenUsage", "Token 用量"),
                   },
-                ]}
+                ].filter((item) => canSubTab(item.value))}
               />
             </div>
-            {accountTab === "usage" ? (
+            {effectiveAccount === "usage" ? (
               <TokenUsagePage embedded />
             ) : (
               <AccountPage embedded />
@@ -393,7 +436,7 @@ export default function EnterpriseSettingsModal() {
               <>
                 <div className={styles.subTabsBar}>
                   <Segmented
-                    value={personalTab}
+                    value={effectivePersonal}
                     onChange={(v) => setPersonalTab(v as "mbti" | "skills")}
                     options={[
                       {
@@ -410,10 +453,10 @@ export default function EnterpriseSettingsModal() {
                           "当前专家已启用技能",
                         ),
                       },
-                    ]}
+                    ].filter((item) => canSubTab(item.value))}
                   />
                 </div>
-                {personalTab === "mbti" ? (
+                {effectivePersonal === "mbti" ? (
                   <MBTISelector
                     key={targetExpertId}
                     agentId={targetExpertId}
@@ -460,7 +503,7 @@ export default function EnterpriseSettingsModal() {
             )}
             <div className={styles.subTabsBar}>
               <Segmented
-                value={agentTab}
+                value={effectiveAgent}
                 onChange={(v) =>
                   setAgentTab(v as "subagents" | "tools" | "plugins" | "acp")
                 }
@@ -494,10 +537,10 @@ export default function EnterpriseSettingsModal() {
                         },
                       ]
                     : []),
-                ]}
+                ].filter((item) => canSubTab(item.value))}
               />
             </div>
-            {agentTab === "acp" ? (
+            {effectiveAgent === "acp" ? (
               <ACPPanel agentId={targetExpertId} />
             ) : !targetExpertId ? (
               <Empty
@@ -506,9 +549,9 @@ export default function EnterpriseSettingsModal() {
                   "请选择一个单角色专家进行配置",
                 )}
               />
-            ) : agentTab === "tools" ? (
+            ) : effectiveAgent === "tools" ? (
               <ToolsTabs key={targetExpertId} agentId={targetExpertId} />
-            ) : agentTab === "plugins" ? (
+            ) : effectiveAgent === "plugins" ? (
               <AgentPluginsPanel
                 key={targetExpertId}
                 agentId={targetExpertId}
@@ -545,7 +588,16 @@ export default function EnterpriseSettingsModal() {
             {!targetExpertId ? (
               <Empty description={t("chat.noAgentsTitle", "暂无可用专家")} />
             ) : (
-              <ChannelsPanel key={targetExpertId} agentId={targetExpertId} />
+              <>
+                <ManagedChannels
+                  agentId={targetExpertId}
+                  onChange={() => refreshChannels((n) => n + 1)}
+                />
+                <ChannelsPanel
+                  key={`${targetExpertId}:${channelRevision}`}
+                  agentId={targetExpertId}
+                />
+              </>
             )}
           </div>
         );
@@ -560,7 +612,7 @@ export default function EnterpriseSettingsModal() {
             </div>
             <div className={styles.subTabsBar}>
               <Segmented
-                value={devicesTab}
+                value={effectiveDevices}
                 onChange={(v) => setDevicesTab(v as "bridge" | "cloud")}
                 options={[
                   {
@@ -574,10 +626,10 @@ export default function EnterpriseSettingsModal() {
                       "云主机",
                     ),
                   },
-                ]}
+                ].filter((item) => canSubTab(item.value))}
               />
             </div>
-            {devicesTab === "cloud" ? (
+            {effectiveDevices === "cloud" ? (
               <CloudHostsPage />
             ) : (
               <BridgeSettingsPanel asPage />
@@ -618,7 +670,7 @@ export default function EnterpriseSettingsModal() {
           <div className={styles.embeddedSurface}>
             <div className={styles.subTabsBar}>
               <Segmented
-                value={securityTab}
+                value={effectiveSecurity}
                 onChange={(v) =>
                   setSecurityTab(v as "approval" | "env" | "passkeys")
                 }
@@ -635,12 +687,12 @@ export default function EnterpriseSettingsModal() {
                     value: "passkeys",
                     label: t("nav.passkeys", "通行密钥"),
                   },
-                ]}
+                ].filter((item) => canSubTab(item.value))}
               />
             </div>
-            {securityTab === "env" ? (
+            {effectiveSecurity === "env" ? (
               <EnvironmentsPage />
-            ) : securityTab === "passkeys" ? (
+            ) : effectiveSecurity === "passkeys" ? (
               <LocalSettingsPanels panel="passkeys" />
             ) : (
               <LocalSettingsPanels panel="approval" />

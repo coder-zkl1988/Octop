@@ -47,6 +47,7 @@ from octop.infra.control.mobile.companion.protocol import (
     parse_auth,
 )
 from octop.infra.control.mobile.companion.urls import lan_ipv4, pairing_address, public_base_url
+from octop.infra.enterprise_access import member_allows
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.users.identity import User
 from octop.infra.users.permissions import user_has_permission
@@ -193,6 +194,7 @@ async def companion_mirror_ws(
     if (
         hub is None
         or not user_has_permission(user, "mobile")
+        or not member_allows(server, user.id, "mobile_view")
         or owner is None
         or (not user.is_admin and owner != user.id)
     ):
@@ -206,7 +208,24 @@ async def companion_mirror_ws(
         return
     try:
         while True:
-            message = await websocket.receive()
+            try:
+                message = await asyncio.wait_for(websocket.receive(), timeout=3.0)
+            except TimeoutError:
+                # Passive thumbnail and read-only viewers never send controls.
+                # Bound the time they keep receiving frames after a policy change.
+                try:
+                    current = resolve_user_from_token(server, token)
+                    if (
+                        current.id == user.id
+                        and user_has_permission(current, "mobile")
+                        and member_allows(server, current.id, "mobile_view")
+                        and hub.owner_of(device_id) == owner
+                    ):
+                        continue
+                except Exception:
+                    pass
+                await viewer.close(4003, "forbidden")
+                break
             if message["type"] == "websocket.disconnect":
                 break
             # Session expiry, permission revocation and replacement bindings also apply to an
@@ -216,6 +235,8 @@ async def companion_mirror_ws(
                 authorized = (
                     fps > 5
                     and user_has_permission(current, "mobile")
+                    and member_allows(server, current.id, "mobile_view")
+                    and member_allows(server, current.id, "mobile_control")
                     and current.id == user.id
                     and hub.owner_of(device_id) == owner
                     and (current.is_admin or current.id == owner)
@@ -676,6 +697,9 @@ def _settings_response(server: Any, user_id: int) -> CompanionSettingsResponse:
     chosen, target = vlm.resolve_selection(
         services.settings_repo, services.provider_repo, user_id=user_id
     )
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, user_id)
     return CompanionSettingsResponse(
         provider=chosen.provider,
         model=chosen.model,
@@ -685,6 +709,8 @@ def _settings_response(server: Any, user_id: int) -> CompanionSettingsResponse:
         candidates=[
             CompanionVlmCandidate(provider=c.provider, model=c.model, vision=c.vision)
             for c in vlm.list_candidates(services.provider_repo, user_id=user_id)
+            if not access
+            or (access.has("model_phone") and access.resource("model", f"{c.provider}/{c.model}"))
         ],
     )
 
@@ -864,7 +890,11 @@ async def phone_create_pair_request(
         if matched_user_id is not None:
             user_mgr = getattr(server, "user_manager", None)
             owner = user_mgr.get_by_id(matched_user_id) if user_mgr is not None else None
-            if owner is None or not user_has_permission(owner, "mobile"):
+            if (
+                owner is None
+                or not user_has_permission(owner, "mobile")
+                or not member_allows(server, owner.id, "mobile_pair")
+            ):
                 return _phone_error(request, 403, "permission_denied")
             key, _record = await asyncio.to_thread(
                 hub.pairing.create, matched_user_id, device_id=body.deviceId

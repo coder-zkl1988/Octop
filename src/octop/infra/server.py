@@ -689,7 +689,9 @@ class OctopServer:
         registry.set_on_agent_started(gateway.retry_install_welcomes)
         registry.set_team_processor(gateway.processor.teams)
         hitl_session_store = gateway.processor.hitl_coordinator.session_policies
-        hitl_session_store.replace_repo(self.services.repos.thread_repo)
+        hitl_session_store.replace_repo(
+            self.services.repos.thread_repo, settings=self.services.settings_repo
+        )
         registry.set_hitl_session_store(hitl_session_store)
 
         care_service = ProactiveCareService(
@@ -759,6 +761,7 @@ class OctopServer:
         advertise = public_base_url_from_config(config.bind_host, config.port)
         bridge_mgr = BridgeManager(
             bridge_repo=services.bridge_connection_repo,
+            desktop_settings=services.settings_repo,
             secret_repo=services.secret_repo,
             user_repo=services.user_repo,
             advertise_base_url=advertise,
@@ -889,6 +892,7 @@ class OctopServer:
             PairingStore(self.services.settings_repo),
             _vlm_payload,
             stats=TaskStats(self.services.settings_repo),
+            desktop_settings=self.services.settings_repo,
             journal=ReceiptJournal(self.services.db, self.services.secret_repo),
         )
 

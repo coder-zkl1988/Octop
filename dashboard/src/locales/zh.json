@@ -8057,7 +8057,28 @@
     "expertsRequired": "此页需要专家",
     "current": "当前专家："
   },
+  "enterpriseBots": {
+    "noBackend": "当前企业和角色没有共同允许的工作区类型，请联系管理员。",
+    "noChannels": "当前专家没有可用的消息通道",
+    "disable": "停用",
+    "enable": "启用",
+    "tenantProvided": "企业统一配置",
+    "appliedByRole": "成员按角色使用以下别名，渠道与密钥由管理员维护。",
+    "noAssignment": "还没有分配此类模型",
+    "saveFailed": "语音设置更新失败，请重试",
+    "synthesis": "语音合成",
+    "transcription": "语音转写",
+    "useBrowser": "切换到浏览器",
+    "useEnterprise": "使用企业模型",
+    "decision": "企业决策模型",
+    "noDecision": "尚未分配决策模型，请联系管理员",
+    "heading": "企业分配的机器人",
+    "bind": "绑定到当前专家",
+    "bound": "已添加绑定，请在通道列表确认在线状态",
+    "error": "绑定失败，请检查授权或本机通道支持情况"
+  },
   "login": {
+    "enterpriseLdap": "使用企业 LDAP 目录密码",
     "title": "登录",
     "enterpriseTitle": "登录 Tabby 企业版",
     "workEmail": "工作邮箱",
@@ -10368,6 +10389,8 @@
       "enterprise": "企业要求",
       "every": "每次审批",
       "first": "首次审批",
+      "highRisk": "高风险工具审批",
+      "upgradeRequired": "管理员要求升级到 {{version}} 或以上版本。",
       "auto": "自动放行",
       "forced": "本机不能放宽",
       "perChat": "每个对话可以在输入框的「工具审批」里收紧或放通，但不能低于企业要求。"
@@ -10400,7 +10423,13 @@
       "hint": "也可以在创建专家时单独选择。",
       "local": "本机文件夹",
       "cloud": "企业云端",
-      "forced": "企业要求所有专家的文件都存到企业云端。"
+      "forced": "新专家的文件将同步到企业云端。原有本地工作区需在上方逐个确认迁移。",
+      "migrate": "同步到企业云端",
+      "confirm": "确认上传",
+      "migrationHint": "将「{{name}}」下列工作区的文件和会话附件上传到企业云端。共享该目录的其他文件也可能一并上传。核对完成后将持续同步，本地副本会保留。",
+      "migrated": "「{{name}}」已开启云端同步",
+      "incomplete": "未能核对全部文件，工作区仍保留在本地。请检查文件大小、读取权限与可用空间后重试。",
+      "unavailable": "企业要求同步文件，但云存储尚未开启或无法写入。请联系管理员检查云存储和可用空间。"
     }
   },
   "enterpriseShell": {

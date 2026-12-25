@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from octop.api.deps import current_user, get_server
-from octop.infra import enterprise_client, local_data
+from octop.infra import cloud_files, enterprise_client, local_data
 from octop.infra.desktop import desktop_shell_enabled
 from octop.infra.errors import ErrorCode, OctopError
 
@@ -21,6 +21,7 @@ router = APIRouter()
 class WorkspaceExpert(BaseModel):
     id: str
     name: str
+    cloud: bool
 
 
 class WorkspaceFolderItem(BaseModel):
@@ -57,10 +58,6 @@ def _own_rows(server: Any, user: Any) -> list[Any]:
     return list(server.app_runtime.agent_registry.list_agents(user.id))
 
 
-def _folders(server: Any, user: Any) -> list[local_data.WorkspaceFolder]:
-    return local_data.workspace_folders(_own_rows(server, user), server.services.paths)
-
-
 @router.get(
     "/workspaces",
     summary="List this computer's workspace folders",
@@ -70,12 +67,19 @@ async def list_workspaces(
     user: Any = Depends(current_user), server: Any = Depends(get_server)
 ) -> WorkspaceFoldersResponse:
     """The local folders the member's own experts work in, with their size on disk."""
-    folders = await asyncio.to_thread(_folders, server, user)
+    rows = _own_rows(server, user)
+    cloud_agents = {
+        str(row.agent_id) for row in rows if cloud_files.is_cloud(local_data.expert_config(row))
+    }
+    folders = await asyncio.to_thread(local_data.workspace_folders, rows, server.services.paths)
     return WorkspaceFoldersResponse(
         items=[
             WorkspaceFolderItem(
                 path=str(folder.path),
-                experts=[WorkspaceExpert(**expert) for expert in folder.experts],
+                experts=[
+                    WorkspaceExpert(id=e["id"], name=e["name"], cloud=e["id"] in cloud_agents)
+                    for e in folder.experts
+                ],
                 size_bytes=folder.size_bytes,
                 truncated=folder.truncated,
                 missing=folder.missing,

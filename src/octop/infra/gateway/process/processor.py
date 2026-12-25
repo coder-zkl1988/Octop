@@ -1221,7 +1221,9 @@ class GlobalProcessor:
 
     # -- IM channel entry (MessageEvent stream) --------------------------------
 
-    def _enterprise_dlp(self, msg: InboundMessage) -> tuple[InboundMessage, str | None]:
+    def _enterprise_dlp(
+        self, msg: InboundMessage, user_id: int | None = None
+    ) -> tuple[InboundMessage, str | None]:
         """Apply the enterprise sensitive-information rules to what the member typed.
 
         Returns the message to process and, when a rule blocks it, that rule's name.
@@ -1230,7 +1232,7 @@ class GlobalProcessor:
             return msg, None
         from octop.infra import enterprise_security  # noqa: PLC0415
 
-        security = enterprise_security.load(self._settings_repo)
+        security = enterprise_security.for_member(self._settings_repo, user_id)
         if not security.get("dlp_rules"):
             return msg, None
         blocked: str | None = None
@@ -1277,7 +1279,21 @@ class GlobalProcessor:
             channel_type=channel_type,
             metadata=msg.metadata,
         )
-        msg, dlp_blocked = self._enterprise_dlp(msg)
+        from octop.infra.enterprise_access import load_access
+
+        managed = load_access(self._settings_repo, user_id)
+        if managed and (
+            not managed.has("chat")
+            or not managed.resource("expert", agent_id)
+            or (
+                channel_type not in {"web", "ws", "cli", "websocket", "dashboard", "api"}
+                and not managed.channel(channel_type, msg.channel_id or "")
+            )
+        ):
+            yield MessageEvent.error_event(tr("errors.FORBIDDEN", locale))
+            yield MessageEvent.completed()
+            return
+        msg, dlp_blocked = self._enterprise_dlp(msg, user_id)
         if dlp_blocked:
             yield MessageEvent.error_event(tr("channel.dlp_blocked", locale, rule=dlp_blocked))
             yield MessageEvent.completed()
@@ -1838,7 +1854,14 @@ class GlobalProcessor:
             metadata=meta,
         )
         cmd = parse_slash(msg.text)
-        msg, dlp_blocked = self._enterprise_dlp(msg)
+        from octop.infra.enterprise_access import load_access
+
+        managed = load_access(self._settings_repo, user_id)
+        if managed and (not managed.has("chat") or not managed.resource("expert", agent_id)):
+            yield {"type": "error", "message": tr("errors.FORBIDDEN", locale)}
+            yield {"type": "done"}
+            return
+        msg, dlp_blocked = self._enterprise_dlp(msg, user_id)
         if dlp_blocked:
             yield {"type": "error", "message": tr("channel.dlp_blocked", locale, rule=dlp_blocked)}
             yield {"type": "done"}

@@ -146,6 +146,7 @@ def _make_bridge_manager(svc: Any) -> Any:
     cfg = svc.config
     return BridgeManager(
         bridge_repo=svc.bridge_connection_repo,
+        desktop_settings=svc.settings_repo,
         secret_repo=svc.secret_repo,
         user_repo=svc.user_repo,
         advertise_base_url=public_base_url_from_config(cfg.bind_host, cfg.port),

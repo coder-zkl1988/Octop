@@ -248,6 +248,25 @@ class AppContext:
             is_owner=lambda _item: False,
         )
 
+    @staticmethod
+    def _chat_access(payload: dict[str, Any]) -> tuple[list[str], bool]:
+        policy = payload.get("policy", payload)
+        resources = policy.get("resources") or {}
+        aliases = resources.get("model.allowlist", [])
+        if not isinstance(aliases, list):
+            raise PluginAppError("enterprise_policy_invalid", status=503)
+        desktop = policy.get("desktop") or {}
+        if desktop.get("schema") != 2:
+            return aliases, resources.get("model.local.enabled") is True
+        chat = {
+            m.get("alias")
+            for m in desktop.get("catalog", {}).get("models", [])
+            if m.get("kind") == "chat"
+        }
+        return [alias for alias in aliases if alias in chat], "personal_providers" in desktop.get(
+            "permissions", []
+        ) or bool(resources.get("model.local.enabled"))
+
     async def text_models(self) -> list[dict[str, str]]:
         feature = self.execution_feature
         await self.require_any(self.license.features)
@@ -258,16 +277,12 @@ class AppContext:
             policy = await enterprise_request(
                 self.host.server, self.user_id, "GET", "/desktop/v1/policy"
             )
-            resources = policy.get("policy", policy).get("resources", {})
-            aliases = resources.get("model.allowlist", [])
-            if not isinstance(aliases, list):
-                raise PluginAppError("enterprise_policy_invalid", status=503)
+            aliases, allow_personal = self._chat_access(policy)
             models.extend(
                 {"id": alias, "name": alias, "source": "enterprise"}
                 for alias in aliases
                 if isinstance(alias, str) and alias
             )
-            allow_personal = resources.get("model.local.enabled") is True
         if allow_personal:
             allowed = await asyncio.to_thread(self._personal_text_models)
             models.extend(
@@ -292,10 +307,7 @@ class AppContext:
             policy = await enterprise_request(
                 self.host.server, self.user_id, "GET", "/desktop/v1/policy"
             )
-            resources = policy.get("policy", policy).get("resources", {})
-            allowed_cloud = resources.get("model.allowlist", [])
-            if not isinstance(allowed_cloud, list):
-                raise PluginAppError("enterprise_policy_invalid", status=503)
+            allowed_cloud, allow_personal = self._chat_access(policy)
             allowed_cloud = [item for item in allowed_cloud if isinstance(item, str) and item]
             selected_cloud = (
                 model_ref
@@ -324,7 +336,7 @@ class AppContext:
                 ):
                     raise PluginAppError("enterprise_model_response_invalid", status=502)
                 return text
-            if resources.get("model.local.enabled") is not True:
+            if not allow_personal:
                 raise PluginAppError("model_unavailable", status=403)
         allowed = await asyncio.to_thread(self._personal_text_models)
         if model_ref:
@@ -373,7 +385,11 @@ class AppContext:
         policy = await enterprise_request(
             self.host.server, self.user_id, "GET", "/desktop/v1/policy"
         )
-        return policy.get("policy", policy).get("resources", {}).get("model.local.enabled") is True
+        doc = policy.get("policy", policy)
+        desktop = doc.get("desktop") or {}
+        if desktop.get("schema") == 2:
+            return {"personal_providers", "model_generation"} <= set(desktop.get("permissions", []))
+        return doc.get("resources", {}).get("model.local.enabled") is True
 
     async def _enterprise_image_models(self) -> list[dict[str, str]]:
         if not self.host.server.services.config.enterprise_backend_url:

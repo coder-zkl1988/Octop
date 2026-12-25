@@ -465,6 +465,11 @@ async def get_active_model(
 ) -> dict[str, str]:
     """Return the globally preferred model (provider_name + model id)."""
     name, model = server.services.settings_repo.get_active_model()
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, _.id)
+    if access and not access.resource("model", model_resource_key(name, model)):
+        return {"provider_name": "", "model": ""}
     return {"provider_name": name, "model": model}
 
 
@@ -486,8 +491,23 @@ async def list_providers(
     _: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> list[dict[str, Any]]:
-    """Return all providers. Stored API keys are omitted for every caller."""
-    return [_public_row(r) for r in server.services.provider_repo.list_all()]
+    """Return providers and models visible to the member, without credentials."""
+    from octop.infra.enterprise_access import access_for
+
+    managed = access_for(server, _.id)
+    rows = []
+    for r in server.services.provider_repo.list_all():
+        row = _public_row(r)
+        if managed:
+            row["models"] = [
+                model
+                for model in (row.get("models") or [])
+                if managed.resource("model", model_resource_key(r.name, str(model.get("id") or "")))
+            ]
+            if not row["models"]:
+                continue
+        rows.append(row)
+    return rows
 
 
 # ── Admin endpoints ─────────────────────────────────────────────────────────
@@ -545,6 +565,10 @@ async def admin_list_providers(
     return [
         _annotate_provider_models(server, _public_row(row))
         for row in server.services.provider_repo.list_all()
+        if not (
+            getattr(getattr(server.services, "config", None), "enterprise_backend_url", None)
+            and row.name == "enterprise"
+        )
     ]
 
 

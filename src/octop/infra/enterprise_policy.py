@@ -19,6 +19,10 @@ def enterprise_policy_body(payload: dict[str, Any]) -> dict[str, Any]:
 
 def enterprise_policy_permissions(payload: dict[str, Any]) -> list[str]:
     body = enterprise_policy_body(payload)
+    if "desktop" in body:
+        from octop.infra.enterprise_access import sanitized_keys
+
+        return sanitized_keys(_object(body["desktop"]))
     modules = _object(body.get("modules"))
     caps = _object(body.get("caps"))
     resources = _object(body.get("resources"))
@@ -57,7 +61,12 @@ def enterprise_policy_permissions(payload: dict[str, Any]) -> list[str]:
         permissions.add("channels")
     if module_allowed("skills", "skill_packages"):
         permissions.update(("skill_packages", "skills", "skill_builtin"))
-    if cap_allowed("cap.skill.install"):
+    if module_allowed("connectors", "connector") and cap_allowed("cap.connector.custom_mcp"):
+        permissions.add("connector_custom")
+    if module_allowed("skills", "skill_packages") and caps.get("cap.skill.install") in (
+        "allow",
+        "any",
+    ):
         permissions.add("skill_market")
     if module_allowed("desktop", "remote_desktop") or cap_allowed("cap.remote_desktop"):
         permissions.add("desktop")
@@ -67,10 +76,12 @@ def enterprise_policy_permissions(payload: dict[str, Any]) -> list[str]:
         permissions.add("bridge")
     if module_allowed("acp") or cap_allowed("cap.acp"):
         permissions.add("acp")
-    if cap_allowed("cap.remote_desktop"):
-        permissions.add("desktop")
-    if cap_allowed("cap.phone.adb"):
-        permissions.add("mobile")
+    if modules.get("workbench") == "deny":
+        permissions.difference_update({"browser", "terminal", "workbench"})
+    if modules.get("mobile") == "deny":
+        permissions.discard("mobile")
+    if modules.get("desktop") == "deny" or caps.get("cap.remote_desktop") == "deny":
+        permissions.discard("desktop")
     if resources.get("model.allowlist") or resources.get("model.local.enabled"):
         permissions.add("providers")
     if resources.get("model.local.enabled"):

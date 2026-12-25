@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { Button, Card, Empty, Modal, Select, Table, Tag } from "antd";
+import { Alert, Button, Card, Empty, Modal, Select, Table, Tag } from "antd";
 import {
   FolderOpen,
   KeyRound,
@@ -15,6 +15,7 @@ import {
   type LocalWorkspaceFolders,
 } from "../../../api/modules/localSettings";
 import {
+  cloudFilesApi,
   defaultStorageLocation,
   setDefaultStorageLocation,
   type StorageLocation,
@@ -107,6 +108,13 @@ export function WorkspacePanel() {
   const { t } = useTranslation();
   const { snapshot } = useEnterprise();
   const [data, setData] = useState<LocalWorkspaceFolders | null>(null);
+  const [selected, setSelected] = useState<{
+    id: string;
+    name: string;
+    path: string;
+  } | null>(null);
+  const [migrating, setMigrating] = useState(false);
+  const [migrationError, setMigrationError] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   useEffect(() => {
@@ -145,6 +153,49 @@ export function WorkspacePanel() {
   };
 
   const policy = snapshot?.policy;
+  const cloud = snapshot?.cloudFiles;
+  const syncRequired = policy?.syncLocked || cloud?.expertChoice === false;
+  const canMigrate = cloud?.state === "on" && cloud.canUpload !== false;
+  const migrate = async () => {
+    if (!selected || !canMigrate || migrating) return;
+    setMigrating(true);
+    setMigrationError("");
+    try {
+      const result = await cloudFilesApi.migrate(selected.id);
+      if (result.location !== "cloud") {
+        setMigrationError(
+          t(
+            result.error === "cloud_unavailable"
+              ? "localSettings.storage.unavailable"
+              : "localSettings.storage.incomplete",
+          ),
+        );
+        return;
+      }
+      setData(
+        (current) =>
+          current && {
+            ...current,
+            items: current.items.map((folder) => ({
+              ...folder,
+              experts: folder.experts.map((expert) =>
+                expert.id === selected.id ? { ...expert, cloud: true } : expert,
+              ),
+            })),
+          },
+      );
+      setSelected(null);
+      message.success(
+        t("localSettings.storage.migrated", { name: selected.name }),
+      );
+    } catch (err) {
+      setMigrationError(
+        apiErrorMessage(err, t("localSettings.storage.incomplete"), t),
+      );
+    } finally {
+      setMigrating(false);
+    }
+  };
   const roots = policy?.fsRoots ?? [];
   const denyRoots = policy?.fsDenyRoots ?? [];
   const denyCommands = policy?.denyCommands ?? [];
@@ -191,8 +242,42 @@ export function WorkspacePanel() {
             {
               title: t("localSettings.workspace.colExperts"),
               dataIndex: "experts",
-              render: (experts: LocalWorkspaceFolder["experts"]) =>
-                experts.map((expert) => expert.name).join("、"),
+              render: (experts: LocalWorkspaceFolder["experts"], folder) =>
+                syncRequired
+                  ? experts.map((expert) => (
+                      <div key={expert.id}>
+                        {expert.name}
+                        <Tag
+                          className={styles.inlineTag}
+                          color={expert.cloud ? "green" : "gold"}
+                        >
+                          {t(
+                            expert.cloud
+                              ? "localSettings.storage.cloud"
+                              : "localSettings.storage.local",
+                          )}
+                        </Tag>
+                        {expert.cloud === false &&
+                          !folder.missing &&
+                          canMigrate && (
+                            <Button
+                              size="small"
+                              type="link"
+                              onClick={() => {
+                                setMigrationError("");
+                                setSelected({
+                                  id: expert.id,
+                                  name: expert.name,
+                                  path: folder.path,
+                                });
+                              }}
+                            >
+                              {t("localSettings.storage.migrate")}
+                            </Button>
+                          )}
+                      </div>
+                    ))
+                  : experts.map((expert) => expert.name).join("、"),
             },
             {
               title: t("localSettings.workspace.colSize"),
@@ -248,17 +333,55 @@ export function WorkspacePanel() {
           ) : null}
         </Card>
       ) : null}
-      {snapshot?.cloudFiles?.state === "on" ? (
-        <StorageCard expertChoice={snapshot.cloudFiles.expertChoice} />
-      ) : null}
-      <Card title={t("localSettings.export.title")}>
-        <p className={styles.desc}>{t("localSettings.export.desc")}</p>
-        <Button onClick={() => setExportOpen(true)}>
-          {t("localSettings.export.action")}
-        </Button>
-      </Card>
+      {syncRequired && !canMigrate && (
+        <Alert
+          type="warning"
+          showIcon
+          message={t("localSettings.storage.unavailable")}
+        />
+      )}
       <Modal
-        open={exportOpen}
+        title={t("localSettings.storage.migrate")}
+        open={!!selected}
+        onCancel={() => !migrating && setSelected(null)}
+        onOk={() => void migrate()}
+        okButtonProps={{ disabled: !canMigrate }}
+        okText={t("localSettings.storage.confirm")}
+        cancelText={t("common.cancel")}
+        confirmLoading={migrating}
+        closable={!migrating}
+        cancelButtonProps={{ disabled: migrating }}
+      >
+        <p>
+          {t("localSettings.storage.migrationHint", { name: selected?.name })}
+        </p>
+        <p className={styles.mono}>{selected?.path}</p>
+        {migrationError && (
+          <Alert type="error" showIcon message={migrationError} />
+        )}
+      </Modal>
+      {snapshot?.cloudFiles?.state === "on" ? (
+        <StorageCard
+          expertChoice={
+            snapshot.cloudFiles.expertChoice && !snapshot.policy?.syncLocked
+          }
+        />
+      ) : null}
+      {(snapshot?.policy?.schema !== 2 ||
+        snapshot.policy.permissions?.includes("data_export")) && (
+        <Card title={t("localSettings.export.title")}>
+          <p className={styles.desc}>{t("localSettings.export.desc")}</p>
+          <Button onClick={() => setExportOpen(true)}>
+            {t("localSettings.export.action")}
+          </Button>
+        </Card>
+      )}
+      <Modal
+        open={
+          exportOpen &&
+          (snapshot?.policy?.schema !== 2 ||
+            !!snapshot.policy.permissions?.includes("data_export"))
+        }
         title={t("localSettings.export.title")}
         okText={t("localSettings.export.start")}
         cancelText={t("common.cancel")}
@@ -338,6 +461,7 @@ function LimitRow({
 
 const APPROVAL_LABEL = {
   every: "localSettings.approval.every",
+  high_risk: "localSettings.approval.highRisk",
   first: "localSettings.approval.first",
   auto: "localSettings.approval.auto",
 } as const;

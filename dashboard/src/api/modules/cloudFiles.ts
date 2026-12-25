@@ -24,6 +24,14 @@ export const cloudFilesApi = {
       "/enterprise/files/restore",
       { method: "POST", body: JSON.stringify({ expert_id: expertId }) },
     ),
+  migrate: (agentId: string) =>
+    request<{ location: StorageLocation; files?: number; error?: string }>(
+      `/enterprise/files/experts/${encodeURIComponent(agentId)}/location`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ location: "cloud", migrate: true }),
+      },
+    ),
   setLocation: (agentId: string, location: StorageLocation) =>
     request(
       `/enterprise/files/experts/${encodeURIComponent(agentId)}/location`,

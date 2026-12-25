@@ -209,6 +209,7 @@ class _RunningTask:
     idle_timeout_s: float
     last_activity: float
     binding: Binding
+    target_packages: tuple[str, ...] = ()
     operation: str = "task"
     state: str = "dispatched"
     recovered: bool = False
@@ -234,10 +235,12 @@ class CompanionHub:
         cancel_confirm_s: float = CANCEL_CONFIRM_S,
         stats: TaskStats | None = None,
         journal: ReceiptJournal | None = None,
+        desktop_settings: Any = None,
     ) -> None:
         self.pairing = pairing
         self.stats = stats
         self.journal = journal
+        self._desktop_settings = desktop_settings
         self._queries: dict[tuple[Binding, str, str], asyncio.Future[tuple[str, int]]] = {}
         self._recent_owners: dict[str, Binding] = {}
         self.pair_requests = PairRequestStore()
@@ -676,7 +679,36 @@ class CompanionHub:
         live = self._live.get(device_id)
         if live is None:
             raise CompanionError("DEVICE_OFFLINE", f"phone {device_id} is not connected")
+        from octop.infra.enterprise_access import load_access
+
+        access = load_access(self._desktop_settings, live.user_id)
         running = self._running.get(device_id)
+        supplied = (task_policy or {}).get("targetPackages")
+        targets = (
+            tuple(supplied)
+            if isinstance(supplied, list)
+            and all(isinstance(item, str) and item for item in supplied)
+            else ()
+        )
+        if session_id and running is not None and session_id == running.task_id:
+            if live.binding != running.binding:
+                raise CompanionError("SESSION_NOT_RUNNING", "Phone binding changed")
+            # Guidance never changes the scope granted to the original task.
+            if supplied is not None and targets != running.target_packages:
+                raise CompanionError("PERMISSION_DENIED", "task_scope_changed")
+            targets = running.target_packages
+        if access and (
+            not access.has("mobile_tasks")
+            or not access.has("mobile")
+            or (
+                "mobile.apps" in access.resources
+                and (
+                    not targets
+                    or not all(access.listed("mobile.apps", str(package)) for package in targets)
+                )
+            )
+        ):
+            raise CompanionError("PERMISSION_DENIED", "enterprise_policy_denied")
         if running is not None and session_id and session_id == running.task_id:
             if running.recovered or running.operation != "task":
                 raise CompanionError(
@@ -734,6 +766,7 @@ class CompanionHub:
             idle_timeout_s=max(1.0, min(idle_timeout_s, MAX_IDLE_TIMEOUT_S)),
             last_activity=now,
             binding=live.binding,
+            target_packages=targets,
             operation=task_operation({"taskPolicy": task_policy}),
         )
         self._running[device_id] = running

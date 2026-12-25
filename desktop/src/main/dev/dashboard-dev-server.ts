@@ -55,6 +55,7 @@ export function viteLaunch(options: {
     env: {
       ...options.baseEnv,
       ELECTRON_RUN_AS_NODE: "1",
+      OCTOP_DESKTOP_POLICY_IPC: "1",
       VITE_API_PORT: String(options.apiPort),
       VITE_DEV_PORT: String(options.port),
       VITE_HMR_CLIENT_PORT: String(options.port),
@@ -93,6 +94,7 @@ export async function startDashboardDevServer(options: {
   sourceDir: string;
   port: number;
   apiPort: number;
+  onEnterpriseSnapshot?: (snapshot: unknown) => void;
 }): Promise<void> {
   if (child) return;
   const launch = viteLaunch({ ...options, baseEnv: process.env });
@@ -106,10 +108,21 @@ export async function startDashboardDevServer(options: {
   const proc = spawn(launch.command, launch.args, {
     cwd: launch.cwd,
     env: launch.env,
-    stdio: "inherit",
+    stdio: ["inherit", "inherit", "inherit", "ipc"],
     windowsHide: true,
   });
   child = proc;
+  proc.on("message", (message: unknown) => {
+    if (
+      child !== proc ||
+      !message ||
+      typeof message !== "object" ||
+      !("type" in message) ||
+      message.type !== "tabby:device-policy" ||
+      !("snapshot" in message)
+    ) return;
+    options.onEnterpriseSnapshot?.(message.snapshot);
+  });
   let exit: ViteExit | null = null;
   proc.on("exit", (code, signal) => {
     exit = { code, signal };

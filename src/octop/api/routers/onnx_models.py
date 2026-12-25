@@ -80,7 +80,12 @@ def _http_from_runtime(exc: RuntimeError) -> HTTPException:
 
 
 @router.get("/catalog", response_model=list[OnnxCatalogItem], summary="List ONNX catalog")
-async def get_catalog(_: Any = Depends(require_permission("onnx_models"))) -> list[OnnxCatalogItem]:
+async def get_catalog(
+    _: Any = Depends(require_permission("onnx_models")), server: Any = Depends(get_server)
+) -> list[OnnxCatalogItem]:
+    from octop.infra.enterprise_access import access_for
+
+    access = access_for(server, _.id)
     return [
         OnnxCatalogItem(
             id=str(m["id"]),
@@ -91,6 +96,7 @@ async def get_catalog(_: Any = Depends(require_permission("onnx_models"))) -> li
             hf_source=str(m["hf_source"]) if m.get("hf_source") else None,
         )
         for m in list_onnx_catalog_models()
+        if access is None or access.resource("model", "onnx/" + str(m["id"]))
     ]
 
 

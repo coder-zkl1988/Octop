@@ -415,14 +415,20 @@ export const authApi = {
         body: JSON.stringify({ email, code, name, password }),
       },
     ),
-  enterpriseLogin: (email: string, password: string, captchaToken?: string) =>
+  enterpriseLogin: (
+    email: string,
+    password: string,
+    captchaToken?: string,
+    directory = false,
+  ) =>
     request<EnterpriseLoginResponse>("/auth/enterprise/login", {
       method: "POST",
-      body: JSON.stringify(
-        captchaToken
-          ? { email, password, captcha_token: captchaToken }
-          : { email, password },
-      ),
+      body: JSON.stringify({
+        email,
+        password,
+        ...(captchaToken ? { captcha_token: captchaToken } : {}),
+        ...(directory ? { method: "ldap" } : {}),
+      }),
     }),
   enterpriseMfa: (mfa_ticket: string, code: string) =>
     request<{

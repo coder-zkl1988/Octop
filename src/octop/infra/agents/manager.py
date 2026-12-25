@@ -965,7 +965,13 @@ class AgentManager:
             return await probe_env_cls_connection(cfg)
         return await self._cls_observability.test_connection()
 
+    def apply_enterprise_tracing(self, config: Any) -> None:
+        self._enterprise_trace_config = config
+        self._sync_observability_to_harness()
+
     def _resolve_observability_harness_config(self) -> Any | None:
+        if managed := getattr(self, "_enterprise_trace_config", None):
+            return managed
         cls_cfg = self._cls_observability.harness_config()
         if cls_cfg is not None:
             return cls_cfg
@@ -1137,7 +1143,9 @@ class AgentManager:
                 apply_to_new_expert(self._repos.settings_repo, spec.user_id, config)
                 from octop.infra import cloud_files  # noqa: PLC0415
 
-                cloud_files.apply_to_new_expert(self._repos.settings_repo, config)
+                cloud_files.apply_to_new_expert(
+                    self._repos.settings_repo, config, user_id=spec.user_id
+                )
 
             assert_backend_not_control_plane(
                 config.get("backend"),
@@ -3003,6 +3011,24 @@ class AgentManager:
                     if isinstance(ref, str) and ref.startswith(prefix):
                         impact.add(aid)
         return impact
+
+    def get_member_memory_defaults(self, user_id: int | None) -> GlobalMemoryDefaults:
+        from octop.infra.enterprise_access import load_access
+
+        access = load_access(self._repos.settings_repo, user_id)
+        template = access.desktop.get("memory") if access else None
+        if not isinstance(template, dict):
+            return self.get_global_memory_defaults()
+        ref = template.get("aux_model")
+        if ref and "/" not in ref:
+            ref = "enterprise/" + ref
+        if ref and access and not access.resource("model", ref):
+            ref = None
+        return GlobalMemoryDefaults(
+            aux_model=ref,
+            extract_keep_rules=template.get("extract_keep_rules", ""),
+            extract_skip_rules=template.get("extract_skip_rules", ""),
+        )
 
     def get_global_memory_defaults(self) -> GlobalMemoryDefaults:
         """Return the process-wide default memory extraction settings."""
@@ -5882,7 +5908,7 @@ class AgentManager:
             cfg,
             is_ref_usable=self._providers.is_model_ref_usable,
             reasoning_for_ref=self._providers.get_model_reasoning_capability,
-            global_defaults=self.get_global_memory_defaults(),
+            global_defaults=self.get_member_memory_defaults(getattr(row, "user_id", None)),
         )
         if memory_settings.get("memory_enabled") is not True:
             memory_settings = {
@@ -6146,6 +6172,11 @@ class AgentManager:
         global_policy = self._security.harness_policy()
         agent_override = cfg.get("security") if isinstance(cfg.get("security"), dict) else None
         policy = SecurityPolicy.merge(global_policy, agent_override)
+        from octop.infra.enterprise_security import apply_floor, for_member
+
+        policy = apply_floor(
+            policy, for_member(self._repos.settings_repo, getattr(row, "user_id", None))
+        )
 
         from octop.infra.agents.middleware.binary_read_guard import BinaryReadGuardMiddleware
         from octop.infra.agents.middleware.browser_profile import BrowserProfileMiddleware
@@ -6200,7 +6231,9 @@ class AgentManager:
             BrowserProfileMiddleware(workspace_dir=workspace_dir),
             ComputerUseActivityMiddleware(agent_name=row.name or row.agent_id, locale=agent_locale),
             BinaryReadGuardMiddleware(),
-            EnterpriseCommandGuardMiddleware(settings_repo=self._repos.settings_repo),
+            EnterpriseCommandGuardMiddleware(
+                settings_repo=self._repos.settings_repo, owner_user_id=uid
+            ),
             SharedAgentAssetGuardMiddleware(
                 owner_user_id=uid if isinstance(uid, int) else None,
                 user_repo=self._repos.user_repo,
@@ -6225,6 +6258,12 @@ class AgentManager:
         merged_tools.extend(api_tools)
         merged_tools.extend(mobile_tools)
         merged_tools.extend(phone_tools)
+        from octop.infra.agents.enterprise_models import build_tools as enterprise_model_tools
+        from octop.infra.enterprise_access import load_access
+
+        enterprise_access = load_access(self._repos.settings_repo, row.user_id)
+        if not team_host and enterprise_access:
+            merged_tools.extend(enterprise_model_tools(self._repos, row.user_id, row.agent_id, ws))
         merged_tools.extend(plugin_tools)
         merged_tools.extend(
             shared_memory_tools(row, self._repos.secret_repo, self._repos.agent_repo.get)
@@ -6342,7 +6381,11 @@ class AgentManager:
         if "inject_current_time" in _HARNESS_AGENT_CONFIG_FIELDS:
             harness_fields["inject_current_time"] = self._config.inject_current_time
         if "decision" in _HARNESS_AGENT_CONFIG_FIELDS:
-            harness_fields["decision"] = self._decision.harness_config()
+            from octop.infra.enterprise_gateway import decision_config
+
+            harness_fields["decision"] = decision_config(
+                self._repos, getattr(row, "user_id", None), self._decision
+            )
         if "on_aux_usage" in _HARNESS_AGENT_CONFIG_FIELDS:
             harness_fields["on_aux_usage"] = self._make_aux_usage_callback(row)
 
@@ -6377,13 +6420,21 @@ class AgentManager:
             skills_disabled=frozenset(skills_disabled_set(cfg) | plugin_skills_disabled),
             skills_dir=skill_dirs or None,
             default_timezone=self._config.default_timezone,
-            media_generation=self._media_generation.harness_config(),
+            media_generation=(
+                self._media_generation.harness_config()
+                if not enterprise_access
+                or (
+                    enterprise_access.has("model_generation")
+                    and enterprise_access.has("personal_providers")
+                )
+                else None
+            ),
             **harness_fields,
             **_memory_extract_settings(
                 cfg,
                 is_ref_usable=self._providers.is_model_ref_usable,
                 reasoning_for_ref=self._providers.get_model_reasoning_capability,
-                global_defaults=self.get_global_memory_defaults(),
+                global_defaults=self.get_member_memory_defaults(getattr(row, "user_id", None)),
             ),
             **_resolve_memory_backend_kwargs(cfg, workspace_dir=workspace_dir, config=self._config),
             **harness_summarization_kwargs(cfg, supported_fields=_HARNESS_AGENT_CONFIG_FIELDS),

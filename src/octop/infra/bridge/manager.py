@@ -386,12 +386,14 @@ class BridgeManager:
         self,
         *,
         bridge_repo: BridgeConnectionRepo,
+        desktop_settings: Any = None,
         secret_repo: SecretRepo,
         user_repo: UserRepo,
         advertise_base_url: str,
         token_signer: Any | None = None,
     ) -> None:
         self._repo = bridge_repo
+        self._desktop_settings = desktop_settings
         self._secrets = secret_repo
         self._users = user_repo
         self._advertise_base_url = advertise_base_url.rstrip("/")
@@ -440,10 +442,33 @@ class BridgeManager:
 
     def list_visible_connections(self, user_id: int) -> list[BridgeConnectionRow]:
         """Owned plus shared links the user may use."""
-        return self._repo.list_visible(user_id)
+        from octop.infra.enterprise_access import load_access
+
+        rows = self._repo.list_visible(user_id)
+        access = load_access(self._desktop_settings, user_id)
+        if access is None:
+            return rows
+        return [
+            row
+            for row in rows
+            if access.has("bridge")
+            and access.resource("bridge", row.connection_id)
+            and access.url_allowed(row.peer_base_url, bridge=True)
+        ]
 
     def get(self, connection_id: str) -> BridgeConnectionRow | None:
         return self._repo.get(connection_id)
+
+    def _check_peer(self, row: BridgeConnectionRow, user_id: int) -> None:
+        from octop.infra.enterprise_access import deny, load_access
+
+        managed = load_access(self._desktop_settings, user_id)
+        if managed:
+            managed.require("bridge")
+            if not managed.resource("bridge", row.connection_id) or not managed.url_allowed(
+                row.peer_base_url, bridge=True
+            ):
+                deny("bridge.hosts")
 
     def get_owned(self, connection_id: str, owner_user_id: int) -> BridgeConnectionRow:
         row = self._repo.get_for_owner(connection_id, owner_user_id)
@@ -461,6 +486,7 @@ class BridgeManager:
         row = self._repo.get_visible(connection_id, user_id)
         if row is None:
             raise OctopError(ErrorCode.BRIDGE_NOT_FOUND, "bridge connection not found")
+        self._check_peer(row, user_id)
         return row
 
     def _find_peer_link(
@@ -1041,6 +1067,7 @@ class BridgeManager:
             if row is None:
                 return
             try:
+                self._check_peer(row, row.owner_user_id)
                 token = await self._ensure_peer_token(row, force_refresh=retried_auth)
                 self._repo.update_status(connection_id, status="connecting", last_error=None)
                 await self._run_outbound_client(connection_id, row.peer_base_url, token)
@@ -2363,7 +2390,17 @@ class BridgeManager:
         *,
         local_root: str | None = None,
     ) -> dict[str, Any]:
+        from octop.infra.enterprise_access import deny, load_access
+        from octop.infra.enterprise_security import for_member, workspace_dir_allowed
+
         directory = str(turn_payload.get("local_directory") or "").strip()
+        managed = load_access(getattr(self, "_desktop_settings", None), owner_user_id)
+        if managed:
+            managed.require("bridge_local" if directory else "bridge_remote")
+            if directory and not workspace_dir_allowed(
+                for_member(self._desktop_settings, owner_user_id), directory
+            ):
+                deny("cap.fs")
         if not directory:
             return turn_payload
         from octop.i18n import tr
@@ -2400,6 +2437,25 @@ class BridgeManager:
         raw_args = payload.get("args")
         args = raw_args if isinstance(raw_args, dict) else {}
         try:
+            from octop.infra.enterprise_access import deny, load_access
+
+            if self._desktop_settings is not None:
+                row = self._repo.get(connection_id)
+                if row is None:
+                    deny("bridge")
+                else:
+                    self._check_peer(row, row.owner_user_id)
+                    managed = load_access(self._desktop_settings, row.owner_user_id)
+                    if managed:
+                        managed.require("bridge_local")
+                        op = str(payload.get("op") or "")
+                        tool = {
+                            "materialize": "read_file",
+                            "write": "write_file",
+                            "edit": "edit_file",
+                        }.get(op, op)
+                        if not managed.tool_allowed(tool, args):
+                            deny("cap.fs")
             result = await run_local_workspace_op(
                 token=str(payload.get("token") or ""),
                 connection_id=connection_id,

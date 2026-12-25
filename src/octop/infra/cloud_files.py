@@ -21,6 +21,7 @@ import hashlib
 import json
 import logging
 import os
+import stat as stat_mode
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,26 +58,41 @@ def is_cloud(config: dict[str, Any]) -> bool:
 # ---- what the enterprise allows -------------------------------------------------
 
 
-def load_status(settings: Any) -> dict[str, Any]:
+def load_status(settings: Any, user_id: int | None = None) -> dict[str, Any]:
     """The last ``/desktop/v1/files/status`` reply; empty outside enterprise mode."""
     try:
-        data = json.loads(settings.get(STATUS_KEY) or "{}")
+        scoped = settings.get(f"{STATUS_KEY}.{user_id}") if user_id is not None else None
+        data = json.loads(scoped or settings.get(STATUS_KEY) or "{}")
     except (TypeError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
 
 
-def store_status(settings: Any, status: dict[str, Any] | None) -> None:
-    settings.set(STATUS_KEY, json.dumps(status or {}, ensure_ascii=False, sort_keys=True))
+def store_status(settings: Any, status: dict[str, Any] | None, user_id: int | None = None) -> None:
+    key = f"{STATUS_KEY}.{user_id}" if user_id is not None else STATUS_KEY
+    settings.set(key, json.dumps(status or {}, ensure_ascii=False, sort_keys=True))
 
 
-def apply_to_new_expert(settings: Any, config: dict[str, Any]) -> None:
+def apply_to_new_expert(
+    settings: Any, config: dict[str, Any], *, user_id: int | None = None
+) -> None:
     """Pick where a new expert keeps its files, within what the enterprise allows."""
-    status = load_status(settings)
+    from octop.infra.enterprise_access import load_access
+    from octop.infra.errors import ErrorCode, OctopError
+
+    status = load_status(settings, user_id)
+    access = load_access(settings, user_id)
+    required = bool(access and access.locks.get("lock.sync_required"))
+    if required and (status.get("cloud") != "on" or status.get("can_upload") is False):
+        raise OctopError(
+            ErrorCode.FORBIDDEN,
+            "Enterprise file sync requires available cloud storage",
+            details={"permission": "lock.sync_required"},
+        )
     if status.get("cloud") != "on":
         config.pop(LOCATION_KEY, None)
         return
-    if not status.get("expert_choice", True):
+    if required or not status.get("expert_choice", True):
         config[LOCATION_KEY] = CLOUD
     elif config.get(LOCATION_KEY) not in (CLOUD, LOCAL):
         config[LOCATION_KEY] = LOCAL
@@ -134,7 +150,17 @@ def scan(
 ) -> Scan:
     """Every file to keep in the cloud, with its hash; and what was left out and why."""
     result = Scan()
-    for current, dirs, names in os.walk(workspace, followlinks=False):
+
+    def unavailable(error: OSError) -> None:
+        result.skipped.append(
+            {
+                "path": os.path.relpath(error.filename or workspace, workspace),
+                "size": 0,
+                "reason": "unreadable",
+            }
+        )
+
+    for current, dirs, names in os.walk(workspace, followlinks=False, onerror=unavailable):
         base = Path(current)
         rel_base = base.relative_to(workspace).as_posix()
         dirs[:] = [
@@ -148,6 +174,10 @@ def scan(
             try:
                 stat = path.stat()
             except OSError:
+                result.skipped.append({"path": rel, "size": 0, "reason": "unreadable"})
+                continue
+            if not stat_mode.S_ISREG(stat.st_mode):
+                result.skipped.append({"path": rel, "size": 0, "reason": "unsupported"})
                 continue
             if stat.st_size > max_file_bytes:
                 result.skipped.append({"path": rel, "size": stat.st_size, "reason": "too_large"})
@@ -163,6 +193,9 @@ def scan(
                 try:
                     sha = _sha256(path)
                 except OSError:
+                    result.skipped.append(
+                        {"path": rel, "size": stat.st_size, "reason": "unreadable"}
+                    )
                     continue
                 cache[key] = [stat.st_size, stat.st_mtime, sha]
             result.files.append(
@@ -191,8 +224,10 @@ def _save_state(settings: Any, user_id: int, expert_id: str, entry: dict[str, An
 
 def summary(settings: Any, user_id: int) -> dict[str, Any]:
     """Totals across the member's cloud experts, for the sync center's 文件 row."""
-    state = load_state(settings, user_id)
-    status = load_status(settings)
+    return _totals(load_state(settings, user_id), load_status(settings, user_id))
+
+
+def _totals(state: dict[str, Any], status: dict[str, Any]) -> dict[str, Any]:
     return {
         "cloud": status.get("cloud", "off"),
         "experts": len(state),
@@ -213,12 +248,59 @@ def summary(settings: Any, user_id: int) -> dict[str, Any]:
 
 async def refresh_status(server: Any, user_id: int) -> dict[str, Any]:
     status = await enterprise_client.request(server, user_id, "GET", "/desktop/v1/files/status")
-    store_status(server.services.settings_repo, status)
+    store_status(server.services.settings_repo, status, user_id)
     return status
 
 
+def _read_workspace(workspace: Path, status: dict[str, Any], cache: dict[str, list[Any]]) -> Scan:
+    return scan(
+        workspace,
+        ignore=[str(p) for p in status.get("ignore") or []],
+        max_file_bytes=int(status.get("max_file_bytes", 100 * 1024 * 1024)),
+        max_files=int(status.get("max_files", 20000)),
+        cache=cache,
+    )
+
+
+@dataclass
+class _Upload:
+    workspace: Path
+    body: dict[str, Any]
+
+    async def unchanged(self, status: dict[str, Any]) -> bool:
+        latest = await asyncio.to_thread(_read_workspace, self.workspace, status, {})
+        return not latest.skipped and sorted(latest.files, key=lambda x: x["path"]) == sorted(
+            self.body["files"], key=lambda x: x["path"]
+        )
+
+    async def manifest(self, server: Any, user_id: int, phase: str) -> dict[str, Any]:
+        return await enterprise_client.request(
+            server,
+            user_id,
+            "POST",
+            "/desktop/v1/files/manifest",
+            body={**self.body, "phase": phase} if phase else self.body,
+        )
+
+    async def commit(self, server: Any, user_id: int) -> bool:
+        ack = await self.manifest(server, user_id, "commit")
+        return (
+            ack.get("committed") is True
+            and ack.get("missing") == []
+            and type(ack.get("files")) is int
+            and ack["files"] == len(self.body["files"])
+        )
+
+
 async def sync_expert(
-    server: Any, user_id: int, row: Any, status: dict[str, Any]
+    server: Any,
+    user_id: int,
+    row: Any,
+    status: dict[str, Any],
+    *,
+    strict: bool = False,
+    record: bool = True,
+    batch: list[_Upload] | None = None,
 ) -> dict[str, Any]:
     """Send one expert's file list and upload the contents the cloud does not have."""
     settings = server.services.settings_repo
@@ -236,76 +318,196 @@ async def sync_expert(
             "synced_at": time.time(),
             "error": "workspace_missing",
         }
-        _save_state(settings, user_id, expert_key, entry)
+        if record:
+            _save_state(settings, user_id, expert_key, entry)
         return entry
     cache_file = _cache_path(paths, user_id)
-    cache = _load_cache(cache_file)
-    found = await asyncio.to_thread(
-        scan,
-        workspace,
-        ignore=[str(p) for p in status.get("ignore") or []],
-        max_file_bytes=int(status.get("max_file_bytes") or 100 * 1024 * 1024),
-        max_files=int(status.get("max_files") or 20_000),
-        cache=cache,
-    )
-    cache_file.parent.mkdir(parents=True, exist_ok=True)
-    cache_file.write_text(json.dumps(cache), encoding="utf-8")
-    reply = await enterprise_client.request(
-        server,
-        user_id,
-        "POST",
-        "/desktop/v1/files/manifest",
-        body={"expert_id": expert_key, "name": row.name, "files": found.files},
-    )
-    missing = [str(sha) for sha in reply.get("missing") or []]
-    # Chat attachments (inbound/) are kept apart in the cloud so they count as 会话附件.
-    attachments = {str(sha) for sha in reply.get("attachments") or []}
-    uploaded = 0
+    cache = {} if strict else _load_cache(cache_file)
+
+    found = await asyncio.to_thread(_read_workspace, workspace, status, cache)
+    if not strict:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(json.dumps(cache), encoding="utf-8")
+    checked = status.get("manifest_protocol") == 2
+    body = {"expert_id": expert_key, "name": row.name, "files": found.files}
+    upload = _Upload(workspace, body)
+
     error = ""
-    for sha in missing:
+    todo: list[tuple[str, str]] = []
+    if found.skipped and (strict or not checked):
+        error = "incomplete_scan"
+    elif strict and not checked:
+        error = "verification_unavailable"
+    else:
+        if found.skipped:
+            # Routine synchronization can still publish the readable subset. Never
+            # infer a deletion from an incomplete directory walk.
+            body["preserve_unlisted"] = True
+        reply = await upload.manifest(server, user_id, "prepare" if checked else "")
+        if checked:
+            wanted = reply.get("missing_by_kind")
+            if not isinstance(wanted, dict) or not all(
+                isinstance(wanted.get(k), list) for k in ("files", "att")
+            ):
+                error = "invalid_upload_plan"
+            else:
+                todo = [(kind, str(sha)) for kind in ("files", "att") for sha in wanted[kind]]
+        else:
+            attachments = set(reply.get("attachments") or [])
+            todo = [
+                ("att" if h in attachments else "files", str(h)) for h in reply.get("missing") or []
+            ]
+    uploaded = 0
+    for kind, sha in todo:
         path = found.paths.get(sha)
         if path is None:
-            continue
+            error = "missing_content"
+            break
         try:
             content = await asyncio.to_thread(path.read_bytes)
-            kind = "?kind=att" if sha in attachments else ""
+            if hashlib.sha256(content).hexdigest() != sha:
+                error = "file_changed"
+                break
+            suffix = "?kind=att" if kind == "att" else ""
             await enterprise_client.request_bytes(
-                server, user_id, "PUT", f"/desktop/v1/files/blobs/{sha}{kind}", content=content
+                server, user_id, "PUT", f"/desktop/v1/files/blobs/{sha}{suffix}", content=content
             )
             uploaded += 1
-        except OSError:
-            continue
-        except Exception as exc:  # noqa: BLE001 - keep what was uploaded; the next run retries the rest
-            error = getattr(exc, "details", {}).get("reason") or "upload_failed"
+        except Exception as exc:
+            error = (getattr(exc, "details", None) or {}).get("reason") or "upload_failed"
             break
+    if not error and batch is not None:
+        batch.append(upload)
+    elif not error and checked:
+        if strict and not await upload.unchanged(status):
+            error = "file_changed"
+        elif not await upload.commit(server, user_id):
+            error = "unconfirmed_upload"
     entry = {
         "name": row.name,
         "files": len(found.files),
         "bytes": sum(int(f["size"]) for f in found.files),
-        "pending": len(missing) - uploaded,
+        "pending": len(todo) - uploaded,
         "uploaded": uploaded,
         "skipped": found.skipped[:50],
         "synced_at": time.time(),
         "error": error,
     }
-    _save_state(settings, user_id, expert_key, entry)
+    if record:
+        _save_state(settings, user_id, expert_key, entry)
     return entry
 
 
-async def sync_all(server: Any, user_id: int) -> dict[str, Any]:
+def _can_verify(status: dict[str, Any]) -> bool:
+    return (
+        status.get("cloud") == "on"
+        and status.get("can_upload") is True
+        and status.get("manifest_protocol") == 2
+    )
+
+
+async def migrate_workspace(server: Any, user_id: int, agent_id: str) -> dict[str, Any]:
+    """Only an explicit member action enrolls historical local files in ongoing sync."""
+    from octop.infra.errors import ErrorCode, OctopError
+
+    assert server.app_runtime is not None
+    registry = server.app_runtime.agent_registry
+    async with _locks.setdefault(user_id, asyncio.Lock()):
+        row = registry.get_row(agent_id)
+        if not row or row.user_id != user_id:
+            raise OctopError(ErrorCode.AGENT_NOT_FOUND, "expert not found")
+        config = local_data.expert_config(row)
+        if is_cloud(config):
+            return {"agent_id": agent_id, "location": CLOUD}
+        status = await refresh_status(server, user_id)
+        failure = {"agent_id": agent_id, "location": LOCAL}
+        if not _can_verify(status):
+            return {**failure, "error": "cloud_unavailable"}
+        entry = await sync_expert(server, user_id, row, status, strict=True, record=False)
+        if entry.get("error") or entry.get("pending") or entry.get("skipped"):
+            return {**failure, "error": entry.get("error") or "incomplete_upload"}
+        current = registry.get_row(agent_id)
+        if not current or current.user_id != user_id or local_data.expert_config(current) != config:
+            return {**failure, "error": "workspace_changed"}
+        updated = registry.get_config(agent_id)
+        updated[LOCATION_KEY] = CLOUD
+        registry.persist_harness_config(agent_id, updated)
+        _save_state(server.services.settings_repo, user_id, cloud_id(row, config), entry)
+        return {"agent_id": agent_id, "location": CLOUD, "files": entry["files"]}
+
+
+def _wipe_inventory(server: Any, user_id: int) -> dict[str, Any]:
+    """Use the same rows as profile removal. The UI registry omits disabled experts."""
+    rows = server.services.agent_repo.list_by_user(user_id, include_disabled=True)
+    managed: dict[str, Any] = {}
+    for row in rows:
+        if row.user_id != user_id:
+            raise ValueError("unexpected workspace owner")
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid workspace configuration")
+        if not is_cloud(config):
+            continue
+        key = cloud_id(row, config)
+        if key in managed:
+            raise ValueError("duplicate cloud workspace")
+        managed[key] = row
+    return managed
+
+
+async def _verify_wipe_batch(server: Any, user_id: int, status: dict[str, Any]) -> dict[str, Any]:
+    """Do not replace any manifest until every workspace is readable and staged."""
+    if not _can_verify(status):
+        return {"verified": False, "errors": [{"error": "cloud_unavailable"}]}
+    rows = _wipe_inventory(server, user_id)
+    inventory = {k: (row.agent_id, row.config_json) for k, row in rows.items()}
+    batch: list[_Upload] = []
+    current = {}
+    for key, row in rows.items():
+        current[key] = await sync_expert(
+            server, user_id, row, status, strict=True, record=False, batch=batch
+        )
+    totals = _totals(current, status)
+    totals["verified"] = False
+    if totals["errors"] or totals["pending"] or totals["skipped"] or len(batch) != len(rows):
+        return totals
+    for upload in batch:
+        if not await upload.unchanged(status):
+            totals["errors"].append({"error": "file_changed"})
+            return totals
+    for upload in batch:
+        if not await upload.commit(server, user_id):
+            totals["errors"].append({"error": "unconfirmed_upload"})
+            return totals
+    # Files can also change during the last server round trip.
+    for upload in batch:
+        if not await upload.unchanged(status):
+            totals["errors"].append({"error": "file_changed"})
+            return totals
+    latest = _wipe_inventory(server, user_id)
+    if inventory != {key: (row.agent_id, row.config_json) for key, row in latest.items()}:
+        totals["errors"].append({"error": "workspace_changed"})
+        return totals
+    totals["verified"] = True
+    return totals
+
+
+async def sync_all(server: Any, user_id: int, *, strict: bool = False) -> dict[str, Any]:
     """Sync every cloud expert of this member. One run at a time per member."""
     lock = _locks.setdefault(int(user_id), asyncio.Lock())
-    if lock.locked():
+    if lock.locked() and not strict:
         return summary(server.services.settings_repo, user_id)
     async with lock:
         status = await refresh_status(server, user_id)
+        if strict:
+            return await _verify_wipe_batch(server, user_id, status)
         if status.get("cloud") == "on":
             assert server.app_runtime is not None
             for row in server.app_runtime.agent_registry.list_agents(user_id):
                 if is_cloud(local_data.expert_config(row)):
                     try:
                         await sync_expert(server, user_id, row, status)
-                    except Exception:  # noqa: BLE001 - one expert's failure must not stop the others
+                    except Exception:
                         logger.exception("cloud file sync failed for %s", row.agent_id)
         return summary(server.services.settings_repo, user_id)
 

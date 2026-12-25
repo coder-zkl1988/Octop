@@ -125,6 +125,12 @@ class ConnectorService:
         self._user_repo = user_repo
         self._instance_id = uuid.uuid4().hex
 
+    def _managed_connector(self, user_id: int, kind: str, key: str = "") -> bool:
+        from octop.infra.enterprise_access import load_access
+
+        access = load_access(self._settings_repo, user_id)
+        return not access or access.connector(kind, key)
+
     def list_user_instances(
         self,
         user_id: int,
@@ -779,7 +785,11 @@ class ConnectorService:
         """Built-in rows + expanded custom servers (hide parent custom-mcp row)."""
         is_admin, member_groups = self._viewer_audience(user_id)
         out: list[dict[str, Any]] = []
-        visible = self._repo.list_visible(user_id)
+        visible = [
+            r
+            for r in self._repo.list_visible(user_id)
+            if self._managed_connector(user_id, r.kind, r.instance_id)
+        ]
         custom_row = self._repo.get_by_user_kind(user_id, CUSTOM_MCP_KIND)
         custom_specs: dict[str, dict[str, Any]] = {}
         for inst in visible:
@@ -802,6 +812,8 @@ class ConnectorService:
                     "updated_at": inst.updated_at,
                 }
             )
+        if not self._managed_connector(user_id, CUSTOM_MCP_KIND):
+            return out
         if custom_row is not None and custom_row.has_credentials:
             own = extract_servers(self.decrypt(custom_row.instance_id))
             custom_specs.update(own)
@@ -1008,11 +1020,15 @@ class ConnectorService:
         names: list[str] = []
         is_admin, member_groups = self._viewer_audience(user_id)
         for inst in self._repo.list_visible(user_id):
+            if not self._managed_connector(user_id, inst.kind, inst.instance_id):
+                continue
             if is_custom_mcp_kind(inst.kind):
                 continue
             if inst.status != "active" or not inst.has_credentials:
                 continue
             names.append(inst.mcp_server_name)
+        if not self._managed_connector(user_id, CUSTOM_MCP_KIND):
+            return names
         for name, spec in self.get_custom_servers(user_id).items():
             if isinstance(spec, dict) and server_enabled(spec):
                 names.append(name)
@@ -1160,6 +1176,8 @@ class ConnectorService:
             return {}
         configs: dict[str, Any] = {}
         for inst in self._repo.list_visible(user_id):
+            if not self._managed_connector(user_id, inst.kind, inst.instance_id):
+                continue
             if inst.status != "active":
                 continue
             if is_custom_mcp_kind(inst.kind):
@@ -1176,6 +1194,8 @@ class ConnectorService:
                 creds=creds,
                 config=self._config,
             )
+        if not self._managed_connector(user_id, CUSTOM_MCP_KIND):
+            return configs
         await self.ensure_fresh_custom_servers(user_id)
         is_admin, member_groups = self._viewer_audience(user_id)
         for parent in self._repo.list_by_kind(CUSTOM_MCP_KIND):
@@ -1188,7 +1208,22 @@ class ConnectorService:
                 for spec in servers.values()
             ):
                 await self.ensure_fresh_custom_servers(parent.user_id)
-        configs.update(self.custom_harness_configs(user_id))
+        from octop.infra.enterprise_access import load_access
+
+        access = load_access(self._settings_repo, user_id)
+        custom = self.custom_harness_configs(user_id)
+        if access:
+            custom = {
+                name: spec
+                for name, spec in custom.items()
+                if access.resource("connector", name)
+                and (
+                    access.url_allowed(str(spec["url"]))
+                    if spec.get("url")
+                    else access.has("terminal")
+                )
+            }
+        configs.update(custom)
         return configs
 
     def verify_internal_token(self, instance_id: str, token: str) -> dict[str, Any] | None:
