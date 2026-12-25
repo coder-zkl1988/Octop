@@ -209,12 +209,28 @@ async def companion_mirror_ws(
             message = await websocket.receive()
             if message["type"] == "websocket.disconnect":
                 break
+            # Session expiry, permission revocation and replacement bindings also apply to an
+            # already open socket. Thumbnails are strictly read-only.
+            try:
+                current = resolve_user_from_token(server, token)
+                authorized = (
+                    fps > 5
+                    and user_has_permission(current, "mobile")
+                    and current.id == user.id
+                    and hub.owner_of(device_id) == owner
+                    and (current.is_admin or current.id == owner)
+                )
+            except Exception:
+                authorized = False
+            if not authorized:
+                await viewer.close(4003, "forbidden")
+                break
             if message.get("bytes"):
-                await hub.mirror_action(device_id, message["bytes"])
+                await hub.mirror_action(device_id, message["bytes"], viewer=viewer)
             elif message.get("text"):
                 action = _loads(message["text"])
                 if action is not None:
-                    await hub.mirror_action(device_id, action)
+                    await hub.mirror_action(device_id, action, viewer=viewer)
     except WebSocketDisconnect:
         pass
     finally:
@@ -346,6 +362,9 @@ class CompanionTaskResultResponse(BaseModel):
 
 
 class CompanionTraceEvent(BaseModel):
+    seq: int | None = None
+    outcome: str | None = None
+    backfilled: bool = False
     step: int
     state: str
     action: str

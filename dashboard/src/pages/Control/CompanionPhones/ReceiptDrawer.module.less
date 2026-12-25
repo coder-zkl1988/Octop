@@ -120,3 +120,13 @@
   color: var(--accent, #1677ff);
   border-radius: 6px;
 }
+
+.outcome {
+  display: block;
+  color: var(--fn-text-secondary);
+  &[data-status="blocked"],
+  &[data-status="unconfirmed"],
+  &[data-status="not_sent"] {
+    color: #bc6405;
+  }
+}

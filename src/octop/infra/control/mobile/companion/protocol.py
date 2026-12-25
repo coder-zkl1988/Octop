@@ -46,6 +46,7 @@ class PhoneInfo:
     xhs_policy_version: int | None = None
     xhs_read_version: int | None = None
     task_status_version: int | None = None
+    mirror_control_version: int | None = None
     background_restricted: bool | None = None
     battery_optimized: bool | None = None
     power_save: bool | None = None
@@ -84,6 +85,7 @@ class TaskProgress:
     interaction_message: str | None = None
     interaction_screenshot: bytes | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    action_trace: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,7 @@ class TaskResult:
     final_screenshot: bytes | None = None
     finished_at: float = field(default_factory=time.time)
     runtime: dict[str, Any] = field(default_factory=dict)
+    action_trace: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def success(self) -> bool:
@@ -227,6 +230,7 @@ def parse_phone_info(raw: object) -> PhoneInfo:
         xhs_policy_version=_int_or_none(caps.get("xhsPolicyVersion")),
         xhs_read_version=_int_or_none(caps.get("xhsReadVersion")),
         task_status_version=_int_or_none(caps.get("taskStatusVersion")),
+        mirror_control_version=_int_or_none(caps.get("mirrorControlVersion")),
         background_restricted=_bool_or_none(caps.get("backgroundRestricted")),
         battery_optimized=_bool_or_none(caps.get("batteryOptimized")),
         power_save=_bool_or_none(caps.get("powerSave")),
@@ -244,6 +248,96 @@ def parse_auth(msg: dict[str, Any]) -> AuthHello | None:
     if not device_id:
         return None
     return AuthHello(device_id=device_id, info=parse_phone_info(msg.get("capabilities")))
+
+
+# Only finite labels enter the unencrypted history. Unknown tools become "step" on
+# the phone. Reject fields independently of task result parsing and authorization.
+TRACE_ACTIONS = {
+    "phone_launch_app",
+    "phone_tap",
+    "phone_back",
+    "phone_scroll",
+    "phone_observe",
+    "phone_type_text",
+    "phone_screenshot",
+    "phone_wait",
+    "phone_swipe",
+    "phone_list_elements",
+    "phone_press_key",
+    "phone_long_press_drag",
+    "phone_pinch_zoom",
+    "phone_list_apps",
+    "phone_query",
+    "phone_extract",
+    "phone_describe",
+    "phone_find_visually",
+    "skill_search",
+    "skill_read",
+    "knowledge_search",
+    "knowledge_read",
+    "end_not_done",
+    "double_click",
+    "long_press",
+    "home",
+    "enter",
+    "waiting",
+    "step",
+    "takeover",
+    "resume",
+    "click",
+    "scroll",
+    "wait",
+    "back",
+    "type",
+    "blocked",
+}
+TRACE_STATES = {
+    "accepted",
+    "running",
+    "waiting_input",
+    "waiting_confirmation",
+    "waiting_takeover",
+    "waiting_launch",
+}
+TRACE_OUTCOMES = {"started", "completed", "not_sent", "blocked", "unconfirmed"}
+
+
+def parse_action_trace(raw: object, step: int) -> list[dict[str, Any]]:
+    if not isinstance(raw, list) or len(raw) > 96:
+        return []
+    events: dict[int, dict[str, Any]] = {}
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        seq, n, at = item.get("seq"), item.get("step"), item.get("atMs")
+        if (
+            type(seq) is not int
+            or not 1 <= seq <= 10_000_000
+            or type(n) is not int
+            or not 0 <= n <= min(step, 1_000_000)
+            or type(at) is not int
+            or not 0 < at < 10**14
+        ):
+            continue
+        action, state, outcome = (_str(item.get(k)) for k in ("action", "state", "outcome"))
+        if (
+            action not in TRACE_ACTIONS
+            or state not in TRACE_STATES
+            or outcome not in TRACE_OUTCOMES
+        ):
+            continue
+        events.setdefault(
+            seq,
+            {
+                "seq": seq,
+                "step": n,
+                "at_ms": at,
+                "state": state,
+                "action": action,
+                "outcome": outcome,
+            },
+        )
+    return [events[seq] for seq in sorted(events)]
 
 
 def parse_progress(msg: dict[str, Any]) -> TaskProgress | None:
@@ -273,6 +367,9 @@ def parse_progress(msg: dict[str, Any]) -> TaskProgress | None:
         interaction_message=message,
         interaction_screenshot=interaction_shot,
         metadata=metadata,
+        action_trace=parse_action_trace(
+            params.get("actionTrace"), _int_or_none(params.get("step")) or 0
+        ),
     )
 
 
@@ -369,6 +466,9 @@ def parse_result(msg: dict[str, Any], *, device_id: str) -> TaskResult | None:
         block_reason=_str(result.get("blockReason")) or None,
         final_screenshot=decode_image(result.get("finalScreenshot")),
         runtime=runtime_summary(result.get("runtime")),
+        action_trace=parse_action_trace(
+            result.get("actionTrace"), _int_or_none(result.get("totalSteps")) or 0
+        ),
     )
 
 
@@ -499,6 +599,12 @@ MIRROR_ACTIONS = frozenset(
         "press_key",
         "set_clipboard",
         "get_clipboard",
+        "gesture_begin",
+        "gesture_commit",
+        "gesture_cancel",
+        "takeover",
+        "resume",
+        "abandon",
     }
 )
 
@@ -514,7 +620,7 @@ def mirror_stop_message(device_id: str) -> dict[str, Any]:
 def mirror_action_message(device_id: str, action: dict[str, Any]) -> dict[str, Any] | None:
     """Wrap a viewer action for the phone; ``None`` for unknown action types."""
     kind = action.get("type")
-    if kind not in MIRROR_ACTIONS:
+    if not isinstance(kind, str) or kind not in MIRROR_ACTIONS:
         return None
     return {"channel": "mirror", "type": kind, "deviceId": device_id, "params": action}
 

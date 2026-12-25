@@ -165,6 +165,16 @@ class DeviceView:
 
 
 @dataclass
+class _Control:
+    viewer: MirrorViewer
+    task_id: str
+    token: str
+    state: str = "requesting"
+    read_only: bool = False
+    deadline: asyncio.TimerHandle | None = None
+
+
+@dataclass
 class _LiveDevice:
     device_id: str
     user_id: int
@@ -182,6 +192,8 @@ class _LiveDevice:
     keyframe: bytes | None = None
     """Latest binary H.264 keyframe, so a new viewer can start decoding at once."""
     expected_skill_bundle: tuple[int, int, str] | None = None
+    control: _Control | None = None
+    sources: dict[MirrorViewer, str] = field(default_factory=dict)
 
     @property
     def binding(self) -> Binding:
@@ -200,6 +212,7 @@ class _RunningTask:
     operation: str = "task"
     state: str = "dispatched"
     recovered: bool = False
+    reconnect_until: float = 0.0
     step: int = 0
     events: asyncio.Queue[TaskResult | NeedsInteraction] = field(default_factory=asyncio.Queue)
     done: asyncio.Event = field(default_factory=asyncio.Event)
@@ -282,6 +295,10 @@ class CompanionHub:
             self._clear_recent(hello.device_id)
         self._recent_owners[hello.device_id] = live.binding
         if previous is not None and previous.conn is not conn:
+            if running and running.binding == live.binding:
+                running.reconnect_until = time.monotonic() + 6.0
+            self._clear_control(previous)
+            await self._drop_viewers(hello.device_id)
             with contextlib.suppress(Exception):
                 await previous.conn.close(4000, "replaced by a newer connection")
         await self._send_connected(live)
@@ -297,9 +314,35 @@ class CompanionHub:
         live = self._live.get(device_id)
         if live is not None and live.conn is conn:
             del self._live[device_id]
+            running = self._running.get(device_id)
+            if running and running.binding == live.binding:
+                running.reconnect_until = time.monotonic() + 6.0
+            self._clear_control(live)
             logger.info("companion phone disconnected: %s", device_id)
             if self._viewers.get(device_id):
                 self._spawn(self._drop_viewers(device_id))
+
+    async def wait_read_reconnect(self, device_id: str, task_id: str) -> None:
+        """A periodic check can land between connected and skill.hello. Wait only for the
+        same reader after an actual disconnect, without redispatching or inferring permission.
+        """
+        task = self._running.get(device_id)
+        if (
+            not task
+            or task.task_id != task_id
+            or task.operation not in {"audit", "account_identity"}
+        ):
+            return
+        deadline = task.reconnect_until
+        while self._running.get(device_id) is task and time.monotonic() < deadline:
+            live = self._live.get(device_id)
+            if live and (
+                live.binding != task.binding
+                or live.info.policy_mode != "enforce"
+                or live.info.skill_sync_status in {"current", "incompatible", "error"}
+            ):
+                return
+            await asyncio.sleep(0.1)
 
     async def _send_connected(self, live: _LiveDevice) -> None:
         live.vlm_ready = False
@@ -321,6 +364,9 @@ class CompanionHub:
             return
         live.last_seen = time.time()
 
+        if msg.get("channel") == "mirror" and msg.get("type") == "control_state":
+            await self._control_reply(live, msg)
+            return
         if msg.get("channel") == "task" and msg.get("method") == "task.status.result":
             params = msg.get("params")
             if isinstance(params, dict):
@@ -369,6 +415,7 @@ class CompanionHub:
                         progress.step,
                         state,
                         action,
+                        events=progress.action_trace,
                     )
                 except Exception:
                     logger.warning("Could not persist companion progress")
@@ -865,6 +912,11 @@ class CompanionHub:
         if running.done.is_set():
             return
         running.done.set()
+        live = self._live.get(running.device_id)
+        if live and live.control and live.control.task_id == running.task_id:
+            owner = live.control.viewer
+            self._clear_control(live)
+            self._spawn(self._notify_control(owner, running.task_id, "stopped"))
         if self._running.get(running.device_id) is running:
             del self._running[running.device_id]
         self._remember(result)
@@ -947,14 +999,19 @@ class CompanionHub:
             raise CompanionError("DEVICE_OFFLINE", f"phone {device_id} is not connected")
         viewers = self._viewers.setdefault(device_id, {})
         viewers[viewer] = fps
+        live.sources[viewer] = secrets.token_hex(12)
         try:
             await live.conn.send_json(
                 protocol.mirror_start_message(device_id, max(viewers.values()))
             )
-            if live.frame_msg is not None:
-                await viewer.send_text(json.dumps(live.frame_msg, ensure_ascii=False))
-            if live.keyframe is not None:
-                await viewer.send_bytes(live.keyframe)
+            # Only the 1 fps device tile may use a cached image. The screen panel
+            # (including read-only preview and legacy phones) must wait for a new
+            # frame: Android can pause capture while its consent dialog is open.
+            if fps == 1:
+                if live.frame_msg is not None:
+                    await viewer.send_text(json.dumps(live.frame_msg, ensure_ascii=False))
+                if live.keyframe is not None:
+                    await viewer.send_bytes(live.keyframe)
         except (Exception, asyncio.CancelledError):
             # A card may scroll out of the viewport before its first frame arrives.
             await self.remove_viewer(device_id, viewer)
@@ -965,6 +1022,10 @@ class CompanionHub:
         if viewers is None or viewers.pop(viewer, None) is None:
             return
         live = self._live.get(device_id)
+        if live:
+            live.sources.pop(viewer, None)
+            if live.control and live.control.viewer is viewer:
+                await self._abandon(live, live.control)
         if not viewers:
             del self._viewers[device_id]
             # Nobody is watching: stop the stream. Once screen capture is granted
@@ -976,18 +1037,162 @@ class CompanionHub:
             with contextlib.suppress(Exception):
                 await live.conn.send_json(message)
 
-    async def mirror_action(self, device_id: str, action: dict[str, Any] | bytes) -> bool:
-        """Forward a viewer action: JSON is wrapped, binary control frames pass as-is."""
+    @staticmethod
+    async def _notify_control(
+        viewer: MirrorViewer, task: str, state: str, read_only: bool = False, version: int = 2
+    ) -> None:
+        # Never disclose the task lease to another socket (or even the controlling browser).
+        with contextlib.suppress(Exception):
+            await viewer.send_text(
+                json.dumps(
+                    {
+                        "channel": "mirror",
+                        "type": "control_state",
+                        "version": version,
+                        "taskId": task,
+                        "state": state,
+                        "readOnly": read_only,
+                    }
+                )
+            )
+
+    @staticmethod
+    def _clear_control(live: _LiveDevice) -> None:
+        if live.control and live.control.deadline:
+            live.control.deadline.cancel()
+        live.control = None
+
+    async def _abandon(self, live: _LiveDevice, control: _Control) -> None:
+        if live.control is not control:
+            return
+        self._clear_control(live)
+        with contextlib.suppress(Exception):
+            await live.conn.send_json(
+                {
+                    "channel": "mirror",
+                    "type": "abandon",
+                    "deviceId": live.device_id,
+                    "params": {"lease": control.token, "taskId": control.task_id},
+                }
+            )
+        await self._notify_control(control.viewer, control.task_id, "stopped")
+
+    async def _control_reply(self, live: _LiveDevice, msg: dict[str, Any]) -> None:
+        c = live.control
+        if c is None or c.task_id != msg.get("taskId") or c.token != msg.get("lease"):
+            return
+        state = protocol._str(msg.get("state"))
+        if state in {"denied", "stopped"} or state == "automatic" and c.state == "returning":
+            self._clear_control(live)
+        elif state == "manual" and c.state == "requesting":
+            c.state = "manual"
+            if c.deadline:
+                c.deadline.cancel()
+            c.deadline = asyncio.get_running_loop().call_later(
+                65.0, lambda: self._spawn(self._abandon(live, c))
+            )
+            c.read_only = c.read_only or msg.get("readOnly") is True
+        elif state == "verify_page" and c.state == "returning":
+            c.state = "manual"
+        elif state != "input_blocked" or c.state != "manual":
+            return
+        await self._notify_control(c.viewer, c.task_id, state, c.read_only)
+
+    async def mirror_action(
+        self, device_id: str, action: dict[str, Any] | bytes, *, viewer: MirrorViewer | None = None
+    ) -> bool:
         live = self._live.get(device_id)
-        if live is None:
+        if (
+            live is None
+            or viewer is not None
+            and (viewer not in live.sources or self._viewers.get(device_id, {}).get(viewer, 0) <= 5)
+        ):
             return False
+        c = live.control
+        task = self._running.get(device_id)
+        task_id = task.task_id if task else ""
         if isinstance(action, bytes):
+            if c or task or len(action) != 36 or action[0] != 3:
+                return False
             await live.conn.send_bytes(action)
             return True
-        message = protocol.mirror_action_message(device_id, action)
+        version = live.info.mirror_control_version or 0
+        kind = protocol._str(action.get("type"))
+        if kind == "control_status" and viewer is not None:
+            state = "automatic" if not c else c.state if c.viewer is viewer else "occupied"
+            await self._notify_control(viewer, task_id, state, bool(c and c.read_only), version)
+            return True
+        if (c and c.viewer is not viewer) or action.get("taskId", "") != task_id:
+            if viewer is not None and kind in {"takeover", "resume"}:
+                await self._notify_control(
+                    viewer, task_id, "occupied" if c else "denied", version=version
+                )
+            return False
+        if kind == "abandon":  # Server generated on disconnect, never a viewer command.
+            return False
+        if kind == "takeover":
+            if (
+                viewer is None
+                or version < 2
+                or c
+                or not task
+                or task.binding != live.binding
+                or task.recovered
+                or task.operation not in {"task", "audit", "account_identity"}
+                or task.state not in {"running", "dispatched"}
+            ):
+                if viewer is not None:
+                    await self._notify_control(viewer, task_id, "denied", version=version)
+                return False
+            # Reserve synchronously, before sending. The phone must still drain the automatic gate.
+            c = live.control = _Control(
+                viewer, task_id, secrets.token_hex(16), read_only=task.operation != "task"
+            )
+            c.deadline = asyncio.get_running_loop().call_later(
+                15.0, lambda: self._spawn(self._abandon(live, c))
+            )
+        elif kind == "resume":
+            if not c or not task or c.state != "manual":
+                return False
+            c.state = "returning"
+        elif (
+            task
+            and (
+                not c or c.state != "manual" or c.task_id != task_id or task.binding != live.binding
+            )
+            or c
+            and (
+                not task
+                or kind in {"set_clipboard", "get_clipboard"}
+                or c.read_only
+                and kind
+                not in {
+                    "gesture_begin",
+                    "gesture_commit",
+                    "gesture_cancel",
+                    "scroll",
+                    "swipe",
+                    "press_key",
+                }
+            )
+        ):
+            return False
+        payload = {k: v for k, v in action.items() if k not in {"lease", "source", "taskId"}}
+        if kind.startswith("gesture_"):
+            if viewer is None or version < 2:
+                return False
+            payload["source"] = live.sources[viewer]
+        if c:
+            payload.update(taskId=c.task_id, lease=c.token)
+        message = protocol.mirror_action_message(device_id, payload)
         if message is None:
             return False
-        await live.conn.send_json(message)
+        try:
+            await live.conn.send_json(message)
+        except (Exception, asyncio.CancelledError):
+            if c:
+                await self._abandon(live, c)
+            raise
         return True
 
     async def _broadcast(
@@ -1181,6 +1386,8 @@ class CompanionHub:
         removed = await asyncio.to_thread(self.pairing.remove, device_id)
         running = self._running.get(device_id)
         live = self._live.pop(device_id, None)
+        if live:
+            self._clear_control(live)
         if running is not None:
             if live is not None:
                 with contextlib.suppress(Exception):

@@ -300,3 +300,61 @@ async def test_xhs_dispatch_requires_usable_phone_vision(
     monkeypatch.setattr("octop.infra.plugin_apps.host.enterprise_request", policy)
     with pytest.raises(PluginAppError, match="phone_model_not_ready"):
         await ctx.run_phone("d1", "xhs", task_id="must-not-start", policy=_xhs_policy())
+
+
+@pytest.mark.parametrize("revoke", [False, True])
+async def test_read_reconnect_revalidates_permission_and_never_dispatches_twice(
+    monkeypatch: Any, revoke: bool
+) -> None:
+    calls = []
+    finished = asyncio.Event()
+    ready = False
+
+    async def run(_device: str, _task: str, **_: Any) -> str:
+        calls.append("run")
+        await finished.wait()
+        return "original"
+
+    async def cancel(_device: str, task: str) -> None:
+        calls.append("cancel:" + task)
+        finished.set()
+
+    async def wait(device: str, task: str) -> None:
+        nonlocal ready
+        assert (device, task) == ("d1", "one")
+        calls.append("wait")
+        ready = True
+        if not revoke:
+            finished.set()
+            await asyncio.sleep(0)
+
+    context_ = context(SimpleNamespace(run_task=run, cancel_task=cancel, wait_read_reconnect=wait))
+    context_.require_permission = lambda _: None
+
+    def device(_device: str) -> dict[str, Any]:
+        if ready and revoke:
+            raise PluginAppError("permission_required", status=403)
+        return {
+            "online": True,
+            "policy_mode": "enforce",
+            "skill_bundle_version": 66,
+            "skill_sync_status": "current",
+            "vlm_ready": True,
+        }
+
+    context_.device = device
+    original = asyncio.wait
+
+    async def tick(tasks: Any, **_: Any) -> Any:
+        return await original(tasks, timeout=0)
+
+    monkeypatch.setattr("octop.infra.plugin_apps.host.asyncio.wait", tick)
+    spec = {**_xhs_policy(), "xhsScope": {"kind": "audit"}}
+    request = context_.run_phone("d1", "read", task_id="one", policy=spec)
+    if revoke:
+        with pytest.raises(PluginAppError, match="phone_access_revoked_during_run"):
+            await request
+        assert calls == ["run", "wait", "cancel:one"]
+    else:
+        assert await request == "original"
+        assert calls == ["run", "wait"]

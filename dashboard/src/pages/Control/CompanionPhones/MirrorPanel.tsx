@@ -2,69 +2,116 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshCw, Send, Smartphone, X } from "lucide-react";
 import type { CompanionDevice } from "../../../api/modules/mobile";
-import { TouchAction } from "./mirrorProtocol";
+import {
+  appendSample,
+  legacyPointerAction,
+  type Sample,
+  type EditMode,
+  type SwipeSpeed,
+} from "./mirrorProtocol";
 import { useCompanionMirror } from "./useCompanionMirror";
 import styles from "./MirrorPanel.module.less";
 
-const LONG_PRESS_MS = 500;
-const LONG_PRESS_SLOP_PX = 8;
+const ns = "companionPhone.mirror.";
+type PointerRecord = {
+  id: number;
+  gestureId: number;
+  started: number;
+  width: number;
+  height: number;
+  app?: string;
+  versioned: boolean;
+  samples: Sample[];
+  rect: DOMRect;
+};
 
 interface Props {
   device: CompanionDevice;
+  previewOnly: boolean;
+  onPreviewChange: (value: boolean) => void;
   onClose: () => void;
 }
 
 /** Live screen of a companion phone, driven with the mouse (ported from tabby). */
-export default function MirrorPanel({ device, onClose }: Props) {
+export default function MirrorPanel({
+  device,
+  onClose,
+  previewOnly,
+  onPreviewChange,
+}: Props) {
   const { t } = useTranslation();
   const titleId = useId();
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const [textInput, setTextInput] = useState("");
-  const [swipe, setSwipe] = useState<{
-    x1: number;
-    y1: number;
-    x2: number;
-    y2: number;
-  } | null>(null);
+  const [speed, setSpeed] = useState<SwipeSpeed>("precise");
+  const [mode, setMode] = useState<EditMode>("replace");
   const lastClipboardRef = useRef("");
-
-  const { status, frame, sendAction, sendTouch, reconnect } =
-    useCompanionMirror(device.device_id, canvasEl, (text) => {
+  const taskId = device.running_task_id ?? "";
+  const { status, frame, control, sendAction, reconnect } = useCompanionMirror(
+    device.device_id,
+    canvasEl,
+    (text) => {
+      if (taskId || previewOnly) return;
       lastClipboardRef.current = text;
       navigator.clipboard?.writeText(text).catch(() => {});
-    });
-  const isConnected = status === "open";
-
-  const activePointers = useRef(new Set<number>());
-  const pendingMoves = useRef(
-    new Map<
-      number,
-      { x: number; y: number; pressure: number; buttons: number }
-    >(),
-  );
-  const moveRaf = useRef<number | null>(null);
-  const swipeOrigin = useRef<{ id: number; x: number; y: number } | null>(null);
-  const longPress = useRef<{
-    timer: ReturnType<typeof setTimeout>;
-    x: number;
-    y: number;
-  } | null>(null);
-  const longPressFired = useRef(false);
-
-  useEffect(
-    () => () => {
-      if (moveRaf.current !== null) cancelAnimationFrame(moveRaf.current);
-      if (longPress.current) clearTimeout(longPress.current.timer);
     },
-    [],
+    previewOnly ? 5 : 30,
+    taskId,
   );
+  const isConnected = status === "open";
+  const supported = (control?.version ?? 0) >= 2;
+  const matching = control?.taskId === taskId;
+  const state = matching ? control.state : "automatic";
+  const manual =
+    !!taskId &&
+    (state === "manual" ||
+      state === "verify_page" ||
+      state === "input_blocked");
+  const canInput =
+    !previewOnly && isConnected && (taskId ? manual : !control?.taskId);
+  const restricted = manual && control?.readOnly;
+  const canType = canInput && !restricted;
+  const permitted = ["task", "account_identity", "audit"].includes(
+    device.running_operation ?? "task",
+  );
+  const busy = state === "requesting" || state === "returning";
+  const pointer = useRef<PointerRecord | null>(null);
+  const nextId = useRef(0);
+  const trail = useRef<SVGPolylineElement | null>(null);
+  const cancelPointer = useCallback(() => {
+    const p = pointer.current;
+    pointer.current = null;
+    trail.current?.removeAttribute("points");
+    if (p?.versioned)
+      sendAction({ type: "gesture_cancel", gestureId: p.gestureId });
+  }, [sendAction]);
+  useEffect(() => {
+    window.addEventListener("blur", cancelPointer);
+    window.addEventListener("resize", cancelPointer);
+    document.addEventListener("visibilitychange", cancelPointer);
+    return () => {
+      window.removeEventListener("blur", cancelPointer);
+      window.removeEventListener("resize", cancelPointer);
+      document.removeEventListener("visibilitychange", cancelPointer);
+      cancelPointer();
+    };
+  }, [
+    cancelPointer,
+    canInput,
+    frame?.screenWidth,
+    frame?.screenHeight,
+    frame?.currentApp,
+    supported,
+  ]);
 
   // Push the computer's clipboard to the phone when the window regains focus.
   useEffect(() => {
-    if (!isConnected) return;
+    if (!isConnected || taskId || previewOnly) return;
+    const controller = new AbortController();
     const onFocus = async () => {
       try {
         const text = await navigator.clipboard.readText();
+        if (controller.signal.aborted) return;
         if (text && text !== lastClipboardRef.current) {
           lastClipboardRef.current = text;
           sendAction({
@@ -78,162 +125,184 @@ export default function MirrorPanel({ device, onClose }: Props) {
         /* clipboard permission denied */
       }
     };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [isConnected, sendAction]);
+    window.addEventListener("focus", onFocus, { signal: controller.signal });
+    return () => controller.abort();
+  }, [isConnected, previewOnly, sendAction, taskId]);
 
-  const toDevice = useCallback(
-    (clientX: number, clientY: number) => {
-      if (!canvasEl || !frame) return null;
-      const rect = canvasEl.getBoundingClientRect();
-      const relX = (clientX - rect.left) / rect.width;
-      const relY = (clientY - rect.top) / rect.height;
-      if (relX < 0 || relX > 1 || relY < 0 || relY > 1) return null;
-      return {
-        x: Math.round(relX * frame.screenWidth),
-        y: Math.round(relY * frame.screenHeight),
-      };
-    },
-    [canvasEl, frame],
-  );
-
-  const cancelLongPress = () => {
-    if (longPress.current) clearTimeout(longPress.current.timer);
-    longPress.current = null;
-  };
-
-  const flushMoves = useCallback(() => {
-    moveRaf.current = null;
-    for (const [pointerId, move] of pendingMoves.current) {
-      sendTouch({ action: TouchAction.MOVE, pointerId, ...move });
-    }
-    pendingMoves.current.clear();
-  }, [sendTouch]);
-
-  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const point = toDevice(e.clientX, e.clientY);
-    if (!point) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    activePointers.current.add(e.pointerId);
-    sendTouch({
-      action: TouchAction.DOWN,
-      pointerId: e.pointerId,
-      ...point,
-      pressure: e.buttons & 2 ? 0 : e.pressure || 1,
-      buttons: e.buttons,
-    });
-    longPressFired.current = false;
-    cancelLongPress();
-    longPress.current = {
-      x: e.clientX,
-      y: e.clientY,
-      timer: setTimeout(() => {
-        // Lift the raw touch and let the phone run a real long press.
-        sendTouch({
-          action: TouchAction.UP,
-          pointerId: e.pointerId,
-          ...point,
-          pressure: 0,
-          buttons: 0,
-        });
-        sendAction({ type: "long_press", ...point, durationMs: LONG_PRESS_MS });
-        longPressFired.current = true;
-        longPress.current = null;
-      }, LONG_PRESS_MS),
+  const toDevice = (cx: number, cy: number) => {
+    if (!canvasEl || !frame) return null;
+    const rect = canvasEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const rx = (cx - rect.left) / rect.width,
+      ry = (cy - rect.top) / rect.height;
+    if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return null;
+    return {
+      x: Math.round(rx * (frame.screenWidth - 1)),
+      y: Math.round(ry * (frame.screenHeight - 1)),
     };
-    if (activePointers.current.size === 1) {
-      swipeOrigin.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      setSwipe(null);
-    }
   };
-
-  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const lp = longPress.current;
-    if (
-      lp &&
-      Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP_PX
-    ) {
-      cancelLongPress();
-    }
-    if (!activePointers.current.has(e.pointerId)) return;
-    const point = toDevice(e.clientX, e.clientY);
-    if (!point) return;
-    const origin = swipeOrigin.current;
-    if (origin && origin.id === e.pointerId && canvasEl) {
-      const rect = canvasEl.getBoundingClientRect();
-      setSwipe({
-        x1: origin.x - rect.left,
-        y1: origin.y - rect.top,
-        x2: e.clientX - rect.left,
-        y2: e.clientY - rect.top,
-      });
-    }
-    pendingMoves.current.set(e.pointerId, {
-      ...point,
-      pressure: e.buttons & 2 ? 0 : e.pressure || 1,
-      buttons: e.buttons,
-    });
-    if (moveRaf.current === null) {
-      moveRaf.current = requestAnimationFrame(flushMoves);
-    }
-  };
-
-  const endPointer = (
-    e: React.PointerEvent<HTMLCanvasElement>,
-    cancelled: boolean,
-  ) => {
-    pendingMoves.current.delete(e.pointerId);
-    cancelLongPress();
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      /* not captured */
-    }
-    const wasActive = activePointers.current.delete(e.pointerId);
-    if (swipeOrigin.current?.id === e.pointerId) swipeOrigin.current = null;
-    if (activePointers.current.size === 0) setSwipe(null);
-    if (cancelled || !wasActive || longPressFired.current) {
-      longPressFired.current = false;
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (pointer.current || !e.isPrimary || e.button !== 0) {
+      cancelPointer();
       return;
     }
     const point = toDevice(e.clientX, e.clientY);
-    if (!point) return;
-    sendTouch({
-      action: TouchAction.UP,
-      pointerId: e.pointerId,
-      ...point,
-      pressure: 0,
-      buttons: 0,
-    });
+    if (!point || !frame || !canInput) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const id = ++nextId.current;
+    const width = frame.screenWidth,
+      height = frame.screenHeight;
+    pointer.current = {
+      id: e.pointerId,
+      gestureId: id,
+      width,
+      height,
+      app: frame.currentApp,
+      started: e.timeStamp,
+      samples: [[point.x, point.y, 0]],
+      versioned: supported,
+      rect: e.currentTarget.getBoundingClientRect(),
+    };
+    if (supported)
+      sendAction({
+        type: "gesture_begin",
+        gestureId: id,
+        width,
+        height,
+        ...point,
+      });
+  };
+  const sample = (
+    e: React.PointerEvent<HTMLCanvasElement>,
+    release: boolean,
+  ) => {
+    const p = pointer.current;
+    if (!p) return;
+    const point = toDevice(e.clientX, e.clientY);
+    const box = e.currentTarget.getBoundingClientRect();
+    if (
+      !canInput ||
+      !point ||
+      !frame ||
+      p.id !== e.pointerId ||
+      p.app !== frame.currentApp ||
+      p.width !== frame.screenWidth ||
+      p.height !== frame.screenHeight ||
+      p.rect.width !== box.width ||
+      p.rect.height !== box.height ||
+      p.rect.left !== box.left ||
+      p.rect.top !== box.top ||
+      e.buttons > 1 ||
+      !appendSample(p.samples, point, e.timeStamp - p.started)
+    ) {
+      cancelPointer();
+      return;
+    }
+    if (!release) {
+      // Browsers emit no MOVE events during a stationary hold. Retain the hold before a drag.
+      if (p.samples.length === 2 && p.samples[1][2] > 520) {
+        const [x, y] = p.samples[0];
+        p.samples.splice(1, 0, [x, y, p.samples[1][2] - 16]);
+      }
+      trail.current?.setAttribute(
+        "points",
+        p.samples.map(([x, y]) => [x, y].join(",")).join(" "),
+      );
+      return;
+    }
+    pointer.current = null;
+    trail.current?.removeAttribute("points");
+    if (p.versioned)
+      sendAction({
+        type: "gesture_commit",
+        gestureId: p.gestureId,
+        width: p.width,
+        height: p.height,
+        samples: p.samples,
+        speed,
+      });
+    else {
+      const action = legacyPointerAction(p.samples);
+      if (action) sendAction(action);
+    }
   };
 
   const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     const point = toDevice(e.clientX, e.clientY);
-    if (!point) return;
-    const distance = Math.max(50, Math.min(400, Math.abs(e.deltaY) * 2));
+    if (!canInput || !point || !frame || !e.deltaY || pointer.current) return;
+    const delta = Math.abs(e.deltaY);
+    const distance =
+      speed === "fine"
+        ? Math.max(52, Math.min(130, delta))
+        : Math.max(76, Math.min(500, delta * 2));
+    const endY = Math.round(
+      Math.max(
+        0,
+        Math.min(
+          frame.screenHeight - 1,
+          point.y - Math.sign(e.deltaY) * distance,
+        ),
+      ),
+    );
+    if (Math.abs(endY - point.y) < 40) return;
     sendAction({
       type: "swipe",
       startX: point.x,
       startY: point.y,
       endX: point.x,
-      endY: point.y + (e.deltaY > 0 ? -distance : distance),
+      endY,
+      speed,
     });
   };
-
   const sendText = () => {
-    const text = textInput.trim();
-    if (!text) return;
-    sendAction({ type: "input_text", text });
+    if (!canType || !textInput || (!supported && mode !== "replace")) return;
+    sendAction({ type: "input_text", text: textInput, mode });
     setTextInput("");
   };
 
-  const statusLabel =
-    status === "open"
-      ? t("companionPhone.mirror.statusOpen", "已连接")
-      : status === "connecting"
-      ? t("companionPhone.mirror.statusConnecting", "连接中")
-      : t("companionPhone.mirror.statusClosed", "已断开");
+  const preview = frame?.source === "json";
+  const interrupted =
+    status === "stalled" || status === "decodeError" || status === "closed";
+  const statusLabel = {
+    connecting: t(ns + "statusConnecting"),
+    open: previewOnly
+      ? t(ns + "previewOnly")
+      : preview
+      ? t(ns + "standard")
+      : t(ns + "statusOpen"),
+    stalled: t(ns + "stalled"),
+    decodeError: t(ns + "decodeError"),
+    closed: t(ns + "statusClosed"),
+  }[status];
+  const recovery = interrupted && (
+    <>
+      <span role="status">
+        {status === "closed"
+          ? t(ns + "closedHint")
+          : status === "decodeError"
+          ? t(ns + "decodeHint")
+          : t(ns + "stalledHint")}
+      </span>
+      {!manual && !busy && (
+        <button
+          type="button"
+          className={frame ? styles.overlayRetry : styles.retry}
+          onClick={reconnect}
+        >
+          <RefreshCw size={13} aria-hidden />
+          {t(ns + "retry")}
+        </button>
+      )}
+    </>
+  );
 
+  const hint = !supported
+    ? "legacy"
+    : !permitted
+    ? "restricted"
+    : state === "manual" && restricted
+    ? "readOnly"
+    : state;
   return (
     <aside aria-labelledby={titleId} className={styles.panel}>
       <div className={styles.header}>
@@ -259,36 +328,63 @@ export default function MirrorPanel({ device, onClose }: Props) {
         </button>
       </div>
 
+      {!taskId &&
+        !control?.taskId &&
+        (previewOnly || preview || !isConnected) && (
+          <div className={styles.streamHint}>
+            <span>
+              {t(ns + (previewOnly ? "previewHint" : "authorizationHint"))}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                cancelPointer();
+                onPreviewChange(!previewOnly);
+              }}
+            >
+              {t(ns + (previewOnly ? "requestLive" : "previewOnly"))}
+            </button>
+          </div>
+        )}
+      {taskId && !previewOnly && (
+        <div className={styles.takeover} data-manual={manual}>
+          <span role="status">{t(ns + "control." + hint)}</span>
+          {permitted && supported && (
+            <button
+              type="button"
+              disabled={busy || (!isConnected && !manual) || !matching}
+              onClick={() => {
+                cancelPointer();
+                sendAction({ type: manual ? "resume" : "takeover" });
+              }}
+            >
+              {manual || state === "returning"
+                ? t(ns + "handBack")
+                : t(ns + "takeOver")}
+            </button>
+          )}
+        </div>
+      )}
       <div className={styles.body}>
-        {frame === null &&
-          (status === "closed" ? (
-            <div className={styles.placeholder}>
-              <div className={styles.placeholderIcon}>
-                <Smartphone size={24} strokeWidth={1.5} />
-              </div>
-              <div className={styles.placeholderText}>
-                {t(
-                  "companionPhone.mirror.closedHint",
-                  "画面连接已断开，请确认手机在线后重试",
-                )}
-              </div>
-              <button
-                type="button"
-                className={styles.retry}
-                onClick={reconnect}
-              >
-                <RefreshCw size={12} />
-                {t("companionPhone.mirror.retry", "重试")}
-              </button>
-            </div>
-          ) : (
-            <div className={styles.placeholder}>
-              <span className={styles.spinner} />
-              <span className={styles.placeholderText}>
-                {t("companionPhone.mirror.waitingFrame", "等待手机画面…")}
-              </span>
-            </div>
-          ))}
+        {frame === null && (
+          <div className={styles.placeholder}>
+            {interrupted ? (
+              <>
+                <div className={styles.placeholderIcon}>
+                  <Smartphone size={24} strokeWidth={1.5} aria-hidden />
+                </div>
+                {recovery}
+              </>
+            ) : (
+              <>
+                <span className={styles.spinner} />
+                <span className={styles.placeholderText}>
+                  {t(ns + "waitingFrame")}
+                </span>
+              </>
+            )}
+          </div>
+        )}
         <div
           className={styles.screen}
           style={{ display: frame === null ? "none" : undefined }}
@@ -305,52 +401,31 @@ export default function MirrorPanel({ device, onClose }: Props) {
                 : 9 / 20,
               opacity: isConnected ? 1 : 0.5,
             }}
-            onPointerDown={isConnected ? onPointerDown : undefined}
-            onPointerMove={isConnected ? onPointerMove : undefined}
-            onPointerUp={isConnected ? (e) => endPointer(e, false) : undefined}
-            onPointerCancel={
-              isConnected ? (e) => endPointer(e, true) : undefined
-            }
-            onWheel={isConnected ? onWheel : undefined}
+            onPointerDown={canInput ? onPointerDown : undefined}
+            onPointerMove={canInput ? (e) => sample(e, false) : undefined}
+            onPointerUp={canInput ? (e) => sample(e, true) : undefined}
+            onPointerCancel={cancelPointer}
+            onLostPointerCapture={cancelPointer}
+            onWheel={canInput ? onWheel : undefined}
             onContextMenu={(e) => e.preventDefault()}
           />
-          {!isConnected && frame !== null && (
-            <div className={styles.overlay}>
-              <div>
-                {t(
-                  "companionPhone.mirror.closedHint",
-                  "画面连接已断开，请确认手机在线后重试",
-                )}
-              </div>
-              <button
-                type="button"
-                className={styles.overlayRetry}
-                onClick={reconnect}
-              >
-                <RefreshCw size={12} />
-                {t("companionPhone.mirror.retry", "重试")}
-              </button>
-            </div>
+          {interrupted && frame !== null && (
+            <div className={styles.overlay}>{recovery}</div>
           )}
-          {isConnected && frame?.source === "json" && (
-            <div className={styles.banner}>
-              {t(
-                "companionPhone.mirror.awaitingAuthorization",
-                "正在等待手机确认高清录屏授权（已自动弹出；未授权前可先以标准画质预览和操作）",
-              )}
-            </div>
-          )}
-          {swipe && (
-            <svg className={styles.swipe} aria-hidden>
-              <line
-                x1={swipe.x1}
-                y1={swipe.y1}
-                x2={swipe.x2}
-                y2={swipe.y2}
-                stroke="#0058BC"
+          {frame && (
+            <svg
+              className={styles.swipe}
+              viewBox={"0 0 " + frame.screenWidth + " " + frame.screenHeight}
+              aria-hidden
+            >
+              <polyline
+                ref={trail}
+                stroke="#2c87f6"
                 strokeWidth="2"
-                strokeDasharray="4 2"
-                opacity={0.6}
+                vectorEffect="non-scaling-stroke"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
               />
             </svg>
           )}
@@ -359,34 +434,90 @@ export default function MirrorPanel({ device, onClose }: Props) {
 
       {frame !== null && (
         <div className={styles.footer}>
-          <div className={styles.inputRow}>
-            <input
-              type="text"
-              value={textInput}
-              onChange={(e) => setTextInput(e.target.value)}
-              onKeyDown={(e) => {
-                // Enter mid-IME-composition confirms the candidate, not a send.
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) sendText();
-                if (e.key === "Escape") setTextInput("");
-              }}
-              placeholder={t(
-                "companionPhone.mirror.textPlaceholder",
-                "输入文字发送到手机…",
-              )}
-              className={styles.textInput}
-            />
-            <button
-              type="button"
-              className={styles.sendButton}
-              onClick={sendText}
-              disabled={!textInput.trim()}
-              aria-label={t("companionPhone.mirror.send", "发送")}
-            >
-              <Send size={14} />
-            </button>
-          </div>
+          {canInput &&
+            supported &&
+            (!restricted ||
+              device.running_operation === "account_identity") && (
+              <div className={styles.options}>
+                {(!restricted || device.running_operation === "audit") && (
+                  <label>
+                    {t(ns + "wheel")}
+                    <select
+                      value={restricted ? "precise" : speed}
+                      disabled={restricted}
+                      onChange={(e) => setSpeed(e.target.value as SwipeSpeed)}
+                    >
+                      {["fast", "steady", "precise", "fine"].map((k) => (
+                        <option value={k} key={k}>
+                          {t(ns + "speeds." + k)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {canType && (
+                  <label>
+                    {t(ns + "editMode")}
+                    <select
+                      value={mode}
+                      onChange={(e) => setMode(e.target.value as EditMode)}
+                    >
+                      {["replace", "append", "insert", "replace_selection"].map(
+                        (k) => (
+                          <option value={k} key={k}>
+                            {t(ns + "modes." + k)}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                )}
+                {(!restricted ||
+                  device.running_operation === "account_identity") && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sendAction({ type: "press_key", key: "back" })
+                    }
+                  >
+                    {t(ns + "back")}
+                  </button>
+                )}
+              </div>
+            )}
+          {canType && (
+            <div className={styles.inputRow}>
+              <input
+                maxLength={10000}
+                type="text"
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter mid-IME-composition confirms the candidate, not a send.
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                    sendText();
+                  if (e.key === "Escape") setTextInput("");
+                }}
+                placeholder={t(
+                  "companionPhone.mirror.textPlaceholder",
+                  "输入文字发送到手机…",
+                )}
+                className={styles.textInput}
+              />
+              <button
+                type="button"
+                className={styles.sendButton}
+                onClick={sendText}
+                disabled={!textInput || (!supported && mode !== "replace")}
+                aria-label={t("companionPhone.mirror.send", "发送")}
+              >
+                <Send size={14} />
+              </button>
+            </div>
+          )}
           <div className={styles.infoRow}>
             <span>
+              {frame.source === "binary" ? "H.264" : t(ns + "standard")} ·{" "}
               {frame.screenWidth}×{frame.screenHeight}
             </span>
             {frame.currentApp && (

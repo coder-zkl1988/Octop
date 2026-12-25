@@ -140,19 +140,25 @@ function ReceiptDetails({ row }: { row: CompanionReceipt }) {
       <ol className={styles.steps} aria-label={t(labels + "trace", "步骤回放")}>
         {row.trace.map((event, i) => (
           <li
-            key={i}
+            key={event.seq ?? "legacy-" + i}
             aria-current={cursor === i ? "step" : undefined}
             ref={cursor === i ? highlighted : null}
           >
             <time>{time(event.at_ms)}</time>
             <span>{event.step > 0 ? "#" + event.step : "–"}</span>
             <span>
-              {event.state === "running"
+              {event.state === "running" || event.action === "takeover"
                 ? t(
                     labels + "actions." + event.action,
                     t(labels + "states.running", "执行中"),
                   )
                 : t(labels + "states." + event.state, event.state)}
+              {event.outcome && (
+                <small className={styles.outcome} data-status={event.outcome}>
+                  {t(labels + "outcomes." + event.outcome, event.outcome)}
+                  {event.backfilled && <> · {t(labels + "backfilled")}</>}
+                </small>
+              )}
             </span>
           </li>
         ))}

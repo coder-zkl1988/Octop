@@ -19,6 +19,7 @@ HISTORY_TTL = 30 * _DAY
 HISTORY_LIMIT = 200
 SCREENSHOT_LIMIT = 10
 TRACE_LIMIT = 32
+ACTION_TRACE_LIMIT = 96
 
 
 @dataclass(frozen=True)
@@ -62,12 +63,39 @@ class CompanionTasksRepo:
         ).fetchone()
 
     @staticmethod
-    def _append(row: Any, now: int, step: int, state: str, action: str) -> str:
+    def _append(
+        row: Any,
+        now: int,
+        step: int,
+        state: str,
+        action: str,
+        events: list[dict[str, Any]] | None,
+        *,
+        stale: bool = False,
+    ) -> str:
         trace = json.loads(row["trace"])
-        item = {"step": step, "state": state, "action": action}
-        if not trace or any(trace[-1][k] != v for k, v in item.items()):
-            trace.append({**item, "at_ms": now})
-        return json.dumps(trace[-TRACE_LIMIT:], separators=(",", ":"))
+        terminal = action == "result"
+        # The original stream used a periodic snapshot. Sequenced actions replace
+        # that approximation. Only the task state machine can append a terminal.
+        indexed = {e["seq"]: e for e in trace if "seq" in e}
+        if events or indexed:
+            for event in events or ():
+                indexed.setdefault(
+                    event["seq"],
+                    {
+                        **event,
+                        "backfilled": terminal or stale or event["step"] < step,
+                    },
+                )
+            trace = [indexed[i] for i in sorted(indexed)[-ACTION_TRACE_LIMIT:]]
+            if terminal:
+                trace.append({"step": step, "state": state, "action": action, "at_ms": now})
+        elif not stale:
+            item = {"step": step, "state": state, "action": action}
+            if not trace or any(trace[-1][k] != v for k, v in item.items()):
+                trace.append({**item, "at_ms": now})
+            trace = trace[-TRACE_LIMIT:]
+        return json.dumps(trace, separators=(",", ":"))
 
     def progress(
         self,
@@ -78,13 +106,28 @@ class CompanionTasksRepo:
         state: str,
         action: str,
         error: str | None = None,
+        *,
+        events: list[dict[str, Any]] | None = None,
     ) -> None:
         with self.db.transaction() as conn:
             row = self._lock(conn, owner, task_id)
-            if not row or row["terminal_ms"] is not None or step < row["steps"]:
+            if not row or row["terminal_ms"] is not None:
                 return
-            trace = self._append(row, now, step, state, action)
-            if trace == row["trace"] and error is None:
+            stale = step < row["steps"]
+            trace = self._append(row, now, step, state, action, events, stale=stale)
+            if stale:
+                if events and trace != row["trace"]:
+                    conn.execute(
+                        "UPDATE companion_tasks SET trace=? WHERE " + _KEY,
+                        (trace, *owner.key, task_id),
+                    )
+                return
+            if (
+                trace == row["trace"]
+                and error is None
+                and state == row["state"]
+                and step == row["steps"]
+            ):
                 return
             conn.execute(
                 "UPDATE companion_tasks SET updated_ms=?, steps=?, state=?, trace=?, error_code=? WHERE "
@@ -104,6 +147,8 @@ class CompanionTasksRepo:
         body: bytes,
         screenshot: bytes | None,
         summary: str,
+        *,
+        events: list[dict[str, Any]] | None = None,
     ) -> bool:
         """First phone terminal wins, including when two replicas receive a replay."""
         key = (*owner.key, task_id)
@@ -119,7 +164,7 @@ class CompanionTasksRepo:
             if row["terminal_ms"] is not None:
                 return False
             step = max(step, row["steps"])
-            trace = self._append(row, now, step, state, "result")
+            trace = self._append(row, now, step, state, "result", events)
             conn.execute(
                 """UPDATE companion_tasks SET updated_ms=?, terminal_ms=?, state=?, steps=?,
                 duration_ms=?, error_code=?, trace=?, summary=?, result_body=?, screenshot=?, had_screenshot=? WHERE """

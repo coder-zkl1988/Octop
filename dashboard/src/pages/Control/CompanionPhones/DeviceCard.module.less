@@ -38,6 +38,7 @@
 }
 
 .phoneFrame {
+  padding: 0;
   // Fixed height/ratio keeps grid rows rock-steady when the first frame lands.
   position: relative;
   width: 88px;
@@ -57,6 +58,7 @@
 .phoneFrameClickable {
   cursor: pointer;
 
+  &:focus-visible .thumbHoverScrim,
   &:hover .thumbHoverScrim {
     opacity: 1;
   }
@@ -94,13 +96,16 @@
 }
 
 .thumbHoverScrim {
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
   position: absolute;
   inset: 0;
   z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(24 23 21 / 38%);
+  background: rgb(24 23 21 / 62%);
   color: #fff;
   opacity: 0;
   transition: opacity 0.16s ease;

@@ -9,7 +9,13 @@ import time
 from dataclasses import asdict
 from typing import Any
 
-from octop.infra.control.mobile.companion.protocol import TaskProgress, TaskResult, runtime_summary
+from octop.infra.control.mobile.companion.protocol import (
+    TRACE_ACTIONS,
+    TRACE_STATES,
+    TaskProgress,
+    TaskResult,
+    runtime_summary,
+)
 from octop.infra.crypto.fernet import get_fernet
 from octop.infra.db.pool import DatabasePool
 from octop.infra.db.repos.companion_tasks import BODY_TTL, Binding, CompanionTasksRepo
@@ -29,34 +35,7 @@ _OPERATIONS = {
     "daily",
     "browse",
 }
-_ACTIONS = {
-    "phone_launch_app",
-    "phone_tap",
-    "phone_back",
-    "phone_scroll",
-    "phone_observe",
-    "phone_type_text",
-    "phone_screenshot",
-    "phone_wait",
-    "phone_swipe",
-    "phone_list_elements",
-    "phone_press_key",
-    "click",
-    "scroll",
-    "wait",
-    "back",
-    "type",
-    "waiting",
-    "blocked",
-}
-LIVE_STATES = {
-    "accepted",
-    "running",
-    "waiting_input",
-    "waiting_confirmation",
-    "waiting_takeover",
-    "waiting_launch",
-}
+LIVE_STATES = TRACE_STATES
 
 
 def now_ms() -> int:
@@ -85,7 +64,7 @@ def progress_event(progress: TaskProgress) -> tuple[str, str]:
             if progress.interaction_message
             else ("running" if progress.step else "accepted")
         )
-    return state, action if action in _ACTIONS else "step"
+    return state, action if action in TRACE_ACTIONS else "step"
 
 
 def terminal_state(result: TaskResult) -> str:
@@ -123,6 +102,7 @@ class ReceiptJournal:
         shot = result.final_screenshot
         fields = asdict(result)
         fields.pop("final_screenshot")
+        fields.pop("action_trace")  # History only. Never present trace labels as business evidence.
         body = json.dumps(
             {
                 "binding": owner.key,
@@ -147,6 +127,7 @@ class ReceiptJournal:
             self._codec.encrypt(body),
             self._codec.encrypt(shot) if shot else None,
             json.dumps(runtime_summary(result.runtime)),
+            events=result.action_trace,
         )
 
     def restore(self, owner: Binding, task_id: str) -> TaskResult | None:

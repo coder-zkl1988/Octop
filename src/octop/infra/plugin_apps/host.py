@@ -701,6 +701,15 @@ class AppContext:
                 await asyncio.wait({pending}, timeout=10)
                 if not pending.done():
                     try:
+                        scope = policy.get("xhsScope")
+                        if isinstance(scope, dict) and scope.get("kind") in {
+                            "audit",
+                            "account_identity",
+                        }:
+                            # Ownership and license remain mandatory even during a brief transport loss.
+                            await self._require_phone_permission(device_id, offline=True)
+                            await self.require(feature)
+                            await hub.wait_read_reconnect(device_id, task_id)
                         await self._require_phone_permission(device_id)
                         self._require_xhs_task_contract(device_id, policy)
                         await self.require(feature)

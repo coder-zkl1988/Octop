@@ -561,7 +561,7 @@ async def test_listing_is_scoped_by_owner() -> None:
 # ----- live mirror -----
 
 
-async def test_first_viewer_starts_live_stream_and_gets_replay() -> None:
+async def test_only_device_thumbnail_gets_cached_frames() -> None:
     from tests.support.companion import FakeViewer, h264_frame
 
     hub = _hub()
@@ -573,11 +573,31 @@ async def test_first_viewer_starts_live_stream_and_gets_replay() -> None:
     await hub.handle_binary("Pixel-1", phone, h264_frame(keyframe=False))
 
     viewer = FakeViewer()
-    await hub.add_viewer("Pixel-1", viewer)
+    await hub.add_viewer("Pixel-1", viewer, fps=1)
     start = await phone.next()
-    assert start == {"channel": "mirror", "type": "start", "deviceId": "Pixel-1", "fps": 30}
+    assert start == {"channel": "mirror", "type": "start", "deviceId": "Pixel-1", "fps": 1}
     assert viewer.texts[0]["type"] == "realtime"
     assert viewer.binary == [key]  # latest keyframe only, not the delta
+
+
+@pytest.mark.parametrize("fps", [5, 30])
+async def test_legacy_screen_viewer_waits_for_a_new_frame(fps: int) -> None:
+    from tests.support.companion import FakeViewer, h264_frame
+
+    hub = _hub()
+    phone, _ = await _pair(hub)
+    await phone.next()
+    await hub.handle_message("Pixel-1", phone, mirror_frame(current_app="old"))
+    await hub.handle_binary("Pixel-1", phone, h264_frame(keyframe=True))
+    viewer = FakeViewer()
+    await hub.add_viewer("Pixel-1", viewer, fps=fps)
+    assert (await phone.next())["fps"] == fps
+    assert not viewer.texts and not viewer.binary
+    if fps == 5:
+        assert not await hub.mirror_action("Pixel-1", {"type": "click"}, viewer=viewer)
+    await hub.handle_message("Pixel-1", phone, mirror_frame(current_app="fresh"))
+    assert [msg["currentApp"] for msg in viewer.texts] == ["fresh"]
+    await hub.shutdown()
 
 
 async def test_frames_fan_out_and_unknown_binary_is_dropped() -> None:
@@ -730,4 +750,98 @@ async def test_failed_card_does_not_leave_stream_running() -> None:
     assert (await phone.next())["type"] == "start"
     assert (await phone.next())["type"] == "stop"
     assert not hub._viewers
+    await hub.shutdown()
+
+
+async def test_single_control_owner_is_bound_to_one_live_task_and_socket() -> None:
+    from tests.support.companion import FakeViewer
+
+    hub = _hub()
+    phone = FakePhone()
+    key, _ = hub.pairing.create(1)
+    auth = auth_frame("Pixel-1")
+    auth["capabilities"]["mirrorControlVersion"] = 2
+    hello = parse_auth(auth)
+    assert hello
+    await hub.attach(key, hello, phone, public_base_url=BASE)
+    await hub.handle_message("Pixel-1", phone, mirror_frame(current_app="previous-task"))
+    viewer, other, card = FakeViewer(), FakeViewer(), FakeViewer()
+    for v in (viewer, other, card):
+        await hub.add_viewer("Pixel-1", v, fps=1 if v is card else 30)
+    assert not viewer.texts and not other.texts
+    assert card.texts[-1]["currentApp"] == "previous-task"
+    task, tid = await _start(hub, phone)
+
+    async def post(v: FakeViewer, kind: str, **extra: Any) -> bool:
+        return await hub.mirror_action("Pixel-1", {"taskId": tid, "type": kind, **extra}, viewer=v)
+
+    assert not await post(card, "takeover")
+    assert not await post(viewer, "takeover", taskId="stale")
+    assert await post(viewer, "takeover", lease="forged")
+    msg = await phone.next()
+    lease = msg["params"]["lease"]
+    assert lease != "forged" and msg["type"] == "takeover"
+    assert not await post(viewer, "click")
+    assert not await post(other, "takeover") and other.texts[-1]["state"] == "occupied"
+    assert not await hub.mirror_action("Pixel-1", bytes([3]) + bytes(35), viewer=other)
+
+    async def reply(state: str, token: str = lease) -> None:
+        await hub.handle_message(
+            "Pixel-1",
+            phone,
+            {
+                "channel": "mirror",
+                "type": "control_state",
+                "taskId": tid,
+                "state": state,
+                "lease": token,
+                "readOnly": True,
+            },
+        )
+
+    await reply("manual", "wrong")
+    assert not await post(viewer, "gesture_begin")
+    await reply("manual")
+    assert viewer.texts[-1]["state"] == "manual" and lease not in str(viewer.texts + other.texts)
+    assert not await post(other, "gesture_begin", lease=lease)
+    assert not await post(other, "resume")
+    assert not await post(viewer, "input_text", text="forbidden")
+    assert not await post(viewer, "set_clipboard")
+    assert await post(viewer, "gesture_begin", source="forged", gestureId=42)
+    msg = await phone.next()
+    assert msg["params"]["source"] != "forged" and msg["params"]["lease"] == lease
+    assert await post(viewer, "resume")
+    assert (await phone.next())["type"] == "resume"
+    assert not await post(viewer, "scroll")
+    await reply("verify_page")
+    assert await post(viewer, "resume")
+    assert (await phone.next())["type"] == "resume"
+    await reply("automatic")
+    assert not await post(viewer, "scroll")
+    assert await post(other, "takeover")
+    assert (await phone.next())["params"]["lease"] != lease
+    await hub.remove_viewer("Pixel-1", other)
+    assert (await phone.next())["type"] == "abandon"
+    assert (await phone.next())["type"] == "start"
+    assert not await post(other, "takeover")
+    await hub.handle_message("Pixel-1", phone, result_frame(tid))
+    assert (await task).success
+    assert not await post(viewer, "click")  # stale task input must not reach the idle phone
+    await hub.shutdown()
+
+
+async def test_legacy_phone_cannot_be_borrowed_or_receive_timed_input() -> None:
+    from tests.support.companion import FakeViewer
+
+    hub = _hub()
+    phone, _ = await _pair(hub)
+    viewer = FakeViewer()
+    await hub.add_viewer("Pixel-1", viewer)
+    assert not await hub.mirror_action("Pixel-1", {"type": "gesture_begin"}, viewer=viewer)
+    task, tid = await _start(hub, phone)
+    assert not await hub.mirror_action(
+        "Pixel-1", {"type": "takeover", "taskId": tid}, viewer=viewer
+    )
+    await hub.handle_message("Pixel-1", phone, result_frame(tid))
+    assert (await task).success
     await hub.shutdown()

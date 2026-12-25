@@ -265,3 +265,64 @@ async def test_managed_interaction_waits_for_phone_without_exposing_or_resuming_
     assert (await task).status == "aborted" and not h.list_devices()[0].running_task_id
     await h.shutdown()
     db.close()
+
+
+async def test_offline_trace_is_ordered_scoped_and_cannot_override_a_terminal(
+    tmp_path: Path,
+) -> None:
+    db, hub, journal = open_hub(tmp_path)
+    phone, key, owner = await pair(hub)
+    task = await start(hub, phone)
+
+    def event(n: int, **overrides: Any) -> dict[str, Any]:
+        return {
+            "step": n,
+            "seq": n,
+            "atMs": 5000 + n,
+            "state": "running",
+            "action": "phone_scroll",
+            "outcome": "completed",
+            "text": "private action",
+            **overrides,
+        }
+
+    async def progress(step: int, *items: dict[str, Any]) -> None:
+        msg = progress_frame("t", step)
+        msg["params"]["actionTrace"] = list(items)
+        await hub.handle_message("d", phone, msg)
+
+    await progress(4, event(4), event(1), event(4, action="phone_tap"))
+    await progress(2, event(2), event(1, outcome="unconfirmed"))
+    row = journal.history(owner, 1)[0]
+    assert row["steps"] == 4 and [e["seq"] for e in row["trace"]] == [1, 2, 4]
+    assert not task.done() and row["state"] == "running" and not row["terminal_ms"]
+    events = [
+        event(3),
+        event(4),
+        event(5),
+        event(7, step=1, action="private action"),
+        event(8, step=1, state="completed"),
+        event(9, step=1, outcome="private action"),
+        event(10, step=1, action=[]),
+        event(11, step=True),
+    ]
+    raw = result_frame("t", steps=4, status="error", extra={"actionTrace": events})
+    await hub.handle_message("d", phone, raw)
+    assert (await phone.next())["method"] == "agent.result_ack" and not (await task).success
+    trace = journal.history(owner, 1)[0]["trace"]
+    assert [e["step"] for e in trace] == [1, 2, 3, 4, 4]
+    assert [e["backfilled"] for e in trace[:-1]] == [True, True, True, False]
+    assert trace[0]["outcome"] == "completed" and trace[3]["action"] == "phone_scroll"
+    assert trace[-1]["state"] == "failed" and "private" not in str(trace)
+    assert not journal.history(Binding(owner.user_id, "wrong", owner.device_id), 1)
+    await hub.shutdown()
+    db.close()
+    db, hub, journal = open_hub(tmp_path)
+    phone, _, _ = await pair(hub, key)
+    await hub.handle_message(
+        "d", phone, result_frame("t", steps=6, extra={"actionTrace": [event(6)]})
+    )
+    assert (await phone.next())["method"] == "agent.result_ack"
+    assert journal.history(owner, 1)[0]["trace"] == trace
+    await hub.shutdown()
+    db.close()

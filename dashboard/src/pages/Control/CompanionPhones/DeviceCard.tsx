@@ -47,7 +47,7 @@ interface Props {
   liveThumbnail: boolean;
   onStop: (deviceId: string) => Promise<void>;
   onHistory: (device: CompanionDevice) => void;
-  onViewScreen: (device: CompanionDevice) => void;
+  onViewScreen: (device: CompanionDevice, readOnly?: boolean) => void;
   onRename: (deviceId: string, name: string) => Promise<void>;
   onUnpair: (deviceId: string) => Promise<void>;
 }
@@ -58,9 +58,9 @@ function LiveThumbnail({ id }: { id: string }) {
   return src ? (
     <img src={src} alt="" className={styles.thumbImg} />
   ) : (
-    <div className={styles.thumbPlaceholder}>
+    <span className={styles.thumbPlaceholder}>
       <Smartphone size={24} strokeWidth={1.4} />
-    </div>
+    </span>
   );
 }
 
@@ -160,27 +160,33 @@ function DeviceCard({
       ref={card}
     >
       <div className={styles.thumbStage}>
-        <div
+        <button
+          type="button"
+          disabled={!device.online}
+          aria-label={t("companionPhone.mirror.previewDevice", {
+            device: device.name || device.device_id,
+          })}
           className={cx(
             styles.phoneFrame,
             device.online && styles.phoneFrameClickable,
           )}
-          onClick={device.online ? () => onViewScreen(device) : undefined}
+          onClick={() => onViewScreen(device, true)}
         >
           <span className={styles.phoneNotch} aria-hidden />
           {streaming ? (
             <LiveThumbnail id={device.device_id} />
           ) : (
-            <div className={styles.thumbPlaceholder}>
+            <span className={styles.thumbPlaceholder}>
               <Smartphone size={26} strokeWidth={1.4} />
-            </div>
+            </span>
           )}
           {device.online && (
-            <div className={styles.thumbHoverScrim} aria-hidden>
+            <span className={styles.thumbHoverScrim} aria-hidden>
               <MonitorSmartphone size={16} strokeWidth={1.9} />
-            </div>
+              {t("companionPhone.mirror.previewOnly")}
+            </span>
           )}
-        </div>
+        </button>
       </div>
 
       <div className={styles.content}>

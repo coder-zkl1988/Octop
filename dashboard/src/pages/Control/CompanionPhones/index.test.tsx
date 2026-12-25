@@ -40,8 +40,16 @@ vi.mock("./useDeviceThumbnail", () => ({
 
 // The live mirror needs WebSocket + WebCodecs; the panel itself is not under test here.
 vi.mock("./MirrorPanel", () => ({
-  default: ({ device }: { device: { device_id: string } }) => (
-    <div data-testid="mirror-panel">{device.device_id}</div>
+  default: ({
+    device,
+    previewOnly,
+  }: {
+    device: { device_id: string };
+    previewOnly: boolean;
+  }) => (
+    <div data-testid="mirror-panel" data-preview-only={previewOnly}>
+      {device.device_id}
+    </div>
   ),
 }));
 
@@ -207,6 +215,19 @@ describe("<CompanionPhonesPanel />", () => {
     fireEvent.click(screen.getByRole("button", { name: /查看屏幕/ }));
     expect(await screen.findByTestId("mirror-panel")).toHaveTextContent(
       "24094RAD4C-abc",
+    );
+    expect(screen.getByTestId("mirror-panel")).toHaveAttribute(
+      "data-preview-only",
+      "false",
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "companionPhone.mirror.previewDevice",
+      }),
+    );
+    expect(await screen.findByTestId("mirror-panel")).toHaveAttribute(
+      "data-preview-only",
+      "true",
     );
   });
 

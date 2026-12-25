@@ -9,10 +9,20 @@ import {
   parseClipboardFrame,
   parseH264Frame,
   type MirrorJsonAction,
+  type MirrorControl,
   type TouchEvent,
 } from "./mirrorProtocol";
 
-export type MirrorStatus = "connecting" | "open" | "closed";
+export type MirrorStatus =
+  | "connecting"
+  | "open"
+  | "stalled"
+  | "decodeError"
+  | "closed";
+
+// Legacy JPEG senders can take four seconds between pictures. Consent and
+// protected Android windows may stop frames entirely without closing the socket.
+const FRAME_TIMEOUT_MS = 7000;
 
 export interface MirrorFrameInfo {
   /** Physical screen size: the coordinate space touches are sent in. */
@@ -23,22 +33,23 @@ export interface MirrorFrameInfo {
   source: "binary" | "json";
 }
 
-const WEB_CODECS = typeof VideoDecoder !== "undefined";
-
 /** Paint a decoded frame, cropping the encoder's macroblock padding. */
 function drawVideoFrame(
   canvas: HTMLCanvasElement,
   frame: VideoFrame,
   streamWidth: number,
   streamHeight: number,
-): void {
+): boolean {
   const w = Math.min(streamWidth || frame.displayWidth, frame.displayWidth);
   const h = Math.min(streamHeight || frame.displayHeight, frame.displayHeight);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
   }
-  canvas.getContext("2d")?.drawImage(frame, 0, 0, w, h, 0, 0, w, h);
+  const ctx = canvas.getContext("2d");
+  if (!ctx || !w || !h) return false;
+  ctx.drawImage(frame, 0, 0, w, h, 0, 0, w, h);
+  return true;
 }
 
 /**
@@ -53,8 +64,10 @@ export function useCompanionMirror(
   canvas: HTMLCanvasElement | null,
   onClipboard?: (text: string) => void,
   fps = 30,
+  taskId = "",
 ) {
   const [status, setStatus] = useState<MirrorStatus>("closed");
+  const [control, setControl] = useState<MirrorControl | null>(null);
   const [frame, setFrame] = useState<MirrorFrameInfo | null>(null);
   const [reconnectKey, setReconnectKey] = useState(0);
   const wsRef = useRef<WebSocket | null>(null);
@@ -65,128 +78,202 @@ export function useCompanionMirror(
   onClipboardRef.current = onClipboard;
 
   useEffect(() => {
+    setControl(null);
+    setFrame(null);
+    frameRef.current = null;
     if (deviceId === null) {
       setStatus("closed");
-      setFrame(null);
       return;
     }
     const url = `${getWsUrl(
       `/mobile/companion/devices/${encodeURIComponent(deviceId)}/mirror`,
     )}?fps=${fps}&token=${encodeURIComponent(getAuthToken())}`;
     const ws = new WebSocket(url);
+    if (fps > 5)
+      ws.onopen = () => ws.send(JSON.stringify({ type: "control_status" }));
     ws.binaryType = "arraybuffer";
-    wsRef.current = ws;
+    // Thumbnails and read-only previews must never send input or clipboard data.
+    wsRef.current = fps > 5 ? ws : null;
     setStatus("connecting");
-    setFrame(null);
-    frameRef.current = null;
-
+    let disposed = false;
     let decoder: VideoDecoder | null = null;
-    let decoderConfig: VideoDecoderConfig | null = null;
-    let waitingForKeyframe = false;
-    let stream = { width: 0, height: 0 };
-    let raf: number | null = null;
-    let pending: MirrorFrameInfo | null = null;
+    let decoderSize: { width: number; height: number } | undefined;
+    let software = false;
+    let imageId = 0;
+    let paintedImage = 0;
+    let timer: number | undefined;
+    let lastPaint = performance.now();
+    const isLive = () => !disposed && ws.readyState === WebSocket.OPEN;
 
-    // Coalesce frame metadata into one React update per animation frame.
-    const publish = (info: MirrorFrameInfo) => {
-      frameRef.current = info;
-      pending = info;
-      if (raf === null) {
-        raf = requestAnimationFrame(() => {
-          raf = null;
-          if (pending) setFrame(pending);
-          pending = null;
-        });
+    // A successful socket handshake, control message or decoder enqueue does
+    // not prove that the user has seen anything. Only painted frames count.
+    const checkFrames = () => {
+      const remaining = FRAME_TIMEOUT_MS - (performance.now() - lastPaint);
+      if (remaining > 0) {
+        timer = window.setTimeout(checkFrames, remaining);
+      } else {
+        timer = undefined;
+        setStatus((current) =>
+          current === "decodeError" ? current : "stalled",
+        );
       }
     };
+    if (fps > 1) checkFrames();
 
+    const publish = (info: MirrorFrameInfo) => {
+      lastPaint = performance.now();
+      if (fps > 1 && timer === undefined) checkFrames();
+      setStatus("open");
+      const prev = frameRef.current;
+      if (
+        prev?.source === info.source &&
+        prev.screenWidth === info.screenWidth &&
+        prev.screenHeight === info.screenHeight &&
+        prev.currentApp === info.currentApp
+      )
+        return;
+      frameRef.current = info;
+      setFrame(info);
+    };
+
+    const dropDecoder = () => {
+      const old = decoder;
+      decoder = null;
+      if (old && old.state !== "closed") old.close();
+    };
+    const decodeFailed = () => {
+      dropDecoder();
+      // Android sends SPS/PPS with every keyframe. Retry from the next one
+      // on the same socket so a decoder failure never prompts for consent again.
+      if (software) setStatus("decodeError");
+      software = true;
+    };
     const onH264 = (buf: ArrayBuffer) => {
       const parsed = parseH264Frame(buf);
-      if (!parsed || !WEB_CODECS) return;
-      stream = { width: parsed.width, height: parsed.height };
-      if (!decoder) {
-        if (!parsed.keyframe) return; // wait for SPS/PPS
-        const description = avccDescription(parsed.nal);
-        if (!description) return;
-        decoder = new VideoDecoder({
-          output: (vf) => {
-            const target = canvasRef.current;
-            if (target) drawVideoFrame(target, vf, stream.width, stream.height);
-            vf.close();
-          },
-          error: (err) => console.error("companion mirror decode error", err),
-        });
-        decoderConfig = {
-          codec: avcCodecString(description),
-          description,
-          optimizeForLatency: true,
-          hardwareAcceleration: "prefer-hardware",
-        };
-        decoder.configure(decoderConfig);
+      if (!parsed || !parsed.nal.length) return;
+      if (
+        typeof VideoDecoder === "undefined" ||
+        typeof EncodedVideoChunk === "undefined"
+      ) {
+        setStatus("decodeError");
+        return;
       }
-      if (waitingForKeyframe && !parsed.keyframe) return;
-      if (decoder.decodeQueueSize > 3 && decoderConfig) {
-        // Delta frames depend on earlier frames. Dropping one creates gray
-        // blocks in the next frames, so restart at the next keyframe instead.
-        decoder.reset();
-        decoder.configure(decoderConfig);
-        waitingForKeyframe = !parsed.keyframe;
-        if (!parsed.keyframe) return;
-        const target = canvasRef.current;
-        target?.getContext("2d")?.clearRect(0, 0, target.width, target.height);
+      try {
+        // Some hardware decoders accept packets without producing output or
+        // reporting an error. Recover in-band when a fresh keyframe arrives.
+        if (
+          decoder &&
+          parsed.keyframe &&
+          performance.now() - lastPaint >= FRAME_TIMEOUT_MS
+        ) {
+          software = true;
+          dropDecoder();
+        }
+        // Never feed a delta across a missing reference or a stream restart.
+        if (
+          decoder &&
+          (decoder.state === "closed" ||
+            decoder.decodeQueueSize > 3 ||
+            parsed.width !== decoderSize?.width ||
+            parsed.height !== decoderSize?.height)
+        )
+          dropDecoder();
+        if (!decoder) {
+          if (!parsed.keyframe) return;
+          const description = avccDescription(parsed.nal);
+          if (!description) return;
+          const { width, height, screenWidth, screenHeight } = parsed;
+          decoderSize = { width, height };
+          const active = new VideoDecoder({
+            output: (vf) => {
+              try {
+                const target = canvasRef.current;
+                if (
+                  !isLive() ||
+                  decoder !== active ||
+                  !target ||
+                  !drawVideoFrame(target, vf, width, height)
+                )
+                  return;
+                // Ignore a JPEG which started loading before this video frame.
+                paintedImage = imageId;
+                publish({
+                  screenWidth: screenWidth || width,
+                  screenHeight: screenHeight || height,
+                  currentApp: frameRef.current?.currentApp,
+                  source: "binary",
+                });
+              } finally {
+                vf.close();
+              }
+            },
+            error: () => {
+              if (isLive() && decoder === active) decodeFailed();
+            },
+          });
+          decoder = active;
+          decoder.configure({
+            codec: avcCodecString(description),
+            description,
+            optimizeForLatency: true,
+            hardwareAcceleration: software
+              ? "prefer-software"
+              : "no-preference",
+          });
+        }
+        decoder.decode(
+          new EncodedVideoChunk({
+            type: parsed.keyframe ? "key" : "delta",
+            timestamp: parsed.timestamp * 1000,
+            data: annexBToAvcc(parsed.nal),
+          }),
+        );
+      } catch {
+        decodeFailed();
       }
-      if (parsed.keyframe) waitingForKeyframe = false;
-      decoder.decode(
-        new EncodedVideoChunk({
-          type: parsed.keyframe ? "key" : "delta",
-          timestamp: parsed.timestamp * 1000,
-          data: annexBToAvcc(parsed.nal),
-        }),
-      );
-      setStatus("open");
-      publish({
-        screenWidth: parsed.screenWidth || parsed.width,
-        screenHeight: parsed.screenHeight || parsed.height,
-        currentApp: frameRef.current?.currentApp,
-        source: "binary",
-      });
     };
 
-    let disposed = false;
     const onJpeg = (msg: Record<string, unknown>) => {
       const screenshot =
         typeof msg.screenshot === "string" ? msg.screenshot : "";
       const width = Number(msg.width) || 0;
       const height = Number(msg.height) || 0;
       if (!screenshot) return;
+      // Rotation or encoder failure can switch the phone back to JPEG.
+      if (decoder && msg.type === "realtime") dropDecoder();
+      const id = ++imageId;
       const img = new Image();
       img.onload = () => {
-        if (disposed) return;
+        if (!isLive() || id <= paintedImage) return;
         const target = canvasRef.current;
         if (!target) return;
         if (target.width !== img.naturalWidth) target.width = img.naturalWidth;
         if (target.height !== img.naturalHeight)
           target.height = img.naturalHeight;
-        target.getContext("2d")?.drawImage(img, 0, 0);
+        const ctx = target.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0);
+        paintedImage = id;
+        publish({
+          screenWidth: width || frameRef.current?.screenWidth || 1080,
+          screenHeight: height || frameRef.current?.screenHeight || 2400,
+          currentApp:
+            typeof msg.currentApp === "string" && msg.currentApp
+              ? msg.currentApp
+              : frameRef.current?.currentApp,
+          source: "json",
+        });
       };
       img.src = `data:image/jpeg;base64,${screenshot}`;
-      setStatus("open");
-      publish({
-        screenWidth: width || frameRef.current?.screenWidth || 1080,
-        screenHeight: height || frameRef.current?.screenHeight || 2400,
-        currentApp:
-          typeof msg.currentApp === "string" && msg.currentApp
-            ? msg.currentApp
-            : frameRef.current?.currentApp,
-        source: "json",
-      });
     };
 
     ws.onmessage = (event: MessageEvent) => {
+      if (!isLive()) return;
       if (event.data instanceof ArrayBuffer) {
         const text = parseClipboardFrame(event.data);
-        if (text !== null) onClipboardRef.current?.(text);
-        else onH264(event.data);
+        if (text !== null) {
+          if (fps > 5) onClipboardRef.current?.(text);
+        } else onH264(event.data);
         return;
       }
       try {
@@ -196,27 +283,42 @@ export function useCompanionMirror(
           ws.close();
           return;
         }
+        if (msg.type === "control_state") {
+          if (
+            typeof msg.taskId === "string" &&
+            typeof msg.state === "string" &&
+            typeof msg.version === "number"
+          )
+            setControl({
+              taskId: msg.taskId,
+              state: msg.state as MirrorControl["state"],
+              version: msg.version,
+              readOnly: msg.readOnly === true,
+            });
+          return;
+        }
         onJpeg(msg);
       } catch {
         /* ignore malformed frames */
       }
     };
-    // "open" is set by the first frame, not the handshake: a socket with no
-    // frames yet is still connecting from the user's point of view.
-    ws.onclose = () => setStatus("closed");
-    ws.onerror = () => setStatus("closed");
+    const dispose = () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      dropDecoder();
+    };
+    ws.onclose = ws.onerror = () => {
+      dispose();
+      setControl(null);
+      setStatus("closed");
+    };
 
     return () => {
-      disposed = true;
+      ws.onopen = null;
       ws.onclose = null;
       ws.onerror = null;
       ws.onmessage = null;
-      if (raf !== null) cancelAnimationFrame(raf);
-      try {
-        decoder?.close();
-      } catch {
-        /* already closed */
-      }
+      dispose();
       ws.close();
       wsRef.current = null;
     };
@@ -228,8 +330,14 @@ export function useCompanionMirror(
   }, []);
 
   const sendAction = useCallback(
-    (action: MirrorJsonAction) => send(JSON.stringify(action)),
-    [send],
+    (action: MirrorJsonAction) => {
+      if (action.type === "takeover" || action.type === "resume") {
+        const next = action.type === "takeover" ? "requesting" : "returning";
+        setControl((prev) => prev && { ...prev, state: next });
+      }
+      send(JSON.stringify({ ...action, taskId }));
+    },
+    [send, taskId],
   );
 
   const sendTouch = useCallback(
@@ -243,5 +351,10 @@ export function useCompanionMirror(
 
   const reconnect = useCallback(() => setReconnectKey((k) => k + 1), []);
 
-  return { status, frame, sendAction, sendTouch, reconnect };
+  useEffect(() => {
+    if (fps > 5 && wsRef.current?.readyState === WebSocket.OPEN)
+      sendAction({ type: "control_status" });
+  }, [fps, sendAction]);
+
+  return { status, frame, control, sendAction, sendTouch, reconnect };
 }

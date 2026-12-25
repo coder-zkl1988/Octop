@@ -217,7 +217,15 @@ export interface CompanionReceipt {
     mediaCount?: number;
     actionCounts?: Record<string, number>;
   };
-  trace: { step: number; state: string; action: string; at_ms: number }[];
+  trace: {
+    step: number;
+    state: string;
+    action: string;
+    at_ms: number;
+    seq?: number | null;
+    outcome?: string | null;
+    backfilled?: boolean;
+  }[];
 }
 
 function receiptsPath(device: string) {

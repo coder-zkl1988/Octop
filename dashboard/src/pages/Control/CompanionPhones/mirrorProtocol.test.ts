@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   TouchAction,
+  appendSample,
+  legacyPointerAction,
+  type Sample,
   annexBToAvcc,
   avcCodecString,
   avccDescription,
@@ -98,5 +101,51 @@ describe("mirrorProtocol", () => {
     expect(view.getUint32(4 + SPS.length)).toBe(PPS.length);
     expect(view.getUint32(8 + SPS.length + PPS.length)).toBe(IDR.length);
     expect(avccDescription(new Uint8Array([...START, ...IDR]))).toBeNull();
+  });
+});
+
+describe("mobile pointer clock", () => {
+  it("retains turns and real pause time while bounding a high frequency pointer", () => {
+    const samples: Sample[] = [[10, 10, 0]];
+    for (let i = 1; i <= 300; i++)
+      expect(appendSample(samples, { x: 10, y: 10 + i }, i)).toBe(true);
+    appendSample(samples, { x: 10, y: 310 }, 920);
+    for (let i = 1; i <= 300; i++)
+      appendSample(samples, { x: 10, y: 310 - i }, 920 + i);
+    expect(samples.length).toBeLessThanOrEqual(64);
+    expect(samples).toContainEqual([10, 310, 300]);
+    expect(samples).toContainEqual([10, 310, 920]);
+    expect(samples[0]).toEqual([10, 10, 0]);
+    expect(samples[samples.length - 1]).toEqual([10, 10, 1220]);
+    expect(legacyPointerAction(samples)).toBeNull();
+  });
+  it("only sends one legacy press and will not reduce a drag to an accidental tap", () => {
+    expect(
+      legacyPointerAction([
+        [1, 1, 0],
+        [1, 1, 540],
+      ]),
+    ).toEqual({ type: "long_press", x: 1, y: 1, durationMs: 540 });
+    expect(
+      legacyPointerAction([
+        [1, 1, 0],
+        [2, 2, 120],
+      ])?.type,
+    ).toBe("click");
+    expect(
+      legacyPointerAction([
+        [1, 1, 0],
+        [80, 120, 25],
+        [40, 80, 100],
+      ]),
+    ).toBeNull();
+    expect(
+      legacyPointerAction([
+        [1, 1, 0],
+        [1, 120, 25],
+        [1, 200, 100],
+      ])?.type,
+    ).toBe("swipe");
+    expect(appendSample([[0, 0, 0]], { x: 1, y: 1 }, 10001)).toBe(false);
   });
 });

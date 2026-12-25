@@ -55,6 +55,7 @@ export default function CompanionPhonesPanel({
     );
   const [lastPaired, setLastPaired] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [previewOnly, setPreviewOnly] = useState(false);
   const [mirrorDevice, setMirrorDevice] = useState<CompanionDevice | null>(
     null,
   );
@@ -143,8 +144,9 @@ export default function CompanionPhonesPanel({
   useEffect(() => {
     if (!mirrorDevice || !devices) return;
     const current = devices.find((d) => d.device_id === mirrorDevice.device_id);
-    if (!current) setMirrorDevice(null);
-    else if (current.name !== mirrorDevice.name) setMirrorDevice(current);
+    if (!current || current.pairing_id !== mirrorDevice.pairing_id)
+      setMirrorDevice(null);
+    else if (current !== mirrorDevice) setMirrorDevice(current);
   }, [devices, mirrorDevice]);
 
   const startPairing = () => {
@@ -201,7 +203,8 @@ export default function CompanionPhonesPanel({
   );
 
   const viewScreen = useCallback(
-    (device: CompanionDevice) => {
+    (device: CompanionDevice, readOnly = false) => {
+      setPreviewOnly(readOnly);
       if (mirrorDevice?.device_id === device.device_id) {
         // Same phone again: remount to reconnect the stream.
         setMirrorDevice(null);
@@ -349,7 +352,10 @@ export default function CompanionPhonesPanel({
       {active && mirrorDevice && (
         <div className={styles.mirrorColumn}>
           <MirrorPanel
+            key={mirrorDevice.pairing_id}
             device={mirrorDevice}
+            previewOnly={previewOnly}
+            onPreviewChange={setPreviewOnly}
             onClose={() => setMirrorDevice(null)}
           />
         </div>

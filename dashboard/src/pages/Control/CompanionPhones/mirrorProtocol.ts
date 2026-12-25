@@ -15,8 +15,106 @@ const INJECT_TOUCH_EVENT = 0x03;
 const H264_FRAME = 0x01;
 const CLIPBOARD_FRAME = 0x00;
 
+export type SwipeSpeed = "fast" | "steady" | "precise" | "fine";
+export type EditMode = "replace" | "append" | "insert" | "replace_selection";
+export type Sample = [x: number, y: number, ms: number];
+export type MirrorControl = {
+  version: number;
+  taskId: string;
+  state:
+    | "automatic"
+    | "manual"
+    | "requesting"
+    | "returning"
+    | "occupied"
+    | "verify_page"
+    | "denied"
+    | "stopped"
+    | "input_blocked";
+  readOnly: boolean;
+};
+
+/** Preserve the first and latest samples. Thin only the most predictable interior point,
+ * using both position and time, so a reversal or pause survives dense mouse events. */
+export function appendSample(
+  points: Sample[],
+  { x, y }: { x: number; y: number },
+  elapsed: number,
+): boolean {
+  const last = points[points.length - 1];
+  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > 10_000)
+    return false;
+  const ms = Math.max(last[2] + 1, Math.round(elapsed));
+  if (ms > 10_000) return false;
+  points.push([x, y, ms]);
+  if (points.length <= 64) return true;
+  let best = Infinity,
+    drop = 1;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [ax, ay, at] = points[i - 1];
+    const [bx, by, bt] = points[i];
+    const [cx, cy, ct] = points[i + 1];
+    const f = (bt - at) / (ct - at);
+    const error =
+      (ax + (cx - ax) * f - bx) ** 2 + (ay + (cy - ay) * f - by) ** 2;
+    if (error < best) {
+      best = error;
+      drop = i;
+    }
+  }
+  points.splice(drop, 1);
+  return true;
+}
+
+/** Older phones cannot replay a multi-part gesture. Never collapse a turn into a tap. */
+export function legacyPointerAction(points: Sample[]): MirrorJsonAction | null {
+  const [x, y] = points[0];
+  const [endX, endY, durationMs] = points[points.length - 1];
+  const moved = points.some(
+    ([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) >= 8,
+  );
+  if (!moved)
+    return durationMs >= 500
+      ? { type: "long_press", x, y, durationMs }
+      : { type: "click", x, y };
+  const dx = endX - x,
+    dy = endY - y;
+  const distance = Math.hypot(dx, dy);
+  if (
+    distance < 32 ||
+    points.some(([a, b]) => {
+      const t = ((a - x) * dx + (b - y) * dy) / (distance * distance);
+      return (
+        t < -0.05 ||
+        t > 1.05 ||
+        Math.abs((a - x) * dy - (b - y) * dx) / distance > 32
+      );
+    })
+  )
+    return null;
+  return { type: "swipe", startX: x, startY: y, endX, endY, durationMs };
+}
+
 /** JSON actions the server forwards to the phone. */
 export type MirrorJsonAction =
+  | { type: "control_status" | "takeover" | "resume" }
+  | {
+      type: "gesture_begin";
+      gestureId: number;
+      width: number;
+      height: number;
+      x: number;
+      y: number;
+    }
+  | {
+      type: "gesture_commit";
+      gestureId: number;
+      width: number;
+      height: number;
+      samples: Sample[];
+      speed: SwipeSpeed;
+    }
+  | { type: "gesture_cancel"; gestureId: number }
   | { type: "click"; x: number; y: number }
   | {
       type: "swipe";
@@ -24,9 +122,11 @@ export type MirrorJsonAction =
       startY: number;
       endX: number;
       endY: number;
+      durationMs?: number;
+      speed?: SwipeSpeed;
     }
   | { type: "long_press"; x: number; y: number; durationMs: number }
-  | { type: "input_text"; text: string }
+  | { type: "input_text"; text: string; mode?: EditMode }
   | { type: "press_key"; key: "back" | "home" | "recents" }
   | { type: "set_clipboard"; text: string; paste: boolean; sequence: number };
 
