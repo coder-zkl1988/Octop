@@ -17,9 +17,9 @@ from octop.infra.utils.frontmatter import parse_frontmatter
 
 def test_every_catalog_expert_has_a_specific_bilingual_skill(repo_root: Path) -> None:
     groups = json.loads(
-        (repo_root / "dashboard/src/pages/Experts/components/catExpressions.json").read_text(
-            encoding="utf-8"
-        )
+        (
+            repo_root / "packages/dashboard/src/pages/Experts/components/catExpressions.json"
+        ).read_text(encoding="utf-8")
     )
     assert set(PROFILES) == {slug for group in groups.values() for slug in group}
     assert len({p.slug for p in PROFILES.values()}) == len(PROFILES) == 382
@@ -32,7 +32,7 @@ def test_every_catalog_expert_has_a_specific_bilingual_skill(repo_root: Path) ->
             path.name for path in harness.iterdir() if path.joinpath("SKILL.md").is_file()
         } | {"office-documents", "skill-manager"}
         names = json.loads(
-            (repo_root / f"dashboard/src/locales/{lang}.json").read_text(encoding="utf-8")
+            (repo_root / f"packages/dashboard/src/locales/{lang}.json").read_text(encoding="utf-8")
         )["experts"]["skillNames"]
         assert len({p.title[lang] for p in PROFILES.values()}) == len(PROFILES)
         assert len({p.task[lang] for p in PROFILES.values()}) == len(PROFILES)

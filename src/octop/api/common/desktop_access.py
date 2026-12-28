@@ -31,7 +31,6 @@ _MODULES = {
     "subagents": "subagents",
     "mbti": "mbti",
     "envs": "envs",
-    "skill_packages": "skill_packages",
     "usage": "token_usage",
 }
 _ACTIONS = {
@@ -110,7 +109,8 @@ def _check_skill_operation(
     ):
         deny("skill_package")
     if operation == "replace_skill_package_mounts":
-        access.require("skill_packages")
+        if not access.has("skill_packages_use"):
+            access.require("skill_packages")
         for package in body.get("package_ids") or []:
             if not access.resource("skill_package", str(package)):
                 deny("skill_package")
@@ -183,6 +183,21 @@ def check_operation(
         access.require("acp")
         if method not in _READS:
             access.require_listed("acp.runners", str(body.get("runner", "")).strip())
+    if area == "skill_packages" and not (
+        access.has("skill_packages_use")
+        and method in _READS
+        and operation
+        in {
+            "list_skill_packages",
+            "get_skill_package",
+            "get_skill_package_avatar",
+            "list_package_skills",
+            "get_package_skill",
+            "list_package_skill_tree",
+            "read_package_skill_file",
+        }
+    ):
+        access.require("skill_packages")
     if area in ("skills", "skill_packages"):
         _check_skill_operation(access, operation, params, body)
     if area == "bridge":

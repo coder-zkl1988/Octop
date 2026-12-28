@@ -450,7 +450,9 @@
       "router POST /rename rename_host_directory current_user"
     ],
     "health.py": [
-      "router GET  health"
+      "router GET  health",
+      "router GET /ready readiness",
+      "router GET /ready/ readiness"
     ],
     "i18n.py": [
       "router GET /i18n/skills get_skill_labels",
@@ -492,10 +494,10 @@
       "public_router POST /validate validate_invite"
     ],
     "knowledge_bases.py": [
-      "router DELETE /{kb_id} delete_base require_permission('knowledge_bases')",
-      "router DELETE /{kb_id}/avatar delete_kb_avatar require_permission('knowledge_bases')",
-      "router DELETE /{kb_id}/documents/{doc_id} delete_document require_permission('knowledge_bases')",
-      "router DELETE /{kb_id}/graph delete_graph require_permission('knowledge_bases')",
+      "router DELETE /{kb_id} delete_base _knowledge_writer",
+      "router DELETE /{kb_id}/avatar delete_kb_avatar _knowledge_writer",
+      "router DELETE /{kb_id}/documents/{doc_id} delete_document _knowledge_writer",
+      "router DELETE /{kb_id}/graph delete_graph _knowledge_writer",
       "router GET  list_bases current_user",
       "router GET /capability capability current_user",
       "router GET /default-open default_open_bases current_user",
@@ -507,33 +509,35 @@
       "router GET /{kb_id} get_base current_user",
       "router GET /{kb_id}/avatar get_kb_avatar current_user",
       "router GET /{kb_id}/documents list_documents current_user",
+      "router GET /{kb_id}/documents/navigation list_document_navigation current_user",
       "router GET /{kb_id}/documents/{doc_id}/chunks list_document_chunks current_user",
-      "router GET /{kb_id}/documents/{doc_id}/content get_text_document require_permission('knowledge_bases')",
+      "router GET /{kb_id}/documents/{doc_id}/content get_text_document _knowledge_writer",
       "router GET /{kb_id}/documents/{doc_id}/file download_document_file current_user",
       "router GET /{kb_id}/documents/{doc_id}/preview preview_document current_user",
       "router GET /{kb_id}/graph get_graph current_user",
       "router GET /{kb_id}/graph/entity get_graph_entity current_user",
-      "router PATCH /{kb_id} update_base require_permission('knowledge_bases')",
-      "router POST  create_base require_permission('knowledge_bases')",
+      "router PATCH /{kb_id} update_base _knowledge_editor user_has_permission(user, 'knowledge_bases')",
+      "router POST  create_base _knowledge_editor",
       "router POST /onnx-activate activate_onnx_service require_permission('knowledge_settings')",
       "router POST /onnx-download start_onnx_download require_permission('knowledge_settings')",
       "router POST /onnx-test test_onnx_model require_permission('knowledge_settings')",
-      "router POST /{kb_id}/avatar upload_kb_avatar require_permission('knowledge_bases')",
-      "router POST /{kb_id}/documents upload_document require_permission('knowledge_bases')",
-      "router POST /{kb_id}/documents/text create_text_document require_permission('knowledge_bases')",
-      "router POST /{kb_id}/documents/web add_web_page require_permission('knowledge_bases')",
-      "router POST /{kb_id}/documents/web/preview preview_web_page require_permission('knowledge_bases')",
-      "router POST /{kb_id}/documents/{doc_id}/move move_document require_permission('knowledge_bases')",
-      "router POST /{kb_id}/documents/{doc_id}/refetch refetch_web_page require_permission('knowledge_bases')",
-      "router POST /{kb_id}/documents/{doc_id}/reindex reindex_document require_permission('knowledge_bases')",
-      "router POST /{kb_id}/documents/{doc_id}/rename rename_document require_permission('knowledge_bases')",
-      "router POST /{kb_id}/folders create_folder require_permission('knowledge_bases')",
-      "router POST /{kb_id}/graph/build build_graph require_permission('knowledge_bases')",
-      "router POST /{kb_id}/hit-test hit_test require_permission('knowledge_bases')",
-      "router POST /{kb_id}/reindex reindex_base require_permission('knowledge_bases')",
+      "router POST /{kb_id}/avatar upload_kb_avatar _knowledge_writer",
+      "router POST /{kb_id}/documents upload_document _knowledge_writer",
+      "router POST /{kb_id}/documents/batch batch_documents current_user",
+      "router POST /{kb_id}/documents/text create_text_document _knowledge_writer",
+      "router POST /{kb_id}/documents/web add_web_page _knowledge_writer",
+      "router POST /{kb_id}/documents/web/preview preview_web_page _knowledge_writer",
+      "router POST /{kb_id}/documents/{doc_id}/move move_document _knowledge_writer",
+      "router POST /{kb_id}/documents/{doc_id}/refetch refetch_web_page _knowledge_writer",
+      "router POST /{kb_id}/documents/{doc_id}/reindex reindex_document _knowledge_writer",
+      "router POST /{kb_id}/documents/{doc_id}/rename rename_document _knowledge_writer",
+      "router POST /{kb_id}/folders create_folder _knowledge_writer",
+      "router POST /{kb_id}/graph/build build_graph _knowledge_writer",
+      "router POST /{kb_id}/hit-test hit_test _knowledge_editor",
+      "router POST /{kb_id}/reindex reindex_base _knowledge_writer",
       "router PUT /advanced-settings put_advanced_settings require_permission('knowledge_settings')",
       "router PUT /feature put_feature require_permission('knowledge_settings')",
-      "router PUT /{kb_id}/documents/{doc_id}/content update_text_document require_permission('knowledge_bases')"
+      "router PUT /{kb_id}/documents/{doc_id}/content update_text_document _knowledge_writer"
     ],
     "local_settings.py": [
       "router GET /workspaces list_workspaces current_user",
@@ -804,17 +808,17 @@
       "router DELETE /{package_id} delete_skill_package require_permission('skill_packages')",
       "router DELETE /{package_id}/avatar delete_skill_package_avatar require_permission('skill_packages')",
       "router DELETE /{package_id}/skills/{slug} delete_package_skill require_permission('skill_packages')",
-      "router GET  list_skill_packages require_permission('skill_packages')",
+      "router GET  list_skill_packages _package_reader user_has_permission(user, 'skill_packages')",
       "router GET /hub/rankings package_hub_rankings require_permission('skill_packages')",
       "router GET /hub/search package_hub_search require_permission('skill_packages')",
-      "router GET /{package_id} get_skill_package require_permission('skill_packages')",
-      "router GET /{package_id}/avatar get_skill_package_avatar require_permission('skill_packages')",
+      "router GET /{package_id} get_skill_package _package_reader user_has_permission(user, 'skill_packages')",
+      "router GET /{package_id}/avatar get_skill_package_avatar _package_reader",
       "router GET /{package_id}/export export_skill_package require_permission('skill_packages')",
-      "router GET /{package_id}/skills list_package_skills require_permission('skill_packages')",
-      "router GET /{package_id}/skills/{slug} get_package_skill require_permission('skill_packages')",
+      "router GET /{package_id}/skills list_package_skills _package_reader",
+      "router GET /{package_id}/skills/{slug} get_package_skill _package_reader",
       "router GET /{package_id}/skills/{slug}/download download_package_skill_file require_permission('skill_packages')",
-      "router GET /{package_id}/skills/{slug}/file read_package_skill_file require_permission('skill_packages')",
-      "router GET /{package_id}/skills/{slug}/tree list_package_skill_tree require_permission('skill_packages')",
+      "router GET /{package_id}/skills/{slug}/file read_package_skill_file _package_reader",
+      "router GET /{package_id}/skills/{slug}/tree list_package_skill_tree _package_reader",
       "router PATCH /{package_id} update_skill_package require_permission('skill_packages')",
       "router POST  create_skill_package require_permission('skill_packages')",
       "router POST /from-skillhub create_from_skillhub require_permission('skill_packages')",
@@ -1358,10 +1362,12 @@
         "experts"
       ],
       "knowledgeBases": [
-        "knowledge_bases"
+        "knowledge_bases",
+        "knowledge_bases_private"
       ],
       "knowledgeBasesPage": [
         "knowledge_bases",
+        "knowledge_bases_private",
         "knowledge_settings"
       ],
       "knowledgeSettings": [
@@ -1398,6 +1404,7 @@
         "memory_defaults",
         "skill_builtin",
         "skill_market",
+        "skill_packages_use",
         "skills",
         "subagents",
         "tools"
@@ -1416,7 +1423,8 @@
         "security_tool_guard"
       ],
       "skillPackages": [
-        "skill_packages"
+        "skill_packages",
+        "skill_packages_use"
       ],
       "skills": [
         "skills"
@@ -1472,6 +1480,7 @@
       "skills": [
         "skill_builtin",
         "skill_market",
+        "skill_packages_use",
         "skills"
       ],
       "subagents": [
@@ -1556,6 +1565,7 @@
     "envs": "admin",
     "experts": "nav",
     "knowledge_bases": "settings",
+    "knowledge_bases_private": "admin",
     "knowledge_settings": "admin",
     "mbti": "settings",
     "memory": "settings",
@@ -1578,6 +1588,7 @@
     "skill_builtin": "settings",
     "skill_market": "settings",
     "skill_packages": "settings",
+    "skill_packages_use": "admin",
     "skills": "settings",
     "sso_dingtalk": "admin",
     "sso_feishu": "admin",

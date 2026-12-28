@@ -40,7 +40,7 @@ def test_all_skill_labels_includes_pdf():
 def test_dashboard_skill_labels_match_backend(locale):
     repo = Path(__file__).resolve().parents[3]
     dashboard = json.loads(
-        (repo / f"dashboard/src/locales/{locale}.json").read_text(encoding="utf-8")
+        (repo / f"packages/dashboard/src/locales/{locale}.json").read_text(encoding="utf-8")
     )
     backend = json.loads((repo / f"src/octop/i18n/{locale}.json").read_text(encoding="utf-8"))
     for slug, label in backend["skills"].items():

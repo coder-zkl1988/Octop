@@ -501,6 +501,9 @@ def test_published_creation_imports_when_psycopg_has_no_libpq(
         assert module._DB_INTEGRITY_ERRORS[0] is module.SqliteIntegrityError
     finally:
         sys.modules[target] = saved
+        # Re-import also replaced the parent package attribute used by dotted patches.
+        parent, _, name = target.rpartition(".")
+        setattr(sys.modules[parent], name, saved)
 
 
 @pytest.mark.asyncio

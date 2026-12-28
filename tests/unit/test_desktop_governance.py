@@ -109,6 +109,23 @@ def test_operations_require_their_own_grants(area: str, action: str, key: str) -
     )
 
 
+def test_limited_catalog_grants_do_not_give_management_rights() -> None:
+    access = managed("skill_packages_use", "knowledge_bases_private")
+    assert enterprise_policy_permissions(access.policy) == [
+        "knowledge_bases_private",
+        "skill_packages_use",
+    ]
+    check_operation(access, "skill_packages", "list_skill_packages", "GET", {}, {})
+    check_operation(
+        access, "skills", "replace_skill_package_mounts", "PUT", {}, {"package_ids": ["p"]}
+    )
+    for action, method in [("create_skill_package", "POST"), ("export_skill_package", "GET")]:
+        with pytest.raises(OctopError):
+            check_operation(access, "skill_packages", action, method, {}, {})
+    with pytest.raises(OctopError):
+        check_operation(managed(), "skills", "replace_skill_package_mounts", "PUT", {}, {})
+
+
 def test_skill_installation_and_sources() -> None:
     with pytest.raises(OctopError):
         check_operation(

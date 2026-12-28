@@ -586,9 +586,9 @@ async def test_install_cli_forbidden_for_non_admin(env):
 
 
 async def test_install_cli_admin_ok_mocked(env, monkeypatch: pytest.MonkeyPatch):
-    c, _, auth, _ = env
+    c, srv, auth, _ = env
 
-    def _fake_install(kind: str) -> dict:
+    def _fake_install(kind: str, *, upgrade: bool = False) -> dict:
         return {
             "ok": True,
             "kind": kind,
@@ -605,7 +605,15 @@ async def test_install_cli_admin_ok_mocked(env, monkeypatch: pytest.MonkeyPatch)
         "octop.api.routers.connectors.install_connector_cli",
         _fake_install,
     )
-    r = await c.post("/api/connectors/feishu-cli/install-cli", headers=auth)
+    with (
+        patch(
+            "octop.infra.connectors.channel_sync.attach_pending_managed_connectors_for_kind",
+            return_value={7},
+        ),
+        patch.object(srv.app_runtime.agent_registry, "invalidate_mcp_tool_cache") as invalidate,
+    ):
+        r = await c.post("/api/connectors/feishu-cli/install-cli", headers=auth)
+    invalidate.assert_called_once_with(7)
     assert r.status_code == 200
     body = r.json()
     assert body["ok"] is True

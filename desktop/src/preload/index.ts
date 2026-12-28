@@ -6,6 +6,7 @@ import {
   type EmbeddedBrowserPickedElement,
   type EmbeddedBrowserState,
   type IssuedSession,
+  type LiveControlShortcut,
   type PlatformInfo,
   type ShellUpdateProgress,
   type StarProbe,
@@ -146,6 +147,39 @@ const bridge = {
   /** Download, service-exit, and handoff progress for the settings page. */
   onUpdateProgress(callback: (progress: ShellUpdateProgress) => void): () => void {
     return subscribe(IPC_CHANNELS.updateProgress, callback);
+  },
+  /** The Live Control capsule window. ``toggle`` works from any page. */
+  liveControl: {
+    toggle(): void {
+      ipcRenderer.send(IPC_CHANNELS.liveControlToggle);
+    },
+    hide(): void {
+      ipcRenderer.send(IPC_CHANNELS.liveControlHide);
+    },
+    resize(height: number): void {
+      ipcRenderer.send(IPC_CHANNELS.liveControlResize, height);
+    },
+    releaseFocus(): void {
+      ipcRenderer.send(IPC_CHANNELS.liveControlReleaseFocus);
+    },
+    openInApp(path: string): void {
+      ipcRenderer.send(IPC_CHANNELS.liveControlOpenInApp, path);
+    },
+    onShown(callback: () => void): () => void {
+      return subscribe(IPC_CHANNELS.liveControlShown, callback);
+    },
+    onHidden(callback: () => void): () => void {
+      return subscribe(IPC_CHANNELS.liveControlHidden, callback);
+    },
+    onOpenInApp(callback: (path: string) => void): () => void {
+      return subscribe(IPC_CHANNELS.liveControlOpenInApp, callback);
+    },
+    shortcut(): Promise<LiveControlShortcut> {
+      return ipcRenderer.invoke(IPC_CHANNELS.liveControlShortcutGet);
+    },
+    setShortcut(accelerator: string): Promise<LiveControlShortcut> {
+      return ipcRenderer.invoke(IPC_CHANNELS.liveControlShortcutSet, accelerator);
+    },
   },
   /**
    * Device session (§7 accounts). The renderer can ask for a JWT, but the

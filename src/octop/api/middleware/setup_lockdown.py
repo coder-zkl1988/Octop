@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from octop.api.deps import is_public_branding_request
+from octop.api.deps import HEALTH_PATHS, is_public_branding_request
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.extensions import extension_public_paths
 from octop.infra.utils.locale import resolve_request_locale
@@ -67,7 +67,7 @@ def install(app: Any, server: Any) -> None:
                     content=error.to_envelope(locale=resolve_request_locale(request)),
                 )
             return await call_next(request)
-        open_exact = ["/api/health", "/api/health/"]
+        open_exact = list(HEALTH_PATHS)
         if cfg and cfg.enable_api_docs:
             open_exact.extend(("/api/docs", "/api/openapi.json"))
         if path in open_exact or any(path.startswith(p) for p in _OPEN_PREFIXES):

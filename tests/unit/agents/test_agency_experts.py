@@ -91,7 +91,7 @@ def test_defaults_are_role_specific_and_do_not_override_user_choices(
 
 
 def test_gallery_is_complete(catalog: ExpertCatalog, repo_root: Path) -> None:
-    dashboard = repo_root / "dashboard"
+    dashboard = repo_root / "packages/dashboard"
     images = dashboard / "public/experts/avatars"
     team_file = dashboard / "src/pages/Experts/components/teamPresets.json"
     teams = json.loads(team_file.read_text(encoding="utf-8"))
@@ -128,12 +128,14 @@ def test_rednote_template_and_plugin_are_consistent(
 ) -> None:
     from octop.infra.agents.teams import rednote
 
-    roster = repo_root / "dashboard/src/pages/Experts/components/teamPresets.json"
+    roster = repo_root / "packages/dashboard/src/pages/Experts/components/teamPresets.json"
     keys = json.loads(roster.read_text(encoding="utf-8"))["rednote"]
     assert keys == list(rednote.ROLES)
     for language in ("zh", "en"):
         labels = json.loads(
-            (repo_root / f"dashboard/src/locales/{language}.json").read_text(encoding="utf-8")
+            (repo_root / f"packages/dashboard/src/locales/{language}.json").read_text(
+                encoding="utf-8"
+            )
         )
         assert set(labels["experts"]["teams"]["presets"]["rednote"]["duties"]) == set(keys)
         for role in rednote.ROLES.values():

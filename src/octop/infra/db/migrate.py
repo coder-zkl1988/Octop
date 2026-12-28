@@ -3230,6 +3230,9 @@ def run_migrations(db: DatabasePool) -> None:
             with db.connect() as conn:
                 conn.execute("UPDATE _schema_version SET version = ?", (version,))
             continue
+        if version == 33:
+            # Restored databases can have a recent watermark but pre-folder tables.
+            _rebuild_knowledge_identity_schema(db)
         if db.dialect == "postgresql":
             sql = path.read_text(encoding="utf-8")
             with db.connect() as conn, conn.transaction():
@@ -3250,6 +3253,7 @@ def run_migrations(db: DatabasePool) -> None:
         else:
             _apply_sqlite_migration(db, version, path)
     _reconcile_pre_squash_schema_version(db)
+    _ensure_knowledge_bases_schema(db)
     # A restored DB can have a newer watermark without the companion journal.
     if _current_version(db) == 33 and not _table_exists(db, "companion_tasks"):
         path = next(p for version, p in _discover(db.dialect) if version == 33)
@@ -3258,7 +3262,12 @@ def run_migrations(db: DatabasePool) -> None:
                 _apply_postgresql_migration(conn, path.read_text(encoding="utf-8"))
         else:
             _apply_sqlite_migration(db, 33, path)
-    _ensure_knowledge_bases_schema(db)
+    # Also repair databases which skipped v33 or rebuilt the document table.
+    with db.connect() as conn:
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_knowledge_documents_kb_dir_path "
+            "ON knowledge_documents(kb_id, is_dir DESC, path)"
+        )
     _ensure_skill_packages_schema(db)
     _ensure_published_experts_schema(db)
     _ensure_usage_cache_schema(db)
@@ -3307,3 +3316,7 @@ def run_migrations(db: DatabasePool) -> None:
     _grant_bridge_permission(db)
     _expand_page_tab_permissions(db)
     _repair_connector_text_credentials(db)
+    if db.dialect == "postgresql":
+        from octop.infra.db.file_store import ensure_postgres_content_tables_ready
+
+        ensure_postgres_content_tables_ready(db)

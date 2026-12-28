@@ -1,0 +1,491 @@
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Dropdown } from "antd";
+import type { MenuProps } from "antd";
+import {
+  GitFork,
+  Link2,
+  Loader2,
+  MoreHorizontal,
+  Pencil,
+  Pin,
+  PinOff,
+  Share2,
+  Trash2,
+} from "lucide-react";
+import cx from "classnames";
+import type { OctopAgent } from "../../../context/AgentContext";
+import { relativeTimeLabel } from "../../../enterprise/relativeTime";
+import { confirmDeleteConversation } from "../utils/deleteConversation";
+import { isImeComposing } from "../../../utils/ime";
+import { type Session } from "../hooks/useSessions";
+import { ShortcutAvatar } from "./ExpertShortcuts";
+import { type SessionWorkStatus } from "../utils/sessionWorkStatus";
+import SessionShareMark from "./SessionShareMark";
+import SessionWorkStatusIcon from "./SessionWorkStatusIcon";
+import styles from "../index.module.less";
+
+export const PreviewSessionRow = memo(function PreviewSessionRow({
+  session,
+  isActive,
+  workStatus,
+  onSelect,
+  onDelete,
+  onRename,
+  onPin,
+  onFork,
+  onShare,
+  onContribute,
+  shareable,
+  forkDisabled,
+  forkDisabledHint,
+}: {
+  session: Session;
+  isActive: boolean;
+  workStatus: SessionWorkStatus;
+  onSelect: (id: string) => void;
+  onDelete: (
+    id: string,
+    compact: boolean,
+  ) => void | Promise<boolean | null | void>;
+  onRename: (id: string, name: string) => void;
+  onPin: (id: string, pinned: boolean) => void;
+  onFork: (id: string) => void;
+  onShare?: (id: string) => void;
+  onContribute: (id: string, contributed: boolean) => void;
+  shareable: boolean;
+  forkDisabled?: boolean;
+  forkDisabledHint?: string;
+}) {
+  const { t } = useTranslation();
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(session.name);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isEditing) setEditValue(session.name);
+  }, [session.name, isEditing]);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [isEditing]);
+
+  const commitEdit = useCallback(() => {
+    const trimmed = editValue.trim();
+    if (trimmed && trimmed !== session.name) {
+      onRename(session.id, trimmed);
+    } else {
+      setEditValue(session.name);
+    }
+    setIsEditing(false);
+  }, [editValue, session.name, session.id, onRename]);
+
+  const itemForkDisabled = Boolean(forkDisabled) || !session.hasActivity;
+  const itemForkHint = !session.hasActivity
+    ? t("chat.forkNoAssistant")
+    : forkDisabledHint;
+  const owned = session.owned !== false;
+
+  const menuItems: MenuProps["items"] = owned
+    ? [
+        ...(onShare
+          ? [
+              {
+                key: "share",
+                label: t("chat.publicShare.action", "分享链接"),
+                icon: <Link2 size={14} />,
+                onClick: ({
+                  domEvent,
+                }: {
+                  domEvent: { stopPropagation(): void };
+                }) => {
+                  domEvent.stopPropagation();
+                  onShare(session.id);
+                },
+              },
+            ]
+          : []),
+        ...(shareable
+          ? [
+              {
+                key: "contribute",
+                label: session.contributed
+                  ? t("chat.uncontribute", "取消共享")
+                  : t("chat.contribute", "共享会话"),
+                icon: <Share2 size={14} />,
+                onClick: (event: { domEvent: { stopPropagation(): void } }) => {
+                  event.domEvent.stopPropagation();
+                  onContribute(session.id, !session.contributed);
+                },
+              },
+            ]
+          : []),
+        {
+          key: "pin",
+          label: session.pinned
+            ? t("chat.unpin", "取消置顶")
+            : t("chat.pin", "置顶"),
+          icon: session.pinned ? <PinOff size={14} /> : <Pin size={14} />,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            onPin(session.id, !session.pinned);
+          },
+        },
+        {
+          key: "fork",
+          label: t("chat.fork", "分叉"),
+          icon: <GitFork size={14} />,
+          disabled: itemForkDisabled,
+          title: itemForkDisabled && itemForkHint ? itemForkHint : undefined,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            onFork(session.id);
+          },
+        },
+        {
+          key: "rename",
+          label: t("common.rename"),
+          icon: <Pencil size={14} />,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            setIsEditing(true);
+          },
+        },
+        {
+          key: "delete",
+          label: t("common.delete", "Delete"),
+          icon: <Trash2 size={14} />,
+          danger: true,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            confirmDeleteConversation(t, (compact) =>
+              onDelete(session.id, compact),
+            );
+          },
+        },
+      ]
+    : [];
+
+  return (
+    <div
+      className={cx(
+        styles.sessionRow,
+        styles.sessionRowCompact,
+        isActive && styles.sessionRowActive,
+        session.pinned && styles.sessionRowPinned,
+      )}
+      onClick={() => {
+        if (!isEditing) onSelect(session.id);
+      }}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !isEditing) onSelect(session.id);
+      }}
+    >
+      {isEditing ? (
+        <input
+          ref={inputRef}
+          className={styles.sessionNameInput}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={commitEdit}
+          onKeyDown={(e) => {
+            if (isImeComposing(e)) return;
+            if (e.key === "Enter") commitEdit();
+            if (e.key === "Escape") {
+              setEditValue(session.name);
+              setIsEditing(false);
+            }
+          }}
+          onClick={(e) => e.stopPropagation()}
+        />
+      ) : (
+        <>
+          <span className={styles.sessionRowLead}>
+            <SessionWorkStatusIcon status={workStatus} />
+          </span>
+          <span className={styles.sessionRowTitleGroup}>
+            <span className={styles.sessionRowTitle}>{session.name}</span>
+            <SessionShareMark
+              contributed={session.contributed}
+              owned={session.owned}
+            />
+          </span>
+          {session.pinned ? (
+            <span
+              className={styles.sessionRowPinIndicator}
+              title={t("chat.unpin")}
+            >
+              <Pin size={12} strokeWidth={2} />
+            </span>
+          ) : null}
+          {menuItems && menuItems.length > 0 ? (
+            <Dropdown
+              menu={{ items: menuItems }}
+              trigger={["click"]}
+              placement="bottomRight"
+            >
+              <button
+                type="button"
+                className={styles.sessionRowMore}
+                aria-label={t("common.more", "More")}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <MoreHorizontal size={15} />
+              </button>
+            </Dropdown>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+});
+
+export const EnterpriseRecentRow = memo(function EnterpriseRecentRow({
+  historyAgent,
+  session,
+  isActive,
+  workStatus,
+  onSelect,
+  onDelete,
+  onRename,
+  onPin,
+  onFork,
+  onShare,
+  onContribute,
+  shareable,
+  forkDisabled,
+  forkDisabledHint,
+}: {
+  historyAgent?: OctopAgent;
+  session: Session;
+  isActive: boolean;
+  workStatus: SessionWorkStatus;
+  onSelect: () => void;
+  onDelete: (
+    id: string,
+    compact: boolean,
+  ) => void | Promise<boolean | null | void>;
+  onRename: (id: string, name: string) => void;
+  onPin: (id: string, pinned: boolean) => void;
+  onFork: (id: string) => void;
+  onShare?: (id: string) => void;
+  onContribute: (id: string, contributed: boolean) => void;
+  shareable: boolean;
+  forkDisabled?: boolean;
+  forkDisabledHint?: string;
+}) {
+  const { t } = useTranslation();
+  const [isEditing, setIsEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editValue, setEditValue] = useState(session.name);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isEditing) setEditValue(session.name);
+  }, [session.name, isEditing]);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [isEditing]);
+
+  const commitEdit = useCallback(() => {
+    const trimmed = editValue.trim();
+    if (trimmed && trimmed !== session.name) {
+      onRename(session.id, trimmed);
+    } else {
+      setEditValue(session.name);
+    }
+    setIsEditing(false);
+  }, [editValue, session.name, session.id, onRename]);
+
+  const itemForkDisabled = Boolean(forkDisabled) || !session.hasActivity;
+  const itemForkHint = !session.hasActivity
+    ? t("chat.forkNoAssistant")
+    : forkDisabledHint;
+  const owned = session.owned !== false;
+
+  const menuItems: MenuProps["items"] = owned
+    ? [
+        ...(onShare
+          ? [
+              {
+                key: "share",
+                label: t("chat.publicShare.action", "分享链接"),
+                icon: <Link2 size={14} />,
+                onClick: ({
+                  domEvent,
+                }: {
+                  domEvent: { stopPropagation(): void };
+                }) => {
+                  domEvent.stopPropagation();
+                  onShare(session.id);
+                },
+              },
+            ]
+          : []),
+        ...(shareable
+          ? [
+              {
+                key: "contribute",
+                label: session.contributed
+                  ? t("chat.uncontribute", "取消共享")
+                  : t("chat.contribute", "共享会话"),
+                icon: <Share2 size={14} />,
+                onClick: (event: { domEvent: { stopPropagation(): void } }) => {
+                  event.domEvent.stopPropagation();
+                  onContribute(session.id, !session.contributed);
+                },
+              },
+            ]
+          : []),
+        {
+          key: "pin",
+          label: session.pinned
+            ? t("chat.unpin", "取消置顶")
+            : t("chat.pin", "置顶"),
+          icon: session.pinned ? <PinOff size={14} /> : <Pin size={14} />,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            onPin(session.id, !session.pinned);
+          },
+        },
+        {
+          key: "fork",
+          label: t("chat.fork", "分叉"),
+          icon: <GitFork size={14} />,
+          disabled: itemForkDisabled,
+          title: itemForkDisabled && itemForkHint ? itemForkHint : undefined,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            onFork(session.id);
+          },
+        },
+        {
+          key: "rename",
+          label: t("common.rename"),
+          icon: <Pencil size={14} />,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            setIsEditing(true);
+          },
+        },
+        {
+          key: "delete",
+          label: t("common.delete", "Delete"),
+          icon: <Trash2 size={14} />,
+          danger: true,
+          onClick: ({ domEvent }) => {
+            domEvent.stopPropagation();
+            confirmDeleteConversation(t, (compact) =>
+              onDelete(session.id, compact),
+            );
+          },
+        },
+      ]
+    : [];
+
+  return (
+    <div
+      className={cx(
+        styles.entRecentRow,
+        isActive && styles.entRecentRowActive,
+        menuOpen && styles.entRecentRowMenuOpen,
+      )}
+      role="button"
+      aria-current={isActive ? "page" : undefined}
+      tabIndex={0}
+      onClick={() => {
+        if (!isEditing) onSelect();
+      }}
+      onKeyDown={(e) => {
+        if (
+          e.target === e.currentTarget &&
+          (e.key === "Enter" || e.key === " ") &&
+          !isEditing
+        ) {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+    >
+      {isEditing ? (
+        <input
+          ref={inputRef}
+          className={styles.sessionNameInput}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={commitEdit}
+          onKeyDown={(e) => {
+            if (isImeComposing(e)) return;
+            if (e.key === "Enter") commitEdit();
+            if (e.key === "Escape") {
+              setEditValue(session.name);
+              setIsEditing(false);
+            }
+          }}
+          onClick={(e) => e.stopPropagation()}
+        />
+      ) : (
+        <>
+          {historyAgent && <ShortcutAvatar agent={historyAgent} />}
+          <span className={styles.entRecentTitle} title={session.name}>
+            {session.name}
+            {historyAgent && (
+              <small className={styles.entHistoryExpert}>
+                {historyAgent.name}
+              </small>
+            )}
+          </span>
+          {historyAgent && session.pinned && (
+            <Pin size={12} aria-label={t("chat.pin")} />
+          )}
+          <span className={styles.entRecentMeta}>
+            {workStatus === "waiting" ? (
+              <span className={styles.entWaitingPill}>
+                {t("enterpriseShell.sidebar.waiting", "待确认")}
+                <span className={styles.entWaitingDot} aria-hidden />
+              </span>
+            ) : workStatus === "working" ? (
+              <Loader2
+                size={12}
+                strokeWidth={2.2}
+                className={styles.entWorkingSpinner}
+                aria-label={t("chat.sessionWorking")}
+              />
+            ) : session.updatedAt ? (
+              <span className={styles.entRecentTime}>
+                {relativeTimeLabel(t, session.updatedAt)}
+              </span>
+            ) : null}
+            {menuItems && menuItems.length > 0 ? (
+              <Dropdown
+                menu={{ items: menuItems }}
+                trigger={["click"]}
+                placement="bottomRight"
+                open={menuOpen}
+                onOpenChange={setMenuOpen}
+              >
+                <button
+                  type="button"
+                  className={styles.entRecentMore}
+                  aria-label={t("common.more", "More")}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MoreHorizontal size={14} />
+                </button>
+              </Dropdown>
+            ) : null}
+          </span>
+        </>
+      )}
+    </div>
+  );
+});

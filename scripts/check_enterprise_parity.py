@@ -130,9 +130,9 @@ def snapshot() -> dict[str, Any]:
         if methods:
             api[path.relative_to(APP / "api/routers").as_posix()] = methods
     pages = sorted(
-        set(re.findall(r"\bpath:\s*([^\s,}]+)", read(ROOT / "dashboard/src/routes/index.tsx")))
+        set(re.findall(r"\bpath:\s*([^\s,}]+)", read(ROOT / "packages/dashboard/src/routes/index.tsx")))
     )
-    toggles = tab_grants(read(ROOT / "dashboard/src/utils/permissions.ts"))
+    toggles = tab_grants(read(ROOT / "packages/dashboard/src/utils/permissions.ts"))
     mounts = sorted(
         f"{literal(n.args[0])} {literal(n.args[1])}"
         for n in ast.walk(ast.parse(read(APP / "api/app.py")))
